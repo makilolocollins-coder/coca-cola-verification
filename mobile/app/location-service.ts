@@ -11,10 +11,10 @@ export type ScanLocation = {
 };
 
 const MAX_LOCATION_ACCURACY_METRES = 50;
+const LOCATION_TIMEOUT_MS = 25000;
 
 export async function detectLocation(): Promise<ScanLocation> {
-  const servicesEnabled =
-    await Location.hasServicesEnabledAsync();
+  const servicesEnabled = await Location.hasServicesEnabledAsync();
 
   if (!servicesEnabled) {
     throw new Error(
@@ -22,18 +22,35 @@ export async function detectLocation(): Promise<ScanLocation> {
     );
   }
 
-  const permission =
-    await Location.requestForegroundPermissionsAsync();
+  const permission = await Location.requestForegroundPermissionsAsync();
 
   if (permission.status !== "granted") {
     throw new Error(
-      "VERITY needs location permission before you can scan a product."
+      "VERITY needs location permission before you can scan a product. Allow location access in your phone settings and try again."
     );
   }
 
-  const position = await Location.getCurrentPositionAsync({
-    accuracy: Location.Accuracy.High,
-  });
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let position: Location.LocationObject;
+
+  try {
+    position = await Promise.race([
+      Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      }),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          reject(
+            new Error(
+              "VERITY could not get a GPS reading within 25 seconds. Move near a window or outdoors, make sure GPS is on, and try again."
+            )
+          );
+        }, LOCATION_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
 
   const { latitude, longitude, accuracy } = position.coords;
 
@@ -42,14 +59,20 @@ export async function detectLocation(): Promise<ScanLocation> {
     !Number.isFinite(accuracy) ||
     accuracy > MAX_LOCATION_ACCURACY_METRES
   ) {
+    const measuredAccuracy =
+      typeof accuracy === "number" && Number.isFinite(accuracy)
+        ? Math.round(accuracy)
+        : null;
+
     throw new Error(
-      "Your location is not accurate enough yet. Move to an area with a clearer GPS signal and try again."
+      measuredAccuracy === null
+        ? "GPS returned a location without an accuracy reading. Move outdoors and try again."
+        : `GPS accuracy is currently about ${measuredAccuracy} metres. VERITY requires 50 metres or better. Move to a clearer area and try again.`
     );
   }
 
   let placeName = "Location identified";
-  let locationText =
-    `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+  let locationText = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
 
   try {
     const addresses = await Location.reverseGeocodeAsync({
@@ -84,7 +107,7 @@ export async function detectLocation(): Promise<ScanLocation> {
       }
     }
   } catch {
-    // Coordinates remain available if address lookup fails.
+    // Keep GPS coordinates if address lookup is unavailable.
   }
 
   return {
