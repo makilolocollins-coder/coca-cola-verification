@@ -1,5 +1,4 @@
-
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -69,7 +68,7 @@ export default function Screens({
   const [scanLocation, setScanLocation] =
     useState<ScanLocation | null>(null);
 
-  const [locationConfirmed, setLocationConfirmed] = useState(false);
+  const locationAttemptedForVerify = useRef(false);
 
   const reset = () => {
     setScannerOpen(false);
@@ -109,6 +108,19 @@ export default function Screens({
       setLocationLoading(false);
     }
   };
+  // Automatically detect location whenever the Verify screen opens.
+  useEffect(() => {
+    if (screen !== "Verify") {
+      locationAttemptedForVerify.current = false;
+      return;
+    }
+
+    if (!locationAttemptedForVerify.current) {
+      locationAttemptedForVerify.current = true;
+      void prepareLocation();
+    }
+  }, [screen]);
+  
 
   // STEP 2: Confirm location before scanning.
   const confirmLocationAndScan = () => {
