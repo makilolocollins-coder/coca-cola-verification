@@ -44,6 +44,8 @@ type Product = {
 };
 
 const QR_MARKER = "__VERITY_QR__:";
+const GOOGLE_MAPS_API_KEY =
+  process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
 
 export default function Screens({
   screen,
@@ -66,9 +68,11 @@ export default function Screens({
     useState<VerificationResponse | null>(null);
 
   const [scanLocation, setScanLocation] =
-    useState<ScanLocation | null>(null);
+  useState<ScanLocation | null>(null);
 
-  const locationAttemptedForVerify = useRef(false);
+const [locationConfirmed, setLocationConfirmed] = useState(false);
+
+const locationAttemptedForVerify = useRef(false);
 
   const reset = () => {
     setScannerOpen(false);
@@ -303,7 +307,44 @@ export default function Screens({
     submitVerification(qrToken);
   };
 
+  const locationMap = () => {
+  if (!scanLocation) return null;
+
+  if (!GOOGLE_MAPS_API_KEY) {
+    return (
+      <Text style={styles.mapUnavailableText}>
+        Google Maps preview will appear after map configuration.
+      </Text>
+    );
+  }
+
+  const coordinates =
+    `${scanLocation.latitude},${scanLocation.longitude}`;
+
+  const mapUrl =
+    "https://maps.googleapis.com/maps/api/staticmap" +
+    `?center=${coordinates}` +
+    "&zoom=16&size=640x320&scale=2&maptype=roadmap" +
+    `&markers=color:yellow%7C${coordinates}` +
+    `&key=${GOOGLE_MAPS_API_KEY}`;
+
+  return (
+    <Image
+      source={{ uri: mapUrl }}
+      style={styles.locationMapImage}
+      resizeMode="cover"
+    />
+  );
+};
+
   const locationCard = () => (
+
+    {locationMap()}
+
+    
+    
+
+    
     <View style={styles.locationCard}>
       <Ionicons
         name="location-outline"
@@ -318,11 +359,14 @@ export default function Screens({
 
         <Text style={styles.locationPlace}>
           {scanLocation?.placeName || "Location not recorded"}
-        </Text>
 
-        <Text style={styles.locationDetails}>
-          {scanLocation?.locationText || "No location details available"}
-        </Text>
+
+<Text style={styles.locationDetails}>
+  {scanLocation.locationText}
+</Text>
+
+
+        {locationMap()}
 
         {scanLocation ? (
           <Text style={styles.accuracyText}>
