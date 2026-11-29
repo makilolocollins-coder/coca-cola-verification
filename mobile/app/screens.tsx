@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -44,6 +45,7 @@ type Product = {
 };
 
 const QR_MARKER = "__VERITY_QR__:";
+
 const GOOGLE_MAPS_API_KEY =
   process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
 
@@ -68,11 +70,12 @@ export default function Screens({
     useState<VerificationResponse | null>(null);
 
   const [scanLocation, setScanLocation] =
-  useState<ScanLocation | null>(null);
+    useState<ScanLocation | null>(null);
 
-const [locationConfirmed, setLocationConfirmed] = useState(false);
+  // Location must be confirmed before scanning.
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
 
-const locationAttemptedForVerify = useRef(false);
+  const locationAttemptedForVerify = useRef(false);
 
   const reset = () => {
     setScannerOpen(false);
@@ -112,6 +115,7 @@ const locationAttemptedForVerify = useRef(false);
       setLocationLoading(false);
     }
   };
+
   // Automatically detect location whenever the Verify screen opens.
   useEffect(() => {
     if (screen !== "Verify") {
@@ -124,7 +128,6 @@ const locationAttemptedForVerify = useRef(false);
       void prepareLocation();
     }
   }, [screen]);
-  
 
   // STEP 2: Confirm location before scanning.
   const confirmLocationAndScan = () => {
@@ -148,6 +151,37 @@ const locationAttemptedForVerify = useRef(false);
     }
 
     setScannerOpen(true);
+  };
+
+  // Google Maps image using the detected GPS coordinates.
+  const locationMap = () => {
+    if (!scanLocation) return null;
+
+    if (!GOOGLE_MAPS_API_KEY) {
+      return (
+        <Text style={styles.mapUnavailableText}>
+          Google Maps preview will appear after map configuration.
+        </Text>
+      );
+    }
+
+    const coordinates =
+      `${scanLocation.latitude},${scanLocation.longitude}`;
+
+    const mapUrl =
+      "https://maps.googleapis.com/maps/api/staticmap" +
+      `?center=${coordinates}` +
+      "&zoom=16&size=640x320&scale=2&maptype=roadmap" +
+      `&markers=color:yellow%7C${coordinates}` +
+      `&key=${GOOGLE_MAPS_API_KEY}`;
+
+    return (
+      <Image
+        source={{ uri: mapUrl }}
+        style={styles.locationMapImage}
+        resizeMode="cover"
+      />
+    );
   };
 
   // STEP 3: Handle barcode and QR scans separately.
@@ -183,7 +217,6 @@ const locationAttemptedForVerify = useRef(false);
       setQrToken(capturedQr);
       setMessage("QR captured. Authenticating this individual product...");
 
-      // Start verification immediately. No manual serial entry.
       submitVerification(capturedQr);
       return;
     }
@@ -307,44 +340,7 @@ const locationAttemptedForVerify = useRef(false);
     submitVerification(qrToken);
   };
 
-  const locationMap = () => {
-  if (!scanLocation) return null;
-
-  if (!GOOGLE_MAPS_API_KEY) {
-    return (
-      <Text style={styles.mapUnavailableText}>
-        Google Maps preview will appear after map configuration.
-      </Text>
-    );
-  }
-
-  const coordinates =
-    `${scanLocation.latitude},${scanLocation.longitude}`;
-
-  const mapUrl =
-    "https://maps.googleapis.com/maps/api/staticmap" +
-    `?center=${coordinates}` +
-    "&zoom=16&size=640x320&scale=2&maptype=roadmap" +
-    `&markers=color:yellow%7C${coordinates}` +
-    `&key=${GOOGLE_MAPS_API_KEY}`;
-
-  return (
-    <Image
-      source={{ uri: mapUrl }}
-      style={styles.locationMapImage}
-      resizeMode="cover"
-    />
-  );
-};
-
   const locationCard = () => (
-
-    {locationMap()}
-
-    
-    
-
-    
     <View style={styles.locationCard}>
       <Ionicons
         name="location-outline"
@@ -359,12 +355,11 @@ const locationAttemptedForVerify = useRef(false);
 
         <Text style={styles.locationPlace}>
           {scanLocation?.placeName || "Location not recorded"}
+        </Text>
 
-
-<Text style={styles.locationDetails}>
-  {scanLocation.locationText}
-</Text>
-
+        <Text style={styles.locationDetails}>
+          {scanLocation?.locationText || "No location details available"}
+        </Text>
 
         {locationMap()}
 
@@ -692,6 +687,8 @@ const locationAttemptedForVerify = useRef(false);
               <Text style={styles.locationDetails}>
                 {scanLocation.locationText}
               </Text>
+
+              {locationMap()}
 
               <Text style={styles.accuracyText}>
                 GPS accuracy: approximately {Math.round(scanLocation.accuracy)} metres
@@ -1172,6 +1169,21 @@ const styles = StyleSheet.create({
     color: C.gold,
     fontWeight: "700",
     marginTop: 7,
+  },
+
+  locationMapImage: {
+    width: "100%",
+    height: 180,
+    borderRadius: 13,
+    marginTop: 12,
+    backgroundColor: C.background,
+  },
+
+  mapUnavailableText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: C.muted,
+    marginTop: 10,
   },
 
   locationPreview: {
