@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+
+import React, { useEffect, useState } from "react";
 import {
   SafeAreaView,
   View,
@@ -9,7 +10,10 @@ import {
   StatusBar,
   Alert,
   StyleSheet,
+  BackHandler,
+  ActivityIndicator,
 } from "react-native";
+
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import AppScreen from "./screens";
@@ -55,27 +59,147 @@ const sampleScans: ScanRecord[] = [
   },
 ];
 
-const nav: {
+const tabs: {
   name: ScreenName;
+  label: string;
   icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { name: "Home", icon: "home-outline" },
-  { name: "History", icon: "time-outline" },
-  { name: "Verify", icon: "scan-outline" },
-  { name: "Alerts", icon: "notifications-outline" },
-  { name: "Profile", icon: "person-outline" },
+  {
+    name: "Home",
+    label: "Home",
+    icon: "home-outline",
+    activeIcon: "home",
+  },
+  {
+    name: "History",
+    label: "History",
+    icon: "time-outline",
+    activeIcon: "time",
+  },
+  {
+    name: "Verify",
+    label: "Scan",
+    icon: "scan-outline",
+    activeIcon: "scan",
+  },
+  {
+    name: "Profile",
+    label: "Profile",
+    icon: "person-outline",
+    activeIcon: "person",
+  },
 ];
 
+const screenTitles: Partial<Record<ScreenName, string>> = {
+  History: "Scan history",
+  Verify: "Verify a product",
+  Profile: "My account",
+  Alerts: "Product alerts",
+  Registry: "Product registry",
+  Report: "Report a product",
+  Company: "Company portal",
+};
+
 export default function App() {
-  const [screen, setScreen] = useState<ScreenName>("Home");
+  const [navigation, setNavigation] = useState<ScreenName[]>(["Home"]);
   const [scans] = useState<ScanRecord[]>(sampleScans);
-  const { profile, loadingProfile } = useAuth();
+
+  const {
+    session,
+    profile,
+    loadingProfile,
+    refreshProfile,
+    signOut,
+  } = useAuth();
+
+  const screen = navigation[navigation.length - 1] || "Home";
+
+  // Navigate to a screen while preserving the previous screen.
   const goTo = (next: ScreenName) => {
-    setScreen(next);
+    setNavigation((current) => {
+      if (current[current.length - 1] === next) {
+        return current;
+      }
+
+      return [...current, next];
+    });
+  };
+
+  // Main tabs always return to their own root.
+  const selectTab = (next: ScreenName) => {
+    setNavigation([next]);
+  };
+
+  // Return to the previous screen.
+  const goBack = () => {
+    setNavigation((current) => {
+      if (current.length > 1) {
+        return current.slice(0, -1);
+      }
+
+      if (current[0] !== "Home") {
+        return ["Home"];
+      }
+
+      return current;
+    });
+  };
+
+  // Android physical back button.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (navigation.length > 1) {
+          goBack();
+          return true;
+        }
+
+        if (screen !== "Home") {
+          selectTab("Home");
+          return true;
+        }
+
+        return false;
+      }
+    );
+
+    return () => subscription.remove();
+  }, [navigation, screen]);
+
+  // Sign out with confirmation.
+  const handleSignOut = () => {
+    Alert.alert(
+      "Sign out of VERITY?",
+      "You will need to sign in again to access your account.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Sign out",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await signOut();
+            } catch (error) {
+              Alert.alert(
+                "Sign out failed",
+                error instanceof Error
+                  ? error.message
+                  : "Please try again."
+              );
+            }
+          },
+        },
+      ]
+    );
   };
 
   // Product information lookup.
-  // This does not establish product authenticity.
+  // OpenFoodFacts information is not proof of authenticity.
   const handleVerify = async (code: string) => {
     const barcode = code.trim();
 
@@ -125,29 +249,14 @@ export default function App() {
 
       const product = data.product;
 
-      const name =
-        product.product_name || "Product name unavailable";
-
-      const brand =
-        product.brands || "Brand unavailable";
-
-      const quantity =
-        product.quantity || "Not listed";
-
-      const category =
-        product.categories || "Not listed";
-
-      const ingredients =
-        product.ingredients_text || "Not listed";
-
       Alert.alert(
-        name,
+        product.product_name || "Product information",
         [
-          `Brand: ${brand}`,
+          `Brand: ${product.brands || "Brand unavailable"}`,
           `Barcode: ${product.code || barcode}`,
-          `Quantity: ${quantity}`,
-          `Category: ${category}`,
-          `Ingredients: ${ingredients}`,
+          `Quantity: ${product.quantity || "Not listed"}`,
+          `Category: ${product.categories || "Not listed"}`,
+          `Ingredients: ${product.ingredients_text || "Not listed"}`,
         ].join("\n\n"),
         [{ text: "Done" }]
       );
@@ -169,17 +278,18 @@ export default function App() {
     );
   };
 
+  // Home dashboard.
   const renderHome = () => (
     <>
-      <View style={homeStyles.brandRow}>
-        <View style={homeStyles.brandMark}>
+      <View style={styles.brandRow}>
+        <View style={styles.brandMark}>
           <MaterialCommunityIcons
             name="hexagon-outline"
             size={47}
             color={C.navy}
           />
 
-          <View style={homeStyles.brandMarkInner}>
+          <View style={styles.brandMarkInner}>
             <MaterialCommunityIcons
               name="shield-check-outline"
               size={24}
@@ -189,14 +299,14 @@ export default function App() {
         </View>
 
         <View style={{ flex: 1, marginLeft: 9 }}>
-          <Text style={homeStyles.brandName}>VERITY</Text>
-          <Text style={homeStyles.brandSub}>
+          <Text style={styles.brandName}>VERITY</Text>
+          <Text style={styles.brandSub}>
             FOOD AUTHENTICATION
           </Text>
         </View>
 
         <TouchableOpacity
-          style={homeStyles.bell}
+          style={styles.bell}
           onPress={() => goTo("Alerts")}
         >
           <Ionicons
@@ -207,12 +317,12 @@ export default function App() {
         </TouchableOpacity>
       </View>
 
-      <View style={homeStyles.hero}>
-        <View style={homeStyles.heroCopy}>
-          <Text style={homeStyles.heroTitle}>Facts first.</Text>
-          <Text style={homeStyles.heroGold}>Always.</Text>
+      <View style={styles.hero}>
+        <View style={styles.heroCopy}>
+          <Text style={styles.heroTitle}>Facts first.</Text>
+          <Text style={styles.heroGold}>Always.</Text>
 
-          <Text style={homeStyles.heroDescription}>
+          <Text style={styles.heroDescription}>
             Check food products against trusted records.
             Make informed choices about what you buy.
           </Text>
@@ -220,16 +330,16 @@ export default function App() {
 
         <Image
           source={{ uri: photos.hero }}
-          style={homeStyles.heroImage}
+          style={styles.heroImage}
         />
       </View>
 
       <TouchableOpacity
-        style={homeStyles.mainScan}
+        style={styles.mainScan}
         activeOpacity={0.85}
         onPress={() => goTo("Verify")}
       >
-        <View style={homeStyles.mainScanIcon}>
+        <View style={styles.mainScanIcon}>
           <MaterialCommunityIcons
             name="line-scan"
             size={43}
@@ -238,18 +348,18 @@ export default function App() {
         </View>
 
         <View style={{ flex: 1, marginLeft: 14 }}>
-          <Text style={homeStyles.eyebrow}>START HERE</Text>
+          <Text style={styles.eyebrow}>START HERE</Text>
 
-          <Text style={homeStyles.mainScanTitle}>
+          <Text style={styles.mainScanTitle}>
             Verify a product
           </Text>
 
-          <Text style={homeStyles.mainScanSub}>
+          <Text style={styles.mainScanSub}>
             Barcode · QR code · Product code
           </Text>
         </View>
 
-        <View style={homeStyles.arrowCircle}>
+        <View style={styles.arrowCircle}>
           <Ionicons
             name="arrow-forward"
             size={23}
@@ -271,14 +381,14 @@ export default function App() {
             />
 
             {index === 0 && (
-              <View style={homeStyles.sectionHint}>
+              <View style={styles.sectionHint}>
                 <Ionicons
                   name="information-circle-outline"
                   size={15}
                   color={C.muted}
                 />
 
-                <Text style={homeStyles.sectionHintText}>
+                <Text style={styles.sectionHintText}>
                   A product lookup is not proof of authenticity.
                 </Text>
               </View>
@@ -296,23 +406,23 @@ export default function App() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={homeStyles.categoryList}
+        contentContainerStyle={styles.categoryList}
       >
         {categories.map((item) => (
           <TouchableOpacity
             key={item.name}
-            style={homeStyles.categoryCard}
+            style={styles.categoryCard}
             activeOpacity={0.8}
             onPress={() => goTo("Registry")}
           >
             <Image
               source={{ uri: item.image }}
-              style={homeStyles.categoryImage}
+              style={styles.categoryImage}
             />
 
-            <View style={homeStyles.categoryShade} />
+            <View style={styles.categoryShade} />
 
-            <View style={homeStyles.categoryIcon}>
+            <View style={styles.categoryIcon}>
               <MaterialCommunityIcons
                 name={item.icon as any}
                 size={20}
@@ -320,12 +430,12 @@ export default function App() {
               />
             </View>
 
-            <View style={homeStyles.categoryCopy}>
-              <Text style={homeStyles.categoryName}>
+            <View style={styles.categoryCopy}>
+              <Text style={styles.categoryName}>
                 {item.name}
               </Text>
 
-              <Text style={homeStyles.categorySub}>
+              <Text style={styles.categorySub}>
                 {item.sub}
               </Text>
             </View>
@@ -336,10 +446,10 @@ export default function App() {
       <Heading
         title="RECENT ACTIVITY"
         action="View history"
-        onPress={() => goTo("History")}
+        onPress={() => selectTab("History")}
       />
 
-      <View style={homeStyles.recentCard}>
+      <View style={styles.recentCard}>
         {scans.slice(0, 3).map((item) => (
           <ScanRow
             key={item.id}
@@ -348,12 +458,12 @@ export default function App() {
           />
         ))}
 
-        <Text style={homeStyles.demoNote}>
+        <Text style={styles.demoNote}>
           Sample entries only. Live scan history is not connected.
         </Text>
       </View>
 
-      <View style={homeStyles.mission}>
+      <View style={styles.mission}>
         <MaterialCommunityIcons
           name="shield-check-outline"
           size={39}
@@ -361,11 +471,11 @@ export default function App() {
         />
 
         <View style={{ flex: 1 }}>
-          <Text style={homeStyles.missionTitle}>
+          <Text style={styles.missionTitle}>
             Trust backed by evidence.
           </Text>
 
-          <Text style={homeStyles.missionText}>
+          <Text style={styles.missionText}>
             VERITY is designed to compare product information
             with trusted records and flag inconsistencies for
             investigation.
@@ -374,7 +484,7 @@ export default function App() {
       </View>
 
       <TouchableOpacity
-        style={homeStyles.companyLink}
+        style={styles.companyLink}
         onPress={() => goTo("Company")}
       >
         <MaterialCommunityIcons
@@ -384,11 +494,11 @@ export default function App() {
         />
 
         <View style={{ flex: 1 }}>
-          <Text style={homeStyles.companyTitle}>
+          <Text style={styles.companyTitle}>
             For food and FMCG companies
           </Text>
 
-          <Text style={homeStyles.companySubtitle}>
+          <Text style={styles.companySubtitle}>
             Open the secure company portal
           </Text>
         </View>
@@ -402,46 +512,238 @@ export default function App() {
     </>
   );
 
-
-
+  // Wait for the user's role to load before choosing a dashboard.
   if (loadingProfile) {
-return (
-<SafeAreaView style={homeStyles.safe}>
-<View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-<Text style={{ color: C.navy }}>Loading account...</Text>
-</View>
-</SafeAreaView>
-);
-}
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="dark-content" />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={C.gold} />
+          <Text style={styles.loadingText}>
+            Loading your VERITY account...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
-if (
-!profile ||
-profile.role === "manufacturer" ||
-profile.role === "driver"
-) {
-return <FleetScreen />;
-}
+  // Only authorised fleet roles enter the fleet dashboard.
+  if (
+    profile?.role === "manufacturer" ||
+    profile?.role === "driver"
+  ) {
+    return <FleetScreen />;
+  }
 
-  
+  // A missing profile is an account issue, not a reason
+  // to send a consumer into the fleet dashboard.
+  if (!profile) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="dark-content" />
 
-  
+        <View style={styles.accountError}>
+          <MaterialCommunityIcons
+            name="account-alert-outline"
+            size={55}
+            color={C.gold}
+          />
+
+          <Text style={styles.errorTitle}>
+            Account profile unavailable
+          </Text>
+
+          <Text style={styles.errorDescription}>
+            Your account is signed in, but VERITY could not
+            retrieve your profile. Please try again.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={refreshProfile}
+          >
+            <Text style={styles.primaryButtonText}>
+              Retry profile loading
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.errorSignOut}
+            onPress={handleSignOut}
+          >
+            <Text style={styles.errorSignOutText}>
+              Sign out
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Consumer profile screen.
+  const renderProfile = () => (
+    <ScrollView
+      style={styles.screenBody}
+      contentContainerStyle={styles.screenContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
+          <Ionicons
+            name="person"
+            size={34}
+            color={C.goldLight}
+          />
+        </View>
+
+        <Text style={styles.profileName}>
+          {profile.full_name || "VERITY User"}
+        </Text>
+
+        <Text style={styles.profileEmail}>
+          {session?.user?.email || "Email unavailable"}
+        </Text>
+
+        <View style={styles.accountType}>
+          <Text style={styles.accountTypeLabel}>
+            ACCOUNT TYPE
+          </Text>
+
+          <Text style={styles.accountTypeValue}>
+            {profile.role}
+          </Text>
+        </View>
+      </View>
+
+      <Text style={styles.profileSectionTitle}>
+        ACCOUNT
+      </Text>
+
+      <View style={styles.settingsCard}>
+        <View style={styles.settingsRow}>
+          <View style={styles.settingsIcon}>
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={21}
+              color={C.gold}
+            />
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <Text style={styles.settingsTitle}>
+              Account security
+            </Text>
+            <Text style={styles.settingsDescription}>
+              Your account is managed through VERITY authentication.
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.settingsDivider} />
+
+        <View style={styles.settingsRow}>
+          <View style={styles.settingsIcon}>
+            <Ionicons
+              name="mail-outline"
+              size={21}
+              color={C.gold}
+            />
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <Text style={styles.settingsTitle}>
+              Email address
+            </Text>
+            <Text style={styles.settingsDescription}>
+              {session?.user?.email || "Not available"}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <TouchableOpacity
+        style={styles.signOutButton}
+        activeOpacity={0.8}
+        onPress={handleSignOut}
+      >
+        <Ionicons
+          name="log-out-outline"
+          size={21}
+          color={C.white}
+        />
+
+        <Text style={styles.signOutButtonText}>
+          Sign out
+        </Text>
+      </TouchableOpacity>
+
+      <Text style={styles.versionText}>
+        VERITY · FOOD AUTHENTICATION
+      </Text>
+    </ScrollView>
+  );
+
+  const isHome = screen === "Home";
+  const isProfile = screen === "Profile";
+
   return (
-    <SafeAreaView style={homeStyles.safe}>
+    <SafeAreaView style={styles.safe}>
       <StatusBar
         barStyle="dark-content"
         backgroundColor={C.bg}
       />
 
-      {screen === "Home" ? (
+      {/* Consistent header on every non-home screen. */}
+      {!isHome && (
+        <View style={styles.screenHeader}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={goBack}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={23}
+              color={C.navy}
+            />
+          </TouchableOpacity>
+
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerEyebrow}>
+              VERITY
+            </Text>
+
+            <Text style={styles.headerTitle}>
+              {screenTitles[screen] || screen}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.headerBell}
+            onPress={() => goTo("Alerts")}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={21}
+              color={C.navy}
+            />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Main screen content. */}
+      {isHome ? (
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={homeStyles.page}
+          contentContainerStyle={styles.homePage}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
           {renderHome()}
           <View style={{ height: 24 }} />
         </ScrollView>
+      ) : isProfile ? (
+        renderProfile()
       ) : (
         <View style={{ flex: 1 }}>
           <AppScreen
@@ -453,53 +755,51 @@ return <FleetScreen />;
         </View>
       )}
 
-      <View style={homeStyles.bottomNav}>
-        {nav.map((item) => {
-          const active = screen === item.name;
-          const isVerify = item.name === "Verify";
+      {/* Persistent bottom navigation. */}
+      <View style={styles.bottomNav}>
+        {tabs.map((tab) => {
+          const active = screen === tab.name;
+          const isScan = tab.name === "Verify";
 
           return (
             <TouchableOpacity
-              key={item.name}
-              style={homeStyles.navItem}
-              activeOpacity={0.8}
-              onPress={() => goTo(item.name)}
+              key={tab.name}
+              style={styles.navItem}
+              activeOpacity={0.75}
+              onPress={() => selectTab(tab.name)}
             >
               <View
                 style={[
-                  homeStyles.navIconWrap,
-                  isVerify && homeStyles.navScan,
+                  styles.navIconWrap,
+                  isScan && styles.scanTabIcon,
+                  active && !isScan && styles.activeNavIcon,
                 ]}
               >
                 <Ionicons
-                  name={item.icon}
-                  size={isVerify ? 27 : 23}
+                  name={active ? tab.activeIcon : tab.icon}
+                  size={isScan ? 27 : 22}
                   color={
-                    isVerify
+                    isScan
                       ? C.navy
                       : active
                         ? C.goldLight
                         : "#BFC5C7"
                   }
                 />
-
-                {item.name === "Alerts" && (
-                  <View style={homeStyles.navDot} />
-                )}
               </View>
 
               <Text
                 style={[
-                  homeStyles.navLabel,
-                  active && homeStyles.navLabelActive,
+                  styles.navLabel,
+                  active && styles.navLabelActive,
                 ]}
               >
-                {item.name === "Verify" ? "Scan" : item.name}
+                {tab.label}
               </Text>
 
-              {active && !isVerify ? (
-                <View style={homeStyles.activeDot} />
-              ) : null}
+              {active && (
+                <View style={styles.activeIndicator} />
+              )}
             </TouchableOpacity>
           );
         })}
@@ -508,13 +808,26 @@ return <FleetScreen />;
   );
 }
 
-const homeStyles = StyleSheet.create({
+const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: C.bg,
   },
 
-  page: {
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 25,
+  },
+
+  loadingText: {
+    color: C.navy,
+    fontSize: 13,
+    marginTop: 15,
+  },
+
+  homePage: {
     paddingTop: 12,
     paddingBottom: 12,
   },
@@ -806,21 +1119,266 @@ const homeStyles = StyleSheet.create({
     marginTop: 5,
   },
 
+  // Screen header.
+  screenHeader: {
+    minHeight: 70,
+    paddingHorizontal: 17,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: C.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+  },
+
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: C.white,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+
+  headerEyebrow: {
+    color: "#99845D",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 2,
+    marginBottom: 3,
+  },
+
+  headerTitle: {
+    color: C.navy,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+
+  headerBell: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: C.white,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+
+  screenBody: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+
+  screenContent: {
+    padding: 20,
+    paddingBottom: 35,
+  },
+
+  // Profile.
+  profileCard: {
+    backgroundColor: C.navy,
+    borderRadius: 22,
+    padding: 23,
+    alignItems: "center",
+    marginBottom: 25,
+  },
+
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 40,
+    backgroundColor: "#263842",
+    borderWidth: 1,
+    borderColor: C.gold,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+
+  profileName: {
+    color: C.white,
+    fontSize: 21,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+
+  profileEmail: {
+    color: "#D0D5D5",
+    fontSize: 12,
+    marginTop: 7,
+    textAlign: "center",
+  },
+
+  accountType: {
+    width: "100%",
+    backgroundColor: "#1B2B34",
+    borderRadius: 13,
+    padding: 13,
+    marginTop: 20,
+  },
+
+  accountTypeLabel: {
+    color: C.goldLight,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+  },
+
+  accountTypeValue: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: "800",
+    textTransform: "capitalize",
+    marginTop: 5,
+  },
+
+  profileSectionTitle: {
+    color: C.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    marginBottom: 11,
+  },
+
+  settingsCard: {
+    backgroundColor: C.white,
+    borderRadius: 17,
+    paddingHorizontal: 15,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+
+  settingsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 16,
+    gap: 12,
+  },
+
+  settingsIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#F4EFE4",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  settingsTitle: {
+    color: C.navy,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  settingsDescription: {
+    color: C.muted,
+    fontSize: 11,
+    lineHeight: 17,
+    marginTop: 4,
+  },
+
+  settingsDivider: {
+    height: 1,
+    backgroundColor: C.line,
+  },
+
+  signOutButton: {
+    minHeight: 55,
+    backgroundColor: C.navy,
+    borderRadius: 15,
+    marginTop: 22,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+
+  signOutButtonText: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+
+  versionText: {
+    color: C.muted,
+    fontSize: 9,
+    letterSpacing: 1.4,
+    textAlign: "center",
+    marginTop: 25,
+  },
+
+  // Profile error state.
+  accountError: {
+    flex: 1,
+    padding: 28,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  errorTitle: {
+    color: C.navy,
+    fontSize: 21,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 20,
+  },
+
+  errorDescription: {
+    color: C.muted,
+    fontSize: 13,
+    lineHeight: 21,
+    textAlign: "center",
+    marginTop: 10,
+  },
+
+  primaryButton: {
+    width: "100%",
+    minHeight: 52,
+    backgroundColor: C.navy,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 25,
+  },
+
+  primaryButtonText: {
+    color: C.white,
+    fontWeight: "800",
+    fontSize: 13,
+  },
+
+  errorSignOut: {
+    padding: 15,
+    marginTop: 8,
+  },
+
+  errorSignOutText: {
+    color: C.navy,
+    fontWeight: "700",
+  },
+
+  // Bottom navigation.
   bottomNav: {
-    minHeight: 77,
+    minHeight: 70,
     backgroundColor: C.navy,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    paddingHorizontal: 5,
-    paddingBottom: 4,
+    paddingHorizontal: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
+    borderTopWidth: 1,
+    borderTopColor: "#26343B",
   },
 
   navItem: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 66,
+    minHeight: 59,
   },
 
   navIconWrap: {
@@ -828,41 +1386,35 @@ const homeStyles = StyleSheet.create({
     height: 34,
     alignItems: "center",
     justifyContent: "center",
-    position: "relative",
+    borderRadius: 13,
   },
 
-  navScan: {
-    width: 53,
-    height: 53,
-    borderRadius: 28,
+  activeNavIcon: {
+    backgroundColor: "#263842",
+  },
+
+  scanTabIcon: {
+    width: 51,
+    height: 51,
+    borderRadius: 27,
     backgroundColor: C.gold,
-    marginTop: -23,
+    marginTop: -22,
     borderWidth: 4,
     borderColor: C.bg,
   },
 
-  navDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: C.goldLight,
-    position: "absolute",
-    top: 3,
-    right: 4,
-  },
-
   navLabel: {
     color: "#BFC5C7",
-    fontSize: 9,
-    marginTop: 4,
+    fontSize: 10,
+    marginTop: 3,
   },
 
   navLabelActive: {
     color: C.goldLight,
-    fontWeight: "700",
+    fontWeight: "800",
   },
 
-  activeDot: {
+  activeIndicator: {
     width: 5,
     height: 5,
     borderRadius: 3,
