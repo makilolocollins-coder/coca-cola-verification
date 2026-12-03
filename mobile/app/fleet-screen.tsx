@@ -292,19 +292,35 @@ export default function FleetScreen() {
     }
   };
 
-  const handleSignOut = async () => {
-    try {
-      stopTripLocationTracking();
-      await signOut();
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Please try again.";
+  const handleSignOut = () => {
+  Alert.alert(
+    "Sign out of VERITY?",
+    "Your current account session will end. Active delivery tracking will also stop.",
+    [
+      {
+        text: "Cancel",
+        style: "cancel",
+      },
+      {
+        text: "Sign out",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            stopTripLocationTracking();
+            await signOut();
+          } catch (error: unknown) {
+            const message =
+              error instanceof Error
+                ? error.message
+                : "Please try again.";
 
-      Alert.alert("Sign out failed", message);
-    }
-  };
+            Alert.alert("Sign out failed", message);
+          }
+        },
+      },
+    ]
+  );
+};
 
   if (!profile || (!isManufacturer && !isDriver)) {
     return (
