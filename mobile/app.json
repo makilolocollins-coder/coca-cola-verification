@@ -8,6 +8,14 @@
     "scheme": "verity",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e3dcee6b-af19-4068-bb52-8ccac6365166",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD"
+    },
     "android": {
       "package": "com.darkmoor.verity",
       "versionCode": 1
