@@ -34,6 +34,9 @@ import {
   saveScanEvidence,
 } from "../photo-evidence";
 
+import { saveConsumerVerificationHistory } from "../consumer-data";
+
+
 type Props = {
   screen: ScreenName;
   records: ScanRecord[];
@@ -310,6 +313,7 @@ export default function Screens({
     }
   };
 
+  
   // STEP 6: Save photograph evidence and verify the product.
   const submitVerification = async (token: string) => {
     if (!token.trim() || !barcode.trim()) {
@@ -340,8 +344,6 @@ export default function Screens({
     setVerificationResult(null);
 
     try {
-      // Save the evidence only once for this scan attempt.
-      // If verification is retried, reuse the existing evidence record.
       let evidencePath = photoEvidencePath;
 
       if (!evidencePath) {
@@ -361,11 +363,29 @@ export default function Screens({
         longitude: scanLocation.longitude,
       });
 
+      // Display the server's verification result first.
       setVerificationResult(result);
 
-      setVerificationMessage(
-        result.note || "Verification response received."
-      );
+      // Save the completed verification to this user's history.
+      // A history-save failure must not invalidate the verification result.
+      const historySaved =
+        await saveConsumerVerificationHistory({
+          barcode: barcode.trim(),
+          category: product?.categories ?? null,
+          evidencePhotoPath: evidencePath,
+          result,
+        });
+
+      if (historySaved) {
+        setVerificationMessage(
+          result.note || "Verification completed and saved to your history."
+        );
+      } else {
+        setVerificationMessage(
+          (result.note || "Verification response received.") +
+            " However, this result could not be saved to your history."
+        );
+      }
     } catch (error) {
       setVerificationMessage(
         error instanceof Error
@@ -376,6 +396,7 @@ export default function Screens({
       setVerifying(false);
     }
   };
+
 
   // ResultsScreen button opens QR scanning if no token has been scanned.
   const handleVerify = () => {
