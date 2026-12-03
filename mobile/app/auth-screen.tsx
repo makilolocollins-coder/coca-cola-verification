@@ -15,11 +15,35 @@ import {
 import { supabase } from "../supabase";
 import { C } from "./components";
 
+type LoginType = "consumer" | "manufacturer";
+type AuthMode = "login" | "signup";
+
+const MANUFACTURER_EMAILS: Record<string, string> = {
+  cocacola: "coca-cola@verity.test",
+  dano: "dano@verity.test",
+  goldenpenny: "golden-penny@verity.test",
+  indomie: "indomie@verity.test",
+  peak: "peak@verity.test",
+};
+
+function getManufacturerEmail(brandName: string): string | null {
+  const normalized = brandName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+  return MANUFACTURER_EMAILS[normalized] || null;
+}
+
 export default function AuthScreen() {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [loginType, setLoginType] = useState<LoginType>("consumer");
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [brandName, setBrandName] = useState("");
   const [password, setPassword] = useState("");
+
   const [loading, setLoading] = useState(false);
 
   const forgotPassword = async () => {
@@ -59,17 +83,73 @@ export default function AuthScreen() {
 
   const submit = async () => {
     const cleanEmail = email.trim().toLowerCase();
+    const cleanBrandName = brandName.trim();
 
-    if (!cleanEmail || !password.trim()) {
+    if (!password.trim()) {
       Alert.alert(
-        "Missing information",
-        "Enter your email and password."
+        "Password required",
+        "Enter your password to continue."
+      );
+      return;
+    }
+
+    if (loginType === "manufacturer" && mode === "login") {
+      if (!cleanBrandName) {
+        Alert.alert(
+          "Brand name required",
+          "Enter your registered manufacturer brand name."
+        );
+        return;
+      }
+
+      const manufacturerEmail =
+        getManufacturerEmail(cleanBrandName);
+
+      if (!manufacturerEmail) {
+        Alert.alert(
+          "Brand not recognised",
+          "Enter Coca-Cola, DANO, Golden Penny, Indomie or Peak."
+        );
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        const { error } =
+          await supabase.auth.signInWithPassword({
+            email: manufacturerEmail,
+            password,
+          });
+
+        if (error) throw error;
+      } catch (error) {
+        Alert.alert(
+          "Manufacturer login failed",
+          error instanceof Error
+            ? error.message
+            : "Check your brand name and password."
+        );
+      } finally {
+        setLoading(false);
+      }
+
+      return;
+    }
+
+    if (!cleanEmail) {
+      Alert.alert(
+        "Email required",
+        "Enter your email address."
       );
       return;
     }
 
     if (mode === "signup" && !fullName.trim()) {
-      Alert.alert("Name required", "Enter your full name.");
+      Alert.alert(
+        "Name required",
+        "Enter your full name."
+      );
       return;
     }
 
@@ -107,6 +187,7 @@ export default function AuthScreen() {
             "Check your email",
             "Your account has been created. Confirm your email before signing in."
           );
+
           setMode("login");
         }
       } else {
@@ -130,6 +211,12 @@ export default function AuthScreen() {
     }
   };
 
+  const selectLoginType = (type: LoginType) => {
+    setLoginType(type);
+    setMode("login");
+    setPassword("");
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -141,22 +228,71 @@ export default function AuthScreen() {
         </View>
 
         <Text style={styles.brand}>VERITY</Text>
+
         <Text style={styles.tagline}>
           FOOD AUTHENTICATION PLATFORM
         </Text>
 
         <View style={styles.card}>
           <Text style={styles.heading}>
-            {mode === "login"
-              ? "Welcome back"
-              : "Create your account"}
+            {mode === "signup"
+              ? "Create your account"
+              : loginType === "manufacturer"
+                ? "Manufacturer access"
+                : "Welcome back"}
           </Text>
 
           <Text style={styles.description}>
-            {mode === "login"
-              ? "Sign in to continue to VERITY."
-              : "Register to access the VERITY platform."}
+            {mode === "signup"
+              ? "Register to access the VERITY platform."
+              : loginType === "manufacturer"
+                ? "Sign in to your brand's VERITY management dashboard."
+                : "Sign in to continue to VERITY."}
           </Text>
+
+          {mode === "login" ? (
+            <View style={styles.loginTypeRow}>
+              <TouchableOpacity
+                style={[
+                  styles.loginTypeButton,
+                  loginType === "consumer" &&
+                    styles.loginTypeActive,
+                ]}
+                onPress={() => selectLoginType("consumer")}
+                disabled={loading}
+              >
+                <Text
+                  style={[
+                    styles.loginTypeText,
+                    loginType === "consumer" &&
+                      styles.loginTypeTextActive,
+                  ]}
+                >
+                  Consumer / Driver
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.loginTypeButton,
+                  loginType === "manufacturer" &&
+                    styles.loginTypeActive,
+                ]}
+                onPress={() => selectLoginType("manufacturer")}
+                disabled={loading}
+              >
+                <Text
+                  style={[
+                    styles.loginTypeText,
+                    loginType === "manufacturer" &&
+                      styles.loginTypeTextActive,
+                  ]}
+                >
+                  Manufacturer
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           {mode === "signup" ? (
             <TextInput
@@ -170,21 +306,34 @@ export default function AuthScreen() {
             />
           ) : null}
 
-          <TextInput
-            style={styles.input}
-            placeholder="Email address"
-            placeholderTextColor={C.muted}
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!loading}
-          />
+          {loginType === "manufacturer" && mode === "login" ? (
+            <TextInput
+              style={styles.input}
+              placeholder="Brand name (e.g. Coca-Cola)"
+              placeholderTextColor={C.muted}
+              value={brandName}
+              onChangeText={setBrandName}
+              autoCapitalize="words"
+              autoCorrect={false}
+              editable={!loading}
+            />
+          ) : (
+            <TextInput
+              style={styles.input}
+              placeholder="Email address"
+              placeholderTextColor={C.muted}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!loading}
+            />
+          )}
 
           <TextInput
             style={styles.input}
-            placeholder="Password (minimum 8 characters)"
+            placeholder="Password"
             placeholderTextColor={C.muted}
             value={password}
             onChangeText={setPassword}
@@ -194,7 +343,10 @@ export default function AuthScreen() {
           />
 
           <TouchableOpacity
-            style={styles.button}
+            style={[
+              styles.button,
+              loading && styles.buttonDisabled,
+            ]}
             onPress={submit}
             disabled={loading}
             activeOpacity={0.85}
@@ -203,14 +355,14 @@ export default function AuthScreen() {
               <ActivityIndicator color={C.white} />
             ) : (
               <Text style={styles.buttonText}>
-                {mode === "login"
-                  ? "SIGN IN"
-                  : "CREATE ACCOUNT"}
+                {mode === "signup"
+                  ? "CREATE ACCOUNT"
+                  : "SIGN IN"}
               </Text>
             )}
           </TouchableOpacity>
 
-          {mode === "login" ? (
+          {mode === "login" && loginType === "consumer" ? (
             <TouchableOpacity
               style={styles.switchButton}
               onPress={forgotPassword}
@@ -222,19 +374,24 @@ export default function AuthScreen() {
             </TouchableOpacity>
           ) : null}
 
-          <TouchableOpacity
-            style={styles.switchButton}
-            onPress={() =>
-              setMode(mode === "login" ? "signup" : "login")
-            }
-            disabled={loading}
-          >
-            <Text style={styles.switchText}>
-              {mode === "login"
-                ? "New to VERITY? Create an account"
-                : "Already registered? Sign in"}
-            </Text>
-          </TouchableOpacity>
+          {loginType === "consumer" ? (
+            <TouchableOpacity
+              style={styles.switchButton}
+              onPress={() => {
+                setMode(
+                  mode === "login" ? "signup" : "login"
+                );
+                setPassword("");
+              }}
+              disabled={loading}
+            >
+              <Text style={styles.switchText}>
+                {mode === "login"
+                  ? "New to VERITY? Create an account"
+                  : "Already registered? Sign in"}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <Text style={styles.footer}>
@@ -304,6 +461,33 @@ const styles = StyleSheet.create({
     marginTop: 7,
     marginBottom: 22,
   },
+  loginTypeRow: {
+    flexDirection: "row",
+    backgroundColor: C.bg,
+    borderRadius: 11,
+    padding: 4,
+    marginBottom: 17,
+  },
+  loginTypeButton: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 5,
+  },
+  loginTypeActive: {
+    backgroundColor: C.navy,
+  },
+  loginTypeText: {
+    color: C.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  loginTypeTextActive: {
+    color: C.white,
+  },
   input: {
     height: 53,
     borderWidth: 1,
@@ -322,6 +506,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 7,
+  },
+  buttonDisabled: {
+    opacity: 0.55,
   },
   buttonText: {
     color: C.white,
