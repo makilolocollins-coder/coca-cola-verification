@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  ImageBackground,
   ScrollView,
   StyleSheet,
   Text,
@@ -42,12 +43,40 @@ type Trip = {
 
 type TripAction = "in_progress" | "completed";
 
+const BRAND_LOGOS: Record<string, string> = {
+  "coca-cola":
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Coca-Cola_logo.svg/960px-Coca-Cola_logo.svg.png",
+
+  "dano":
+    "https://images.seeklogo.com/logo-png/49/1/dano-milk-logo-png_seeklogo-492445.png",
+
+  "golden penny":
+    "https://cdn.brandfetch.io/idEudMyKF9/w/142/h/250/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1764816583310",
+
+  "golden-penny":
+    "https://cdn.brandfetch.io/idEudMyKF9/w/142/h/250/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1764816583310",
+
+  "indomie":
+    "https://upload.wikimedia.org/wikipedia/commons/f/fb/Indomie_Logo.png",
+
+  "peak":
+    "https://www.peakmilk.com.ng/wp-content/themes/peakmilk/assets/images/logo.png",
+};
+
+function getManufacturerLogo(name: string | null | undefined) {
+  const brand = (name || "").trim().toLowerCase();
+  return BRAND_LOGOS[brand] || null;
+}
+
 export default function FleetScreen() {
   const { session, profile, signOut } = useAuth();
 
   const userId = session?.user?.id;
   const isManufacturer = profile?.role === "manufacturer";
   const isDriver = profile?.role === "driver";
+
+  const manufacturerName = profile?.full_name || "Manufacturer";
+  const manufacturerLogo = getManufacturerLogo(profile?.full_name);
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -118,7 +147,6 @@ export default function FleetScreen() {
     loadDashboard();
   }, [loadDashboard]);
 
-  // Stop GPS updates when this screen is removed.
   useEffect(() => {
     return () => {
       stopTripLocationTracking();
@@ -293,34 +321,34 @@ export default function FleetScreen() {
   };
 
   const handleSignOut = () => {
-  Alert.alert(
-    "Sign out of VERITY?",
-    "Your current account session will end. Active delivery tracking will also stop.",
-    [
-      {
-        text: "Cancel",
-        style: "cancel",
-      },
-      {
-        text: "Sign out",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            stopTripLocationTracking();
-            await signOut();
-          } catch (error: unknown) {
-            const message =
-              error instanceof Error
-                ? error.message
-                : "Please try again.";
-
-            Alert.alert("Sign out failed", message);
-          }
+    Alert.alert(
+      "Sign out of VERITY?",
+      "Your current account session will end. Active delivery tracking will also stop.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
         },
-      },
-    ]
-  );
-};
+        {
+          text: "Sign out",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              stopTripLocationTracking();
+              await signOut();
+            } catch (error: unknown) {
+              const message =
+                error instanceof Error
+                  ? error.message
+                  : "Please try again.";
+
+              Alert.alert("Sign out failed", message);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   if (!profile || (!isManufacturer && !isDriver)) {
     return (
@@ -347,15 +375,56 @@ export default function FleetScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.eyebrow}>VERITY / FLEET MANAGEMENT</Text>
+      {isManufacturer ? (
+        <ImageBackground
+          source={
+            manufacturerLogo
+              ? { uri: manufacturerLogo }
+              : undefined
+          }
+          style={styles.brandHeader}
+          imageStyle={styles.brandBackgroundImage}
+          resizeMode="contain"
+        >
+          <View style={styles.brandOverlay}>
+            <Text style={styles.brandEyebrow}>
+              VERITY / MANUFACTURER PORTAL
+            </Text>
 
-      <Text style={styles.title}>
-        {isManufacturer ? "Manufacturer dashboard" : "Driver dashboard"}
-      </Text>
+            <Text style={styles.brandTitle}>
+              {manufacturerName}
+            </Text>
 
-      <Text style={styles.muted}>
-        Signed in as {profile.full_name || "VERITY user"}
-      </Text>
+            <Text style={styles.brandSubtitle}>
+              Manufacturer account
+            </Text>
+
+            <View style={styles.brandAccent} />
+          </View>
+
+          {!manufacturerLogo && (
+            <View style={styles.brandFallback}>
+              <Text style={styles.brandFallbackText}>
+                {manufacturerName.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
+        </ImageBackground>
+      ) : (
+        <>
+          <Text style={styles.eyebrow}>
+            VERITY / FLEET MANAGEMENT
+          </Text>
+
+          <Text style={styles.title}>
+            Driver dashboard
+          </Text>
+
+          <Text style={styles.muted}>
+            Signed in as {profile.full_name || "VERITY user"}
+          </Text>
+        </>
+      )}
 
       {loading ? (
         <ActivityIndicator
@@ -365,14 +434,14 @@ export default function FleetScreen() {
         />
       ) : isManufacturer ? (
         <>
-          {/* Manufacturer vehicle tracking map */}
           {userId ? (
             <ManufacturerLiveMap manufacturerId={userId} />
           ) : null}
 
-          {/* Vehicle registration */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Register a vehicle</Text>
+            <Text style={styles.cardTitle}>
+              Register a vehicle
+            </Text>
 
             <Text style={styles.muted}>
               Add a delivery vehicle to your authorised fleet.
@@ -405,7 +474,9 @@ export default function FleetScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>Tracking equipment</Text>
+            <Text style={styles.label}>
+              Tracking equipment
+            </Text>
 
             {(
               [
@@ -449,7 +520,6 @@ export default function FleetScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Registered vehicles */}
           <Text style={styles.sectionTitle}>
             Your registered vehicles ({vehicles.length})
           </Text>
@@ -482,15 +552,18 @@ export default function FleetScreen() {
             ))
           )}
 
-          {/* Create delivery */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Create delivery trip</Text>
+            <Text style={styles.cardTitle}>
+              Create delivery trip
+            </Text>
 
             <Text style={styles.muted}>
               Assign a registered vehicle to a driver.
             </Text>
 
-            <Text style={styles.label}>Select vehicle</Text>
+            <Text style={styles.label}>
+              Select vehicle
+            </Text>
 
             {vehicles.filter((v) => v.active).length === 0 ? (
               <Text style={styles.muted}>
@@ -526,7 +599,9 @@ export default function FleetScreen() {
                 ))
             )}
 
-            <Text style={styles.label}>Driver account ID</Text>
+            <Text style={styles.label}>
+              Driver account ID
+            </Text>
 
             <TextInput
               style={styles.input}
@@ -537,7 +612,9 @@ export default function FleetScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>Delivery origin</Text>
+            <Text style={styles.label}>
+              Delivery origin
+            </Text>
 
             <TextInput
               style={styles.input}
@@ -548,7 +625,9 @@ export default function FleetScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>Delivery destination</Text>
+            <Text style={styles.label}>
+              Delivery destination
+            </Text>
 
             <TextInput
               style={styles.input}
@@ -579,7 +658,9 @@ export default function FleetScreen() {
       ) : (
         <>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Assigned deliveries</Text>
+            <Text style={styles.cardTitle}>
+              Assigned deliveries
+            </Text>
 
             <Text style={styles.muted}>
               Deliveries assigned to your driver account appear here.
@@ -595,7 +676,9 @@ export default function FleetScreen() {
           ) : (
             trips.map((trip) => (
               <View key={trip.id} style={styles.listCard}>
-                <Text style={styles.vehicleName}>Delivery trip</Text>
+                <Text style={styles.vehicleName}>
+                  Delivery trip
+                </Text>
 
                 <Text style={styles.muted}>
                   From: {trip.origin || "Not specified"}
@@ -668,7 +751,9 @@ export default function FleetScreen() {
         style={styles.signOutButton}
         onPress={handleSignOut}
       >
-        <Text style={styles.signOutText}>Sign out</Text>
+        <Text style={styles.signOutText}>
+          Sign out
+        </Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -689,6 +774,72 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 25,
   },
+
+  // Manufacturer logo background banner
+  brandHeader: {
+    height: 205,
+    width: "100%",
+    backgroundColor: "#0D1920",
+    borderRadius: 20,
+    overflow: "hidden",
+    marginBottom: 22,
+    justifyContent: "flex-end",
+  },
+  brandBackgroundImage: {
+    resizeMode: "contain",
+    opacity: 0.95,
+  },
+  brandOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    paddingHorizontal: 20,
+    paddingVertical: 19,
+    backgroundColor: "rgba(13, 25, 32, 0.48)",
+  },
+  brandEyebrow: {
+    color: "#E0C58E",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.7,
+    marginBottom: 9,
+  },
+  brandTitle: {
+    color: "#FFFFFF",
+    fontSize: 29,
+    fontWeight: "900",
+    marginBottom: 5,
+  },
+  brandSubtitle: {
+    color: "#F1EEE7",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  brandAccent: {
+    width: 43,
+    height: 3,
+    backgroundColor: "#C5A66D",
+    borderRadius: 3,
+    marginTop: 14,
+  },
+  brandFallback: {
+    position: "absolute",
+    right: 20,
+    top: 18,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 1,
+    borderColor: "rgba(197, 166, 109, 0.8)",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandFallbackText: {
+    color: "#E0C58E",
+    fontSize: 27,
+    fontWeight: "900",
+  },
+
   eyebrow: {
     color: "#99845D",
     fontSize: 10,
@@ -698,7 +849,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: "#0D1920",
-    fontSize: 29,
+    fontSize: 25,
     fontWeight: "800",
     marginBottom: 8,
   },
