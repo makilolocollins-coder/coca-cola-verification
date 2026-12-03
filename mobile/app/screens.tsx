@@ -51,9 +51,6 @@ type Product = {
 
 const QR_MARKER = "__VERITY_QR__:";
 
-const GOOGLE_MAPS_API_KEY =
-  process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
-
 export default function Screens({
   screen,
   records,
@@ -77,7 +74,6 @@ export default function Screens({
   const [scanLocation, setScanLocation] =
     useState<ScanLocation | null>(null);
 
-  // Location must be confirmed before scanning.
   const [locationConfirmed, setLocationConfirmed] = useState(false);
 
   const [locationPhoto, setLocationPhoto] = useState<string | null>(null);
@@ -105,7 +101,7 @@ export default function Screens({
     setPhotoLoading(false);
   };
 
-  // STEP 1: Detect location.
+  // STEP 1: Detect the user's location.
   const prepareLocation = async () => {
     if (locationLoading) return;
 
@@ -130,6 +126,40 @@ export default function Screens({
     }
   };
 
+  // STEP 2: Capture a photograph of the surroundings.
+  const takeLocationPhoto = async () => {
+    if (!scanLocation) {
+      Alert.alert(
+        "Location required",
+        "Detect your location before taking the photograph."
+      );
+      return;
+    }
+
+    if (photoLoading) return;
+
+    setPhotoLoading(true);
+
+    try {
+      const photoUri = await captureLocationPhoto();
+
+      setLocationPhoto(photoUri);
+      setPhotoEvidencePath(null);
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "";
+
+      if (errorMessage !== "Photo capture was cancelled.") {
+        Alert.alert(
+          "Photo capture failed",
+          errorMessage || "Please try taking the photograph again."
+        );
+      }
+    } finally {
+      setPhotoLoading(false);
+    }
+  };
+
   // Automatically detect location whenever the Verify screen opens.
   useEffect(() => {
     if (screen !== "Verify") {
@@ -142,44 +172,21 @@ export default function Screens({
       void prepareLocation();
     }
   }, [screen]);
-// Automatically detect location whenever the Verify screen opens.
-  
-// Capture a photograph of the surroundings at the detected location.
-const takeLocationPhoto = async () => {
-  if (!scanLocation) {
-    Alert.alert(
-      "Location required",
-      "Detect your location before taking the photograph."
-    );
-    return;
-  }
 
-  setPhotoLoading(true);
-
-  try {
-    const photoUri = await captureLocationPhoto();
-    setLocationPhoto(photoUri);
-    setPhotoEvidencePath(null);
-  } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : "";
-
-    if (errorMessage !== "Photo capture was cancelled.") {
-      Alert.alert(
-        "Photo capture failed",
-        errorMessage || "Please try taking the photograph again."
-      );
-    }
-  } finally {
-    setPhotoLoading(false);
-  }
-};
-  // STEP 2: Confirm location before scanning.
+  // STEP 3: Confirm location and photograph before scanning.
   const confirmLocationAndScan = () => {
     if (!scanLocation) {
       Alert.alert(
         "Location required",
         "Detect your location before opening the scanner."
+      );
+      return;
+    }
+
+    if (!locationPhoto) {
+      Alert.alert(
+        "Photograph required",
+        "Please photograph your surroundings before proceeding to product scanning."
       );
       return;
     }
@@ -190,46 +197,31 @@ const takeLocationPhoto = async () => {
   };
 
   const openScanner = () => {
-    if (!scanLocation || !locationConfirmed) {
-      prepareLocation();
+    if (!scanLocation || !locationConfirmed || !locationPhoto) {
+      Alert.alert(
+        "Scan preparation incomplete",
+        "Detect your location, capture a photograph and confirm before scanning."
+      );
       return;
     }
 
     setScannerOpen(true);
   };
 
-  // Google Maps image using the detected GPS coordinates.
-  const locationMap = () => {
-    if (!scanLocation) return null;
-
-    if (!GOOGLE_MAPS_API_KEY) {
-      return (
-        <Text style={styles.mapUnavailableText}>
-          Google Maps preview will appear after map configuration.
-        </Text>
-      );
-    }
-
-    const coordinates =
-      `${scanLocation.latitude},${scanLocation.longitude}`;
-
-    const mapUrl =
-      "https://maps.googleapis.com/maps/api/staticmap" +
-      `?center=${coordinates}` +
-      "&zoom=16&size=640x320&scale=2&maptype=roadmap" +
-      `&markers=color:yellow%7C${coordinates}` +
-      `&key=${GOOGLE_MAPS_API_KEY}`;
+  // Display the actual photograph instead of a Google Maps image.
+  const locationPhotoPreview = () => {
+    if (!locationPhoto) return null;
 
     return (
       <Image
-        source={{ uri: mapUrl }}
+        source={{ uri: locationPhoto }}
         style={styles.locationMapImage}
         resizeMode="cover"
       />
     );
   };
 
-  // STEP 3: Handle barcode and QR scans separately.
+  // STEP 4: Handle barcode and QR scans separately.
   const handleScan = (code: string) => {
     const scannedValue = code.trim();
 
@@ -262,15 +254,15 @@ const takeLocationPhoto = async () => {
       setQrToken(capturedQr);
       setMessage("QR captured. Authenticating this individual product...");
 
-      submitVerification(capturedQr);
+      void submitVerification(capturedQr);
       return;
     }
 
     // A normal barcode starts product identification.
-    lookupProduct(scannedValue);
+    void lookupProduct(scannedValue);
   };
 
-  // STEP 4: Retrieve general product information.
+  // STEP 5: Retrieve general product information.
   const lookupProduct = async (code: string) => {
     const cleanCode = code.trim();
 
@@ -318,7 +310,7 @@ const takeLocationPhoto = async () => {
     }
   };
 
-  // STEP 5: Send QR token and barcode to Supabase.
+  // STEP 6: Save photograph evidence and verify the product.
   const submitVerification = async (token: string) => {
     if (!token.trim() || !barcode.trim()) {
       setVerificationMessage(
@@ -334,6 +326,13 @@ const takeLocationPhoto = async () => {
       return;
     }
 
+    if (!locationPhoto) {
+      setVerificationMessage(
+        "A photograph of the surroundings is required before verification."
+      );
+      return;
+    }
+
     if (verifying) return;
 
     setVerifying(true);
@@ -341,6 +340,20 @@ const takeLocationPhoto = async () => {
     setVerificationResult(null);
 
     try {
+      // Save the evidence only once for this scan attempt.
+      // If verification is retried, reuse the existing evidence record.
+      let evidencePath = photoEvidencePath;
+
+      if (!evidencePath) {
+        evidencePath = await saveScanEvidence(
+          locationPhoto,
+          barcode.trim(),
+          scanLocation
+        );
+
+        setPhotoEvidencePath(evidencePath);
+      }
+
       const result = await verifyBottle({
         qr_token: token.trim(),
         barcode: barcode.trim(),
@@ -382,9 +395,10 @@ const takeLocationPhoto = async () => {
       return;
     }
 
-    submitVerification(qrToken);
+    void submitVerification(qrToken);
   };
 
+  // Location and photograph evidence shown on the results screen.
   const locationCard = () => (
     <View style={styles.locationCard}>
       <Ionicons
@@ -406,11 +420,17 @@ const takeLocationPhoto = async () => {
           {scanLocation?.locationText || "No location details available"}
         </Text>
 
-        {locationMap()}
+        {locationPhotoPreview()}
 
         {scanLocation ? (
           <Text style={styles.accuracyText}>
             GPS accuracy: approximately {Math.round(scanLocation.accuracy)} metres
+          </Text>
+        ) : null}
+
+        {photoEvidencePath ? (
+          <Text style={styles.photoSuccess}>
+            Surroundings photograph saved to VERITY evidence storage.
           </Text>
         ) : null}
       </View>
@@ -638,6 +658,12 @@ const takeLocationPhoto = async () => {
             <Text style={styles.description}>
               {verificationMessage}
             </Text>
+
+            {photoEvidencePath ? (
+              <Text style={styles.photoSuccess}>
+                Photograph evidence has been saved.
+              </Text>
+            ) : null}
           </View>
         ) : null}
 
@@ -656,7 +682,8 @@ const takeLocationPhoto = async () => {
           A successful registry match confirms that the scanned
           identifiers match a database record. It does not independently
           prove that the physical packaging has not been copied or tampered with.
-          GPS coordinates may also be inaccurate or spoofed.
+          GPS coordinates may also be inaccurate or spoofed. A photograph
+          provides supporting evidence but does not independently prove location.
         </Text>
 
         <TouchableOpacity
@@ -687,9 +714,9 @@ const takeLocationPhoto = async () => {
         </Text>
 
         <Text style={styles.description}>
-          Your location must be detected and confirmed before
-          the camera scanner opens. This helps record where
-          each verification attempt takes place.
+          Your location must be detected and confirmed, and a photograph
+          of your surroundings must be captured before the camera scanner opens.
+          This helps record where each verification attempt takes place.
         </Text>
 
         <View style={styles.card}>
@@ -733,8 +760,6 @@ const takeLocationPhoto = async () => {
                 {scanLocation.locationText}
               </Text>
 
-              {locationMap()}
-
               <Text style={styles.accuracyText}>
                 GPS accuracy: approximately {Math.round(scanLocation.accuracy)} metres
               </Text>
@@ -759,9 +784,67 @@ const takeLocationPhoto = async () => {
           </TouchableOpacity>
 
           {scanLocation ? (
+            <View style={styles.photoSection}>
+              <Text style={styles.cardTitle}>
+                Step 2. Photograph your surroundings
+              </Text>
+
+              <Text style={styles.formDescription}>
+                Take a photograph showing the actual surroundings
+                where this product verification is taking place.
+              </Text>
+
+              {locationPhoto ? (
+                <Image
+                  source={{ uri: locationPhoto }}
+                  style={styles.locationPhoto}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={styles.photoPlaceholder}>
+                  <Ionicons
+                    name="camera-outline"
+                    size={38}
+                    color={C.gold}
+                  />
+                  <Text style={styles.photoPlaceholderText}>
+                    No surroundings photograph captured yet.
+                  </Text>
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={takeLocationPhoto}
+                disabled={photoLoading}
+              >
+                {photoLoading ? (
+                  <ActivityIndicator color={C.white} />
+                ) : (
+                  <Text style={styles.primaryButtonText}>
+                    {locationPhoto
+                      ? "Retake surroundings photo"
+                      : "Take surroundings photo"}
+                  </Text>
+                )}
+              </TouchableOpacity>
+
+              {locationPhoto ? (
+                <Text style={styles.photoSuccess}>
+                  Photograph captured. You can now confirm your location.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {scanLocation ? (
             <TouchableOpacity
-              style={styles.primaryButton}
+              style={[
+                styles.primaryButton,
+                !locationPhoto && { opacity: 0.45 },
+              ]}
               onPress={confirmLocationAndScan}
+              disabled={!locationPhoto || photoLoading}
             >
               <Text style={styles.primaryButtonText}>
                 Confirm location & continue
@@ -778,7 +861,7 @@ const takeLocationPhoto = async () => {
           />
 
           <Text style={styles.cardTitle}>
-            Step 2. Scan your product
+            Step 3. Scan your product
           </Text>
 
           <Text style={styles.description}>
@@ -789,10 +872,10 @@ const takeLocationPhoto = async () => {
           <TouchableOpacity
             style={[
               styles.primaryButton,
-              !locationConfirmed && { opacity: 0.45 },
+              (!locationConfirmed || !locationPhoto) && { opacity: 0.45 },
             ]}
             onPress={openScanner}
-            disabled={!locationConfirmed}
+            disabled={!locationConfirmed || !locationPhoto}
           >
             <Text style={styles.primaryButtonText}>
               Open camera scanner
@@ -1224,18 +1307,50 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
   },
 
-  mapUnavailableText: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: C.muted,
-    marginTop: 10,
-  },
-
   locationPreview: {
     padding: 14,
     borderRadius: 14,
     backgroundColor: C.background,
     marginTop: 12,
+  },
+
+  photoSection: {
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: C.background,
+    marginTop: 14,
+  },
+
+  locationPhoto: {
+    width: "100%",
+    height: 200,
+    borderRadius: 14,
+    marginTop: 12,
+  },
+
+  photoPlaceholder: {
+    minHeight: 130,
+    borderRadius: 14,
+    backgroundColor: C.card,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 18,
+    marginTop: 12,
+  },
+
+  photoPlaceholderText: {
+    fontSize: 12,
+    color: C.muted,
+    textAlign: "center",
+    marginTop: 10,
+  },
+
+  photoSuccess: {
+    fontSize: 12,
+    color: C.gold,
+    fontWeight: "700",
+    marginTop: 10,
+    lineHeight: 18,
   },
 
   errorText: {
