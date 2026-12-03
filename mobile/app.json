@@ -18,7 +18,13 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow VERITY to scan food products."
+          "cameraPermission": "Allow VERITY to scan food products and photograph scan surroundings."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow VERITY to photograph the surroundings during product verification."
         }
       ],
       [
