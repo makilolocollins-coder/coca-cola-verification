@@ -29,6 +29,11 @@ import {
   VerificationResponse,
 } from "../verification";
 
+import {
+  captureLocationPhoto,
+  saveScanEvidence,
+} from "../photo-evidence";
+
 type Props = {
   screen: ScreenName;
   records: ScanRecord[];
@@ -75,6 +80,10 @@ export default function Screens({
   // Location must be confirmed before scanning.
   const [locationConfirmed, setLocationConfirmed] = useState(false);
 
+  const [locationPhoto, setLocationPhoto] = useState<string | null>(null);
+  const [photoEvidencePath, setPhotoEvidencePath] = useState<string | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
+
   const locationAttemptedForVerify = useRef(false);
 
   const reset = () => {
@@ -91,6 +100,9 @@ export default function Screens({
     setVerificationResult(null);
     setScanLocation(null);
     setLocationConfirmed(false);
+    setLocationPhoto(null);
+    setPhotoEvidencePath(null);
+    setPhotoLoading(false);
   };
 
   // STEP 1: Detect location.
@@ -101,6 +113,8 @@ export default function Screens({
     setLocationError("");
     setLocationConfirmed(false);
     setScanLocation(null);
+    setLocationPhoto(null);
+    setPhotoEvidencePath(null);
 
     try {
       const location = await detectLocation();
