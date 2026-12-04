@@ -29,7 +29,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      - name: Install dependencies and synchronise lockfile
+      - name: Install dependencies
         working-directory: mobile
         run: npm install
 
@@ -37,6 +37,9 @@ jobs:
         working-directory: mobile
         run: npx expo config --json
 
-      - name: Publish OTA update to preview
+      - name: Publish Android OTA Update
         working-directory: mobile
-        run: npx eas-cli update --channel preview --platform android --message "GitHub commit ${GITHUB_SHA}" --non-interactive
+        run: npx eas-cli update --channel preview --platform android --message "VERITY Android update ${GITHUB_SHA}" --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: "1"
