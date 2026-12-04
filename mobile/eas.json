@@ -1,4 +1,3 @@
-
 {
   "cli": {
     "version": ">= 16.0.0",
@@ -12,6 +11,9 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "env": {
+        "EAS_NO_FROZEN_LOCKFILE": "1"
+      },
       "android": {
         "buildType": "apk"
       }
