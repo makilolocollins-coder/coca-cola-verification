@@ -662,118 +662,23 @@ export default function App() {
     );
   }
 
+
     // Consumer profile dashboard.
-const renderProfile = () => (
-  <ProfileDashboard
-    records={scans}
-    fullName={profile.full_name || "VERITY User"}
-    email={session?.user?.email || ""}
-    role={profile.role}
-    onSignOut={handleSignOut}
-  />
-);
-  
-    >
-      <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Ionicons
-            name="person"
-            size={34}
-            color={C.goldLight}
-          />
-        </View>
-
-        <Text style={styles.profileName}>
-          {profile.full_name || "VERITY User"}
-        </Text>
-
-        <Text style={styles.profileEmail}>
-          {session?.user?.email || "Email unavailable"}
-        </Text>
-
-        <View style={styles.accountType}>
-          <Text style={styles.accountTypeLabel}>
-            ACCOUNT TYPE
-          </Text>
-
-          <Text style={styles.accountTypeValue}>
-            {profile.role}
-          </Text>
-        </View>
-      </View>
-
-      <Text style={styles.profileSectionTitle}>
-        ACCOUNT
-      </Text>
-
-      <View style={styles.settingsCard}>
-        <View style={styles.settingsRow}>
-          <View style={styles.settingsIcon}>
-            <Ionicons
-              name="shield-checkmark-outline"
-              size={21}
-              color={C.gold}
-            />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <Text style={styles.settingsTitle}>
-              Account security
-            </Text>
-
-            <Text style={styles.settingsDescription}>
-              Your account is managed through VERITY authentication.
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.settingsDivider} />
-
-        <View style={styles.settingsRow}>
-          <View style={styles.settingsIcon}>
-            <Ionicons
-              name="mail-outline"
-              size={21}
-              color={C.gold}
-            />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <Text style={styles.settingsTitle}>
-              Email address
-            </Text>
-
-            <Text style={styles.settingsDescription}>
-              {session?.user?.email || "Not available"}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      <TouchableOpacity
-        style={styles.signOutButton}
-        activeOpacity={0.8}
-        onPress={handleSignOut}
-      >
-        <Ionicons
-          name="log-out-outline"
-          size={21}
-          color={C.white}
-        />
-
-        <Text style={styles.signOutButtonText}>
-          Sign out
-        </Text>
-      </TouchableOpacity>
-
-      <Text style={styles.versionText}>
-        VERITY · FOOD AUTHENTICATION
-      </Text>
-    </ScrollView>
+  const renderProfile = () => (
+    <ProfileDashboard
+      records={scans}
+      fullName={profile.full_name || "VERITY User"}
+      email={session?.user?.email || ""}
+      role={profile.role}
+      onSignOut={handleSignOut}
+    />
   );
 
   const isHome = screen === "Home";
   const isProfile = screen === "Profile";
+
+    
+  
 
   return (
     <SafeAreaView style={styles.safe}>
