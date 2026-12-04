@@ -39,6 +39,4 @@ jobs:
 
       - name: Publish OTA update to preview
         working-directory: mobile
-        run: npx eas-cli update --channel preview --message "GitHub commit ${GITHUB_SHA}" --non-interactive
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx eas-cli update --channel preview --platform android --message "GitHub commit ${GITHUB_SHA}" --non-interactive
