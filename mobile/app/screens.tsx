@@ -21,6 +21,7 @@ import {
 } from "./components";
 
 import ScannerScreen from "./scanner-screen";
+import ReportScreen from "./report-screen";
 import ResultsScreen, { ProductInfo } from "./results-screen";
 
 import { detectLocation, ScanLocation } from "./location-service";
@@ -36,12 +37,12 @@ import {
 
 import { saveConsumerVerificationHistory } from "../consumer-data";
 
-
 type Props = {
   screen: ScreenName;
   records: ScanRecord[];
   onNavigate: (screen: ScreenName) => void;
   onVerify: (code: string) => void;
+  onReportSubmitted: () => void;
 };
 
 type Product = {
@@ -57,6 +58,7 @@ const QR_MARKER = "__VERITY_QR__:";
 export default function Screens({
   screen,
   records,
+  onReportSubmitted,
 }: Props) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -313,7 +315,6 @@ export default function Screens({
     }
   };
 
-  
   // STEP 6: Save photograph evidence and verify the product.
   const submitVerification = async (token: string) => {
     if (!token.trim() || !barcode.trim()) {
@@ -397,7 +398,6 @@ export default function Screens({
     }
   };
 
-
   // ResultsScreen button opens QR scanning if no token has been scanned.
   const handleVerify = () => {
     if (!barcode) {
@@ -458,15 +458,13 @@ export default function Screens({
     </View>
   );
 
-
-    // PRODUCT REPORT SCREEN
+  // PRODUCT REPORT SCREEN
   if (screen === "Report") {
     return (
       <ReportScreen onSubmitted={onReportSubmitted} />
     );
   }
 
-  
   // CAMERA SCREEN
   if (scannerOpen) {
     return (
