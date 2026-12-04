@@ -2,11 +2,34 @@
 import { supabase } from "./supabase";
 import { VerificationResponse } from "./verification";
 
+export type ConsumerHistoryRecord = {
+  id: string;
+  barcode: string;
+  brand: string | null;
+  product_name: string | null;
+  category: string | null;
+  verification_status: string;
+  risk_level: string | null;
+  risk_score: number | null;
+  identifiers_match: boolean | null;
+  result_note: string | null;
+  evidence_photo_path: string | null;
+  created_at: string;
+};
+
 type SaveVerificationHistoryParams = {
   barcode: string;
   category?: string | null;
   evidencePhotoPath?: string | null;
   result: VerificationResponse;
+};
+
+export type ConsumerActivityStats = {
+  totalScans: number;
+  verifiedScans: number;
+  suspiciousScans: number;
+  unverifiedScans: number;
+  reportsSubmitted: number;
 };
 
 export async function saveConsumerVerificationHistory({
@@ -58,4 +81,61 @@ export async function saveConsumerVerificationHistory({
     console.error("Unexpected VERITY history error:", error);
     return false;
   }
+}
+
+export async function getConsumerVerificationHistory(): Promise<
+  ConsumerHistoryRecord[]
+> {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    throw new Error("Your VERITY account could not be verified.");
+  }
+
+  const { data, error } = await supabase
+    .from("consumer_verification_history")
+    .select("*")
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("VERITY history loading failed:", error.message);
+    throw new Error("Unable to load your scan history.");
+  }
+
+  const records = (data || []) as ConsumerHistoryRecord[];
+
+  return records.sort((a, b) => {
+    const dateA = new Date(a.created_at || 0).getTime();
+    const dateB = new Date(b.created_at || 0).getTime();
+    return dateB - dateA;
+  });
+}
+
+export function calculateConsumerActivity(
+  records: ConsumerHistoryRecord[]
+): ConsumerActivityStats {
+  const verifiedScans = records.filter(
+    (record) =>
+      String(record.verification_status).toUpperCase() === "VERIFIED"
+  ).length;
+
+  const suspiciousScans = records.filter(
+    (record) =>
+      String(record.verification_status).toUpperCase() === "SUSPICIOUS"
+  ).length;
+
+  const unverifiedScans = records.length -
+    verifiedScans -
+    suspiciousScans;
+
+  return {
+    totalScans: records.length,
+    verifiedScans,
+    suspiciousScans,
+    unverifiedScans,
+    reportsSubmitted: 0,
+  };
 }
