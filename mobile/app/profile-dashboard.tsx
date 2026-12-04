@@ -16,6 +16,7 @@ type Props = {
   fullName: string;
   email: string;
   role: string;
+  reportsSubmitted?: number;
   onSignOut: () => void;
 };
 
@@ -24,8 +25,12 @@ export default function ProfileDashboard({
   fullName,
   email,
   role,
+  reportsSubmitted = 0,
   onSignOut,
 }: Props) {
+
+
+
   const total = records.length;
 
   const verified = records.filter(
@@ -171,29 +176,31 @@ export default function ProfileDashboard({
         </View>
       </View>
 
+
+
       <View style={styles.reportCard}>
-        <View style={styles.reportIcon}>
-          <Ionicons
-            name="flag-outline"
-            size={23}
-            color={C.gold}
-          />
-        </View>
+  <View style={styles.reportIcon}>
+    <Ionicons
+      name="flag-outline"
+      size={23}
+      color={C.gold}
+    />
+  </View>
 
-        <View style={{ flex: 1 }}>
-          <Text style={styles.reportTitle}>
-            Product reports
-          </Text>
+  <View style={{ flex: 1 }}>
+    <Text style={styles.reportTitle}>
+      Product reports
+    </Text>
 
-          <Text style={styles.reportDescription}>
-            Report tracking is not connected yet. Your report
-            count will appear here when the reporting service
-            is integrated.
-          </Text>
-        </View>
+    <Text style={styles.reportDescription}>
+      {reportsSubmitted} report
+      {reportsSubmitted === 1 ? "" : "s"} submitted through VERITY.
+    </Text>
+  </View>
 
-        <Text style={styles.pending}>PENDING</Text>
-      </View>
+  <Text style={styles.pending}>TOTAL</Text>
+</View>
+      
 
       <Text style={styles.sectionTitle}>ACCOUNT SETTINGS</Text>
 
