@@ -18,6 +18,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import AppScreen from "./screens";
 import FleetScreen from "./fleet-screen";
+import ProfileDashboard from "./profile-dashboard";
 import { useAuth } from "../auth-context";
 
 import {
@@ -661,12 +662,17 @@ export default function App() {
     );
   }
 
-  // Consumer profile screen.
-  const renderProfile = () => (
-    <ScrollView
-      style={styles.screenBody}
-      contentContainerStyle={styles.screenContent}
-      showsVerticalScrollIndicator={false}
+    // Consumer profile dashboard.
+const renderProfile = () => (
+  <ProfileDashboard
+    records={scans}
+    fullName={profile.full_name || "VERITY User"}
+    email={session?.user?.email || ""}
+    role={profile.role}
+    onSignOut={handleSignOut}
+  />
+);
+  
     >
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
