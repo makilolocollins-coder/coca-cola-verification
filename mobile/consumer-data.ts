@@ -17,11 +17,33 @@ export type ConsumerHistoryRecord = {
   created_at: string;
 };
 
+export type ConsumerProductReport = {
+  id: string;
+  user_id: string;
+  barcode: string | null;
+  product_name: string | null;
+  brand: string | null;
+  report_type: string;
+  description: string;
+  photo_path: string | null;
+  status: string;
+  created_at: string;
+};
+
 type SaveVerificationHistoryParams = {
   barcode: string;
   category?: string | null;
   evidencePhotoPath?: string | null;
   result: VerificationResponse;
+};
+
+export type SaveProductReportParams = {
+  barcode?: string | null;
+  productName?: string | null;
+  brand?: string | null;
+  reportType: string;
+  description: string;
+  photoPath?: string | null;
 };
 
 export type ConsumerActivityStats = {
@@ -114,6 +136,102 @@ export async function getConsumerVerificationHistory(): Promise<
   });
 }
 
+export async function submitConsumerProductReport(
+  params: SaveProductReportParams
+): Promise<ConsumerProductReport> {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    throw new Error("Please sign in before submitting a report.");
+  }
+
+  const reportType = params.reportType.trim();
+  const description = params.description.trim();
+
+  if (!reportType) {
+    throw new Error("Please select a report category.");
+  }
+
+  if (description.length < 10) {
+    throw new Error(
+      "Please provide at least 10 characters describing the issue."
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("consumer_product_reports")
+    .insert({
+      user_id: user.id,
+      barcode: params.barcode?.trim() || null,
+      product_name: params.productName?.trim() || null,
+      brand: params.brand?.trim() || null,
+      report_type: reportType,
+      description,
+      photo_path: params.photoPath || null,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    console.error("VERITY report submission failed:", error.message);
+    throw new Error("Your report could not be submitted. Please try again.");
+  }
+
+  return data as ConsumerProductReport;
+}
+
+export async function getConsumerProductReports(): Promise<
+  ConsumerProductReport[]
+> {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    throw new Error("Your VERITY account could not be verified.");
+  }
+
+  const { data, error } = await supabase
+    .from("consumer_product_reports")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("VERITY reports loading failed:", error.message);
+    throw new Error("Unable to load your product reports.");
+  }
+
+  return (data || []) as ConsumerProductReport[];
+}
+
+export async function getConsumerProductReportCount(): Promise<number> {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    throw new Error("Your VERITY account could not be verified.");
+  }
+
+  const { count, error } = await supabase
+    .from("consumer_product_reports")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("VERITY report count failed:", error.message);
+    throw new Error("Unable to load your report count.");
+  }
+
+  return count || 0;
+}
+
 export function calculateConsumerActivity(
   records: ConsumerHistoryRecord[]
 ): ConsumerActivityStats {
@@ -127,9 +245,8 @@ export function calculateConsumerActivity(
       String(record.verification_status).toUpperCase() === "SUSPICIOUS"
   ).length;
 
-  const unverifiedScans = records.length -
-    verifiedScans -
-    suspiciousScans;
+  const unverifiedScans =
+    records.length - verifiedScans - suspiciousScans;
 
   return {
     totalScans: records.length,
