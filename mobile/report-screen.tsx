@@ -1,0 +1,536 @@
+
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Image,
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+
+import { C } from "./components";
+import { supabase } from "../supabase";
+import { submitConsumerProductReport } from "../consumer-data";
+
+const REPORT_TYPES = [
+  "Suspected counterfeit product",
+  "Damaged or tampered packaging",
+  "Expired product",
+  "Incorrect product information",
+  "Unusual smell, taste or appearance",
+  "Suspected contamination",
+  "Other product safety concern",
+];
+
+export default function ReportScreen() {
+  const [productName, setProductName] = useState("");
+  const [brand, setBrand] = useState("");
+  const [barcode, setBarcode] = useState("");
+  const [reportType, setReportType] = useState("");
+  const [description, setDescription] = useState("");
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const choosePhoto = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          "Permission required",
+          "Allow VERITY to access your photos so you can attach product evidence."
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 0.7,
+      });
+
+      if (!result.canceled && result.assets?.length) {
+        setPhotoUri(result.assets[0].uri);
+      }
+    } catch {
+      Alert.alert("Photo unavailable", "Could not select that photograph.");
+    }
+  };
+
+  const uploadPhoto = async (): Promise<string | null> => {
+    if (!photoUri) return null;
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      throw new Error("Please sign in before uploading evidence.");
+    }
+
+    const filePath = `${user.id}/reports/${Date.now()}.jpg`;
+    const response = await fetch(photoUri);
+    const blob = await response.blob();
+
+    const { error } = await supabase.storage
+      .from("verity-scan-photos")
+      .upload(filePath, blob, {
+        contentType: "image/jpeg",
+        upsert: false,
+      });
+
+    if (error) {
+      throw new Error(`Evidence upload failed: ${error.message}`);
+    }
+
+    return filePath;
+  };
+
+  const handleSubmit = async () => {
+    if (!reportType) {
+      Alert.alert("Report category required", "Please select the issue you want to report.");
+      return;
+    }
+
+    if (description.trim().length < 10) {
+      Alert.alert(
+        "More information needed",
+        "Please describe the issue using at least 10 characters."
+      );
+      return;
+    }
+
+    if (submitting) return;
+
+    setSubmitting(true);
+
+    try {
+      const photoPath = await uploadPhoto();
+
+      await submitConsumerProductReport({
+        productName: productName.trim() || null,
+        brand: brand.trim() || null,
+        barcode: barcode.trim() || null,
+        reportType,
+        description: description.trim(),
+        photoPath,
+      });
+
+      Alert.alert(
+        "Report submitted",
+        "Thank you. Your product report has been saved to VERITY.",
+        [
+          {
+            text: "Done",
+            onPress: () => {
+              setProductName("");
+              setBrand("");
+              setBarcode("");
+              setReportType("");
+              setDescription("");
+              setPhotoUri(null);
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      Alert.alert(
+        "Submission failed",
+        error instanceof Error
+          ? error.message
+          : "Your report could not be submitted. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.introCard}>
+        <View style={styles.introIcon}>
+          <Ionicons name="shield-checkmark-outline" size={28} color={C.gold} />
+        </View>
+
+        <Text style={styles.introTitle}>
+          Help protect consumers.
+        </Text>
+
+        <Text style={styles.introText}>
+          Report suspected counterfeit products, damaged packaging,
+          expired goods or other product safety concerns. Your report
+          will be linked to your VERITY account.
+        </Text>
+      </View>
+
+      <Text style={styles.sectionTitle}>PRODUCT INFORMATION</Text>
+
+      <View style={styles.field}>
+        <Text style={styles.label}>Product name</Text>
+        <TextInput
+          style={styles.input}
+          value={productName}
+          onChangeText={setProductName}
+          placeholder="e.g. bottled water"
+          placeholderTextColor={C.muted}
+          maxLength={120}
+        />
+      </View>
+
+      <View style={styles.field}>
+        <Text style={styles.label}>Brand</Text>
+        <TextInput
+          style={styles.input}
+          value={brand}
+          onChangeText={setBrand}
+          placeholder="e.g. brand name"
+          placeholderTextColor={C.muted}
+          maxLength={100}
+        />
+      </View>
+
+      <View style={styles.field}>
+        <Text style={styles.label}>Barcode (optional)</Text>
+        <TextInput
+          style={styles.input}
+          value={barcode}
+          onChangeText={setBarcode}
+          placeholder="Enter the product barcode"
+          placeholderTextColor={C.muted}
+          keyboardType="number-pad"
+          maxLength={80}
+        />
+      </View>
+
+      <Text style={styles.sectionTitle}>WHAT IS THE ISSUE?</Text>
+
+      <View style={styles.categoryList}>
+        {REPORT_TYPES.map((item) => {
+          const selected = reportType === item;
+
+          return (
+            <TouchableOpacity
+              key={item}
+              activeOpacity={0.8}
+              style={[
+                styles.categoryOption,
+                selected && styles.categorySelected,
+              ]}
+              onPress={() => setReportType(item)}
+            >
+              <Ionicons
+                name={selected ? "radio-button-on" : "radio-button-off"}
+                size={20}
+                color={selected ? C.gold : C.muted}
+              />
+              <Text
+                style={[
+                  styles.categoryText,
+                  selected && styles.categoryTextSelected,
+                ]}
+              >
+                {item}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      <View style={styles.field}>
+        <Text style={styles.label}>Describe what happened</Text>
+        <TextInput
+          style={[styles.input, styles.descriptionInput]}
+          value={description}
+          onChangeText={setDescription}
+          placeholder="Tell us what you noticed, where you purchased the product, and any other useful details."
+          placeholderTextColor={C.muted}
+          multiline
+          textAlignVertical="top"
+          maxLength={2000}
+        />
+        <Text style={styles.characterCount}>
+          {description.length}/2000 characters
+        </Text>
+      </View>
+
+      <Text style={styles.sectionTitle}>PHOTO EVIDENCE</Text>
+
+      <View style={styles.photoCard}>
+        {photoUri ? (
+          <Image
+            source={{ uri: photoUri }}
+            style={styles.photoPreview}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={styles.photoPlaceholder}>
+            <Ionicons name="camera-outline" size={34} color={C.gold} />
+            <Text style={styles.photoPlaceholderText}>
+              Attach a photograph of the product or packaging.
+            </Text>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={styles.photoButton}
+          onPress={choosePhoto}
+          disabled={submitting}
+        >
+          <Ionicons name="image-outline" size={19} color={C.navy} />
+          <Text style={styles.photoButtonText}>
+            {photoUri ? "Change photograph" : "Choose photograph"}
+          </Text>
+        </TouchableOpacity>
+
+        {photoUri ? (
+          <TouchableOpacity
+            style={styles.removePhoto}
+            onPress={() => setPhotoUri(null)}
+            disabled={submitting}
+          >
+            <Text style={styles.removePhotoText}>Remove photograph</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      <View style={styles.notice}>
+        <Ionicons name="information-circle-outline" size={20} color={C.gold} />
+        <Text style={styles.noticeText}>
+          Submit truthful information. A report is a consumer allegation
+          for review, not a confirmed finding that a product is counterfeit
+          or unsafe.
+        </Text>
+      </View>
+
+      <TouchableOpacity
+        style={[
+          styles.submitButton,
+          submitting && styles.submitDisabled,
+        ]}
+        onPress={handleSubmit}
+        disabled={submitting}
+        activeOpacity={0.85}
+      >
+        {submitting ? (
+          <ActivityIndicator color={C.white} />
+        ) : (
+          <>
+            <Ionicons name="send-outline" size={19} color={C.white} />
+            <Text style={styles.submitText}>Submit product report</Text>
+          </>
+        )}
+      </TouchableOpacity>
+
+      <Text style={styles.footer}>
+        VERITY · CONSUMER PROTECTION
+      </Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  introCard: {
+    backgroundColor: C.navy,
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 25,
+  },
+  introIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: "#263842",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  introTitle: {
+    color: C.white,
+    fontSize: 21,
+    fontWeight: "800",
+  },
+  introText: {
+    color: "#D0D5D5",
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: 9,
+  },
+  sectionTitle: {
+    color: C.navy,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    marginBottom: 13,
+    marginTop: 8,
+  },
+  field: {
+    marginBottom: 16,
+  },
+  label: {
+    color: C.navy,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 8,
+  },
+  input: {
+    minHeight: 50,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: C.line,
+    backgroundColor: C.white,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: C.navy,
+    fontSize: 13,
+  },
+  descriptionInput: {
+    minHeight: 135,
+    paddingTop: 13,
+  },
+  characterCount: {
+    color: C.muted,
+    fontSize: 10,
+    textAlign: "right",
+    marginTop: 6,
+  },
+  categoryList: {
+    backgroundColor: C.white,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: C.line,
+    paddingHorizontal: 13,
+    marginBottom: 20,
+  },
+  categoryOption: {
+    minHeight: 49,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+  },
+  categorySelected: {
+    backgroundColor: "#F8F5EE",
+  },
+  categoryText: {
+    flex: 1,
+    color: C.ink,
+    fontSize: 12,
+  },
+  categoryTextSelected: {
+    color: C.navy,
+    fontWeight: "800",
+  },
+  photoCard: {
+    backgroundColor: C.white,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: C.line,
+    padding: 14,
+    marginBottom: 17,
+  },
+  photoPlaceholder: {
+    minHeight: 125,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 15,
+    backgroundColor: C.bg,
+    borderRadius: 13,
+  },
+  photoPlaceholderText: {
+    color: C.muted,
+    fontSize: 11,
+    textAlign: "center",
+    lineHeight: 17,
+    marginTop: 9,
+  },
+  photoPreview: {
+    width: "100%",
+    height: 190,
+    borderRadius: 13,
+  },
+  photoButton: {
+    minHeight: 47,
+    backgroundColor: "#F4EFE4",
+    borderRadius: 12,
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+  },
+  photoButtonText: {
+    color: C.navy,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  removePhoto: {
+    alignItems: "center",
+    padding: 10,
+  },
+  removePhotoText: {
+    color: C.muted,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  notice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    padding: 14,
+    backgroundColor: "#F0EEE7",
+    borderRadius: 13,
+    marginBottom: 18,
+  },
+  noticeText: {
+    flex: 1,
+    color: C.muted,
+    fontSize: 10,
+    lineHeight: 16,
+  },
+  submitButton: {
+    minHeight: 54,
+    borderRadius: 15,
+    backgroundColor: C.navy,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  submitDisabled: {
+    opacity: 0.65,
+  },
+  submitText: {
+    color: C.white,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  footer: {
+    color: C.muted,
+    fontSize: 9,
+    letterSpacing: 1.4,
+    textAlign: "center",
+    marginTop: 24,
+  },
+});
