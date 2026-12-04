@@ -1,0 +1,44 @@
+
+name: VERITY OTA Update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "mobile/**"
+      - ".github/workflows/eas-update.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-update:
+    name: Publish Expo Update
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies and synchronise lockfile
+        working-directory: mobile
+        run: npm install
+
+      - name: Check Expo configuration
+        working-directory: mobile
+        run: npx expo config --json
+
+      - name: Publish OTA update to preview
+        working-directory: mobile
+        run: npx eas-cli update --channel preview --message "GitHub commit ${GITHUB_SHA}" --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
