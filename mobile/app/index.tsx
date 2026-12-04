@@ -23,6 +23,7 @@ import { useAuth } from "../auth-context";
 
 import {
   getConsumerVerificationHistory,
+  getConsumerProductReportCount,
   ConsumerHistoryRecord,
 } from "../consumer-data";
 
@@ -112,6 +113,7 @@ export default function App() {
   const [navigation, setNavigation] = useState<ScreenName[]>(["Home"]);
 
   const [scans, setScans] = useState<ScanRecord[]>([]);
+  const [reportsSubmitted, setReportsSubmitted] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
 
@@ -126,7 +128,11 @@ export default function App() {
   const screen = navigation[navigation.length - 1] || "Home";
 
   const loadConsumerHistory = useCallback(async () => {
-    if (!profile || profile.role === "manufacturer" || profile.role === "driver") {
+    if (
+      !profile ||
+      profile.role === "manufacturer" ||
+      profile.role === "driver"
+    ) {
       setHistoryLoading(false);
       return;
     }
@@ -136,9 +142,7 @@ export default function App() {
 
     try {
       const records = await getConsumerVerificationHistory();
-
       const mappedRecords = records.map(mapHistoryRecord);
-
       setScans(mappedRecords);
     } catch (error) {
       console.error("VERITY history loading error:", error);
@@ -153,11 +157,39 @@ export default function App() {
     }
   }, [profile?.id, profile?.role]);
 
-  useEffect(() => {
-    if (profile && profile.role !== "manufacturer" && profile.role !== "driver") {
-      void loadConsumerHistory();
+  const loadReportCount = useCallback(async () => {
+    if (
+      !profile ||
+      profile.role === "manufacturer" ||
+      profile.role === "driver"
+    ) {
+      return;
     }
-  }, [profile?.id, profile?.role, screen, loadConsumerHistory]);
+
+    try {
+      const count = await getConsumerProductReportCount();
+      setReportsSubmitted(count);
+    } catch (error) {
+      console.error("VERITY report count loading error:", error);
+    }
+  }, [profile?.id, profile?.role]);
+
+  useEffect(() => {
+    if (
+      profile &&
+      profile.role !== "manufacturer" &&
+      profile.role !== "driver"
+    ) {
+      void loadConsumerHistory();
+      void loadReportCount();
+    }
+  }, [
+    profile?.id,
+    profile?.role,
+    screen,
+    loadConsumerHistory,
+    loadReportCount,
+  ]);
 
   // Navigate while preserving the previous screen.
   const goTo = (next: ScreenName) => {
@@ -662,23 +694,20 @@ export default function App() {
     );
   }
 
-
-    // Consumer profile dashboard.
+  // Consumer profile dashboard.
   const renderProfile = () => (
     <ProfileDashboard
       records={scans}
       fullName={profile.full_name || "VERITY User"}
       email={session?.user?.email || ""}
       role={profile.role}
+      reportsSubmitted={reportsSubmitted}
       onSignOut={handleSignOut}
     />
   );
 
   const isHome = screen === "Home";
   const isProfile = screen === "Profile";
-
-    
-  
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -745,6 +774,9 @@ export default function App() {
             records={scans}
             onNavigate={goTo}
             onVerify={handleVerify}
+            onReportSubmitted={() => {
+              void loadReportCount();
+            }}
           />
         </View>
       )}
@@ -765,6 +797,10 @@ export default function App() {
 
                 if (tab.name === "History") {
                   void loadConsumerHistory();
+                }
+
+                if (tab.name === "Profile") {
+                  void loadReportCount();
                 }
               }}
             >
