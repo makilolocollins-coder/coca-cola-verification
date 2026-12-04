@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   SafeAreaView,
   View,
@@ -21,6 +21,11 @@ import FleetScreen from "./fleet-screen";
 import { useAuth } from "../auth-context";
 
 import {
+  getConsumerVerificationHistory,
+  ConsumerHistoryRecord,
+} from "../consumer-data";
+
+import {
   C,
   photos,
   categories,
@@ -31,33 +36,6 @@ import {
   ActionCard,
   ScanRow,
 } from "./components";
-
-const sampleScans: ScanRecord[] = [
-  {
-    id: "1",
-    name: "Minute Maid Orange Juice",
-    category: "Beverages",
-    time: "Demonstration record",
-    status: "VERIFIED",
-    image: photos.juice,
-  },
-  {
-    id: "2",
-    name: "Royal Stallion Parboiled Rice",
-    category: "Grains & Staples",
-    time: "Demonstration record",
-    status: "SUSPICIOUS",
-    image: photos.rice,
-  },
-  {
-    id: "3",
-    name: "Unknown Product",
-    category: "Unknown",
-    time: "Demonstration record",
-    status: "UNVERIFIED",
-    image: photos.sauce,
-  },
-];
 
 const tabs: {
   name: ScreenName;
@@ -101,9 +79,40 @@ const screenTitles: Partial<Record<ScreenName, string>> = {
   Company: "Company portal",
 };
 
+function mapHistoryRecord(record: ConsumerHistoryRecord): ScanRecord {
+  const status = String(
+    record.verification_status || ""
+  ).toUpperCase();
+
+  let mappedStatus: ScanRecord["status"] = "UNVERIFIED";
+
+  if (status === "VERIFIED") {
+    mappedStatus = "VERIFIED";
+  } else if (status === "SUSPICIOUS") {
+    mappedStatus = "SUSPICIOUS";
+  }
+
+  return {
+    id: record.id,
+    name:
+      record.product_name ||
+      record.brand ||
+      "Unidentified product",
+    category: record.category || "Uncategorised",
+    time: record.created_at
+      ? new Date(record.created_at).toLocaleString()
+      : "Date unavailable",
+    status: mappedStatus,
+    image: photos.hero,
+  };
+}
+
 export default function App() {
   const [navigation, setNavigation] = useState<ScreenName[]>(["Home"]);
-  const [scans] = useState<ScanRecord[]>(sampleScans);
+
+  const [scans, setScans] = useState<ScanRecord[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
 
   const {
     session,
@@ -115,7 +124,41 @@ export default function App() {
 
   const screen = navigation[navigation.length - 1] || "Home";
 
-  // Navigate to a screen while preserving the previous screen.
+  const loadConsumerHistory = useCallback(async () => {
+    if (!profile || profile.role === "manufacturer" || profile.role === "driver") {
+      setHistoryLoading(false);
+      return;
+    }
+
+    setHistoryLoading(true);
+    setHistoryError("");
+
+    try {
+      const records = await getConsumerVerificationHistory();
+
+      const mappedRecords = records.map(mapHistoryRecord);
+
+      setScans(mappedRecords);
+    } catch (error) {
+      console.error("VERITY history loading error:", error);
+
+      setHistoryError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load your scan history."
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [profile?.id, profile?.role]);
+
+  useEffect(() => {
+    if (profile && profile.role !== "manufacturer" && profile.role !== "driver") {
+      void loadConsumerHistory();
+    }
+  }, [profile?.id, profile?.role, screen, loadConsumerHistory]);
+
+  // Navigate while preserving the previous screen.
   const goTo = (next: ScreenName) => {
     setNavigation((current) => {
       if (current[current.length - 1] === next) {
@@ -270,11 +313,15 @@ export default function App() {
     }
   };
 
-  const openSampleScan = (item: ScanRecord) => {
+  const openHistoryRecord = (item: ScanRecord) => {
     Alert.alert(
       item.name,
-      `Demonstration status: ${item.status}\n\nThis is sample data, not a live verification result.`,
-      [{ text: "OK" }]
+      [
+        `Verification status: ${item.status}`,
+        `Category: ${item.category}`,
+        `Date: ${item.time}`,
+      ].join("\n\n"),
+      [{ text: "Close" }]
     );
   };
 
@@ -450,17 +497,47 @@ export default function App() {
       />
 
       <View style={styles.recentCard}>
-        {scans.slice(0, 3).map((item) => (
-          <ScanRow
-            key={item.id}
-            item={item}
-            onPress={() => openSampleScan(item)}
-          />
-        ))}
+        {historyLoading ? (
+          <View style={styles.historyMessage}>
+            <ActivityIndicator
+              size="small"
+              color={C.gold}
+            />
+            <Text style={styles.demoNote}>
+              Loading your scan history...
+            </Text>
+          </View>
+        ) : historyError ? (
+          <View style={styles.historyMessage}>
+            <Text style={styles.demoNote}>
+              {historyError}
+            </Text>
 
-        <Text style={styles.demoNote}>
-          Sample entries only. Live scan history is not connected.
-        </Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => void loadConsumerHistory()}
+            >
+              <Text style={styles.retryButtonText}>
+                Try again
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : scans.length > 0 ? (
+          <>
+            {scans.slice(0, 3).map((item) => (
+              <ScanRow
+                key={item.id}
+                item={item}
+                onPress={() => openHistoryRecord(item)}
+              />
+            ))}
+          </>
+        ) : (
+          <Text style={styles.demoNote}>
+            You have no completed product verifications yet.
+            Your real verification records will appear here.
+          </Text>
+        )}
       </View>
 
       <View style={styles.mission}>
@@ -517,8 +594,13 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <StatusBar barStyle="dark-content" />
+
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={C.gold} />
+          <ActivityIndicator
+            size="large"
+            color={C.gold}
+          />
+
           <Text style={styles.loadingText}>
             Loading your VERITY account...
           </Text>
@@ -535,8 +617,7 @@ export default function App() {
     return <FleetScreen />;
   }
 
-  // A missing profile is an account issue, not a reason
-  // to send a consumer into the fleet dashboard.
+  // A missing profile is an account issue.
   if (!profile) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -633,6 +714,7 @@ export default function App() {
             <Text style={styles.settingsTitle}>
               Account security
             </Text>
+
             <Text style={styles.settingsDescription}>
               Your account is managed through VERITY authentication.
             </Text>
@@ -654,6 +736,7 @@ export default function App() {
             <Text style={styles.settingsTitle}>
               Email address
             </Text>
+
             <Text style={styles.settingsDescription}>
               {session?.user?.email || "Not available"}
             </Text>
@@ -766,7 +849,13 @@ export default function App() {
               key={tab.name}
               style={styles.navItem}
               activeOpacity={0.75}
-              onPress={() => selectTab(tab.name)}
+              onPress={() => {
+                selectTab(tab.name);
+
+                if (tab.name === "History") {
+                  void loadConsumerHistory();
+                }
+              }}
             >
               <View
                 style={[
@@ -1069,6 +1158,25 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     paddingHorizontal: 13,
     paddingVertical: 12,
+  },
+
+  historyMessage: {
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+
+  retryButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    marginBottom: 10,
+    borderRadius: 10,
+    backgroundColor: C.gold,
+  },
+
+  retryButtonText: {
+    color: C.navy,
+    fontSize: 11,
+    fontWeight: "800",
   },
 
   mission: {
