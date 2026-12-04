@@ -458,6 +458,15 @@ export default function Screens({
     </View>
   );
 
+
+    // PRODUCT REPORT SCREEN
+  if (screen === "Report") {
+    return (
+      <ReportScreen onSubmitted={onReportSubmitted} />
+    );
+  }
+
+  
   // CAMERA SCREEN
   if (scannerOpen) {
     return (
