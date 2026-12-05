@@ -28,52 +28,84 @@ export default function RootLayout() {
     let mounted = true;
 
     const handleRecoveryLink = async (url: string) => {
-      try {
-        if (!url.includes("reset-password")) {
-          return;
-        }
+      if (!url.includes("reset-password")) {
+        return;
+      }
 
+      try {
         const hashPart = url.split("#")[1] ?? "";
         const queryPart = url.split("?")[1]?.split("#")[0] ?? "";
 
         const hashParams = new URLSearchParams(hashPart);
         const queryParams = new URLSearchParams(queryPart);
 
-        const accessToken =
-          hashParams.get("access_token") ??
-          queryParams.get("access_token");
+        const errorDescription =
+          queryParams.get("error_description") ??
+          hashParams.get("error_description");
 
-        const refreshToken =
-          hashParams.get("refresh_token") ??
-          queryParams.get("refresh_token");
-
-        if (!accessToken || !refreshToken) {
+        if (errorDescription) {
           console.error(
-            "Recovery link is missing authentication tokens."
+            "Password recovery link error:",
+            errorDescription
           );
           return;
         }
 
-        const { data, error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
+        const code =
+          queryParams.get("code") ??
+          hashParams.get("code");
 
-        if (error) {
-          console.error(
-            "Recovery session failed:",
-            error.message
-          );
-          return;
+        let recoverySession: Session | null = null;
+
+        // PKCE recovery links use a one-time authorization code.
+        if (code) {
+          const { data, error } =
+            await supabase.auth.exchangeCodeForSession(code);
+
+          if (error) throw error;
+
+          recoverySession = data.session;
+        } else {
+          // Implicit-flow recovery links contain access and refresh tokens.
+          const accessToken =
+            hashParams.get("access_token") ??
+            queryParams.get("access_token");
+
+          const refreshToken =
+            hashParams.get("refresh_token") ??
+            queryParams.get("refresh_token");
+
+          if (!accessToken || !refreshToken) {
+            throw new Error(
+              "The recovery link is incomplete or has expired. Request a new password reset email."
+            );
+          }
+
+          const { data, error } =
+            await supabase.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            });
+
+          if (error) throw error;
+
+          recoverySession = data.session;
         }
 
-        if (mounted && data.session) {
+        if (!recoverySession) {
+          throw new Error(
+            "Supabase did not establish a recovery session. Request a new reset email."
+          );
+        }
+
+        if (mounted) {
+          setSession(recoverySession);
           setRecoveryPending(true);
         }
       } catch (error) {
         console.error(
-          "Recovery link processing failed:",
-          error
+          "Password recovery link processing failed:",
+          error instanceof Error ? error.message : error
         );
       }
     };
@@ -81,14 +113,14 @@ export default function RootLayout() {
     const linkingSubscription = Linking.addEventListener(
       "url",
       ({ url }) => {
-        handleRecoveryLink(url);
+        void handleRecoveryLink(url);
       }
     );
 
     Linking.getInitialURL()
       .then((url) => {
         if (url) {
-          handleRecoveryLink(url);
+          void handleRecoveryLink(url);
         }
       })
       .catch((error) => {
