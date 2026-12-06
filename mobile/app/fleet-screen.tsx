@@ -1,5 +1,5 @@
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -55,24 +55,64 @@ type ScanEvidence = {
   photo_url: string | null;
 };
 
+type VerificationRecord = {
+  id: string;
+  barcode: string;
+  brand: string | null;
+  product_name: string | null;
+  verification_status: string;
+  risk_level: string | null;
+  risk_score: number | null;
+  identifiers_match: boolean | null;
+  result_note: string | null;
+  evidence_photo_path: string | null;
+  created_at: string;
+  verified_at: string;
+};
+
+type ConsumerReport = {
+  id: string;
+  barcode: string | null;
+  product_name: string | null;
+  brand: string | null;
+  report_type: string;
+  description: string;
+  photo_path: string | null;
+  status: string;
+  created_at: string;
+  photo_url: string | null;
+};
+
+type ProductAlert = {
+  id: string;
+  alert_type: string;
+  barcode: string | null;
+  brand: string;
+  created_at: string;
+  description: string | null;
+  is_published: boolean;
+  product_name: string | null;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  risk_level: string | null;
+  source_user_id: string | null;
+  status: string;
+  title: string;
+};
+
 type TripAction = "in_progress" | "completed";
 
 const BRAND_LOGOS: Record<string, string> = {
   "coca-cola":
     "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Coca-Cola_logo.svg/960px-Coca-Cola_logo.svg.png",
-
   "dano":
     "https://images.seeklogo.com/logo-png/49/1/dano-milk-logo-png_seeklogo-492445.png",
-
   "golden penny":
     "https://cdn.brandfetch.io/idEudMyKF9/w/142/h/250/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1764816583310",
-
   "golden-penny":
     "https://cdn.brandfetch.io/idEudMyKF9/w/142/h/250/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1764816583310",
-
   "indomie":
     "https://upload.wikimedia.org/wikipedia/commons/f/fb/Indomie_Logo.png",
-
   "peak":
     "https://www.peakmilk.com.ng/wp-content/themes/peakmilk/assets/images/logo.png",
 };
@@ -82,7 +122,9 @@ function getManufacturerLogo(name: string | null | undefined) {
   return BRAND_LOGOS[brand] || null;
 }
 
-function formatDate(value: string) {
+function formatDate(value: string | null | undefined) {
+  if (!value) return "Date unavailable";
+
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
@@ -90,6 +132,40 @@ function formatDate(value: string) {
   }
 
   return date.toLocaleString();
+}
+
+function displayValue(value: string | null | undefined) {
+  if (!value || !value.trim()) return "Not provided";
+  return value;
+}
+
+function normaliseStatus(value: string | null | undefined) {
+  return (value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+}
+
+function getOutcomeLabel(value: string | null | undefined) {
+  const status = normaliseStatus(value);
+
+  if (!status) return "Not specified";
+
+  return status
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function isRiskOutcome(value: string | null | undefined) {
+  const status = normaliseStatus(value);
+
+  return (
+    status.includes("risk") ||
+    status.includes("suspicious") ||
+    status.includes("mismatch") ||
+    status.includes("counterfeit") ||
+    status.includes("failed") ||
+    status.includes("flagged") ||
+    status.includes("unsafe")
+  );
 }
 
 export default function FleetScreen() {
@@ -105,6 +181,11 @@ export default function FleetScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [evidence, setEvidence] = useState<ScanEvidence[]>([]);
+  const [verificationHistory, setVerificationHistory] = useState<
+    VerificationRecord[]
+  >([]);
+  const [consumerReports, setConsumerReports] = useState<ConsumerReport[]>([]);
+  const [productAlerts, setProductAlerts] = useState<ProductAlert[]>([]);
 
   const [registration, setRegistration] = useState("");
   const [vehicleName, setVehicleName] = useState("");
@@ -121,6 +202,7 @@ export default function FleetScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updatingTripId, setUpdatingTripId] = useState<string | null>(null);
+  const [updatingAlertId, setUpdatingAlertId] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     if (!userId || !profile) {
@@ -132,7 +214,13 @@ export default function FleetScreen() {
 
     try {
       if (isManufacturer) {
-        const [vehicleResult, evidenceResult] = await Promise.all([
+        const [
+          vehicleResult,
+          evidenceResult,
+          verificationResult,
+          reportResult,
+          alertResult,
+        ] = await Promise.all([
           supabase
             .from("verity_vehicles")
             .select(
@@ -148,17 +236,52 @@ export default function FleetScreen() {
             )
             .order("created_at", { ascending: false })
             .limit(50),
+
+          supabase
+            .from("consumer_verification_history")
+            .select(
+              "id, barcode, brand, product_name, verification_status, risk_level, risk_score, identifiers_match, result_note, evidence_photo_path, created_at, verified_at"
+            )
+            .order("created_at", { ascending: false })
+            .limit(100),
+
+          supabase
+            .from("consumer_product_reports")
+            .select(
+              "id, barcode, product_name, brand, report_type, description, photo_path, status, created_at"
+            )
+            .order("created_at", { ascending: false })
+            .limit(100),
+
+          supabase
+            .from("product_alerts")
+            .select(
+              "id, alert_type, barcode, brand, created_at, description, is_published, product_name, reviewed_at, reviewed_by, risk_level, source_user_id, status, title"
+            )
+            .order("created_at", { ascending: false })
+            .limit(100),
         ]);
 
-        if (vehicleResult.error) {
-          throw vehicleResult.error;
-        }
-
-        if (evidenceResult.error) {
-          throw evidenceResult.error;
-        }
+        if (vehicleResult.error) throw vehicleResult.error;
+        if (evidenceResult.error) throw evidenceResult.error;
+        if (verificationResult.error) throw verificationResult.error;
+        if (reportResult.error) throw reportResult.error;
+        if (alertResult.error) throw alertResult.error;
 
         setVehicles((vehicleResult.data || []) as Vehicle[]);
+
+        setVerificationHistory(
+          (verificationResult.data || []) as VerificationRecord[]
+        );
+
+        setConsumerReports(
+          (reportResult.data || []).map((record) => ({
+            ...record,
+            photo_url: null,
+          })) as ConsumerReport[]
+        );
+
+        setProductAlerts((alertResult.data || []) as ProductAlert[]);
 
         const evidenceWithPhotos = await Promise.all(
           (evidenceResult.data || []).map(async (record) => {
@@ -174,6 +297,28 @@ export default function FleetScreen() {
         );
 
         setEvidence(evidenceWithPhotos);
+
+        // Consumer report photographs use the verity-scan-photos bucket.
+        const reportsWithPhotos = await Promise.all(
+          (reportResult.data || []).map(async (record) => {
+            let photoUrl: string | null = null;
+
+            if (record.photo_path) {
+              const { data, error } = await supabase.storage
+                .from("verity-scan-photos")
+                .createSignedUrl(record.photo_path, 3600);
+
+              photoUrl = error ? null : data?.signedUrl || null;
+            }
+
+            return {
+              ...record,
+              photo_url: photoUrl,
+            } as ConsumerReport;
+          })
+        );
+
+        setConsumerReports(reportsWithPhotos);
       } else if (isDriver) {
         const { data, error } = await supabase
           .from("verity_delivery_trips")
@@ -208,6 +353,72 @@ export default function FleetScreen() {
       stopTripLocationTracking();
     };
   }, []);
+
+  const verificationStats = useMemo(() => {
+    const total = verificationHistory.length;
+
+    const flagged = verificationHistory.filter((record) => {
+      return (
+        isRiskOutcome(record.verification_status) ||
+        isRiskOutcome(record.risk_level) ||
+        record.identifiers_match === false
+      );
+    }).length;
+
+    const matched = verificationHistory.filter((record) => {
+      const status = normaliseStatus(record.verification_status);
+
+      return (
+        record.identifiers_match === true ||
+        status.includes("verified") ||
+        status.includes("matched") ||
+        status.includes("success")
+      );
+    }).length;
+
+    const other = Math.max(total - flagged - matched, 0);
+
+    return { total, flagged, matched, other };
+  }, [verificationHistory]);
+
+  const reportStats = useMemo(() => {
+    const total = consumerReports.length;
+
+    const open = consumerReports.filter((report) => {
+      const status = normaliseStatus(report.status);
+      return (
+        status === "submitted" ||
+        status === "open" ||
+        status === "pending" ||
+        status === "under_review"
+      );
+    }).length;
+
+    const resolved = consumerReports.filter((report) => {
+      const status = normaliseStatus(report.status);
+      return (
+        status === "resolved" ||
+        status === "closed" ||
+        status === "completed"
+      );
+    }).length;
+
+    return { total, open, resolved };
+  }, [consumerReports]);
+
+  const alertStats = useMemo(() => {
+    const total = productAlerts.length;
+    const open = productAlerts.filter(
+      (alert) => normaliseStatus(alert.status) === "open"
+    ).length;
+    const reviewed = productAlerts.filter(
+      (alert) =>
+        Boolean(alert.reviewed_at) ||
+        normaliseStatus(alert.status) === "reviewed"
+    ).length;
+
+    return { total, open, reviewed };
+  }, [productAlerts]);
 
   const registerVehicle = async () => {
     if (!registration.trim()) {
@@ -272,15 +483,12 @@ export default function FleetScreen() {
     setSaving(true);
 
     try {
-      const { error } = await supabase.rpc(
-        "create_manufacturer_trip",
-        {
-          p_vehicle_id: selectedVehicle,
-          p_driver_id: driverId.trim(),
-          p_origin: origin.trim(),
-          p_destination: destination.trim(),
-        }
-      );
+      const { error } = await supabase.rpc("create_manufacturer_trip", {
+        p_vehicle_id: selectedVehicle,
+        p_driver_id: driverId.trim(),
+        p_origin: origin.trim(),
+        p_destination: destination.trim(),
+      });
 
       if (error) throw error;
 
@@ -329,19 +537,15 @@ export default function FleetScreen() {
         }
       }
 
-      const { error } = await supabase.rpc(
-        "update_driver_trip_status",
-        {
-          p_trip_id: tripId,
-          p_new_status: newStatus,
-        }
-      );
+      const { error } = await supabase.rpc("update_driver_trip_status", {
+        p_trip_id: tripId,
+        p_new_status: newStatus,
+      });
 
       if (error) throw error;
 
       if (newStatus === "in_progress") {
-        const tracking =
-          await startTripLocationTracking(tripId);
+        const tracking = await startTripLocationTracking(tripId);
 
         if (!tracking.success) {
           Alert.alert(
@@ -374,6 +578,64 @@ export default function FleetScreen() {
     } finally {
       setUpdatingTripId(null);
     }
+  };
+
+  const markAlertReviewed = async (alert: ProductAlert) => {
+    if (!userId || updatingAlertId) return;
+
+    if (
+      Boolean(alert.reviewed_at) ||
+      normaliseStatus(alert.status) === "reviewed"
+    ) {
+      Alert.alert(
+        "Already reviewed",
+        "This alert has already been marked as reviewed."
+      );
+      return;
+    }
+
+    Alert.alert(
+      "Mark alert as reviewed?",
+      "This records that your manufacturer team has reviewed this alert. It does not resolve or delete the underlying consumer report.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Mark reviewed",
+          onPress: async () => {
+            setUpdatingAlertId(alert.id);
+
+            try {
+              const { error } = await supabase
+                .from("product_alerts")
+                .update({
+                  status: "reviewed",
+                  reviewed_at: new Date().toISOString(),
+                  reviewed_by: userId,
+                })
+                .eq("id", alert.id);
+
+              if (error) throw error;
+
+              Alert.alert(
+                "Alert reviewed",
+                "The alert review status has been updated."
+              );
+
+              await loadDashboard();
+            } catch (error: unknown) {
+              const message =
+                error instanceof Error
+                  ? error.message
+                  : "Unable to update this alert.";
+
+              Alert.alert("Update failed", message);
+            } finally {
+              setUpdatingAlertId(null);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleSignOut = () => {
@@ -415,10 +677,7 @@ export default function FleetScreen() {
           This account does not have an authorised fleet role.
         </Text>
 
-        <TouchableOpacity
-          style={styles.button}
-          onPress={handleSignOut}
-        >
+        <TouchableOpacity style={styles.button} onPress={handleSignOut}>
           <Text style={styles.buttonText}>Sign out</Text>
         </TouchableOpacity>
       </View>
@@ -433,11 +692,7 @@ export default function FleetScreen() {
     >
       {isManufacturer ? (
         <ImageBackground
-          source={
-            manufacturerLogo
-              ? { uri: manufacturerLogo }
-              : undefined
-          }
+          source={manufacturerLogo ? { uri: manufacturerLogo } : undefined}
           style={styles.brandHeader}
           imageStyle={styles.brandBackgroundImage}
           resizeMode="contain"
@@ -447,13 +702,9 @@ export default function FleetScreen() {
               VERITY / MANUFACTURER PORTAL
             </Text>
 
-            <Text style={styles.brandTitle}>
-              {manufacturerName}
-            </Text>
+            <Text style={styles.brandTitle}>{manufacturerName}</Text>
 
-            <Text style={styles.brandSubtitle}>
-              Manufacturer account
-            </Text>
+            <Text style={styles.brandSubtitle}>Manufacturer account</Text>
 
             <View style={styles.brandAccent} />
           </View>
@@ -468,13 +719,9 @@ export default function FleetScreen() {
         </ImageBackground>
       ) : (
         <>
-          <Text style={styles.eyebrow}>
-            VERITY / FLEET MANAGEMENT
-          </Text>
+          <Text style={styles.eyebrow}>VERITY / FLEET MANAGEMENT</Text>
 
-          <Text style={styles.title}>
-            Driver dashboard
-          </Text>
+          <Text style={styles.title}>Driver dashboard</Text>
 
           <Text style={styles.muted}>
             Signed in as {profile.full_name || "VERITY user"}
@@ -490,14 +737,329 @@ export default function FleetScreen() {
         />
       ) : isManufacturer ? (
         <>
-          {userId ? (
-            <ManufacturerLiveMap manufacturerId={userId} />
-          ) : null}
+          {userId ? <ManufacturerLiveMap manufacturerId={userId} /> : null}
 
-          <View style={styles.evidenceSection}>
-            <Text style={styles.sectionTitle}>
-              Consumer location evidence
+          {/* BRAND SCAN OVERVIEW */}
+          <View style={styles.dashboardSection}>
+            <Text style={styles.sectionTitle}>Brand scan overview</Text>
+
+            <Text style={styles.muted}>
+              Verification records available to your manufacturer account.
             </Text>
+
+            <View style={styles.statsGrid}>
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>
+                  {verificationStats.total}
+                </Text>
+                <Text style={styles.statLabel}>Total scans</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>
+                  {verificationStats.matched}
+                </Text>
+                <Text style={styles.statLabel}>Matched outcomes</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>
+                  {verificationStats.flagged}
+                </Text>
+                <Text style={styles.statLabel}>Flagged outcomes</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>
+                  {verificationStats.other}
+                </Text>
+                <Text style={styles.statLabel}>Other outcomes</Text>
+              </View>
+            </View>
+
+            {verificationHistory.length === 0 && (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>No scan records yet</Text>
+                <Text style={styles.muted}>
+                  Brand verification statistics will appear here when
+                  consumers complete scans and their records are saved.
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* RECENT VERIFICATION HISTORY */}
+          <View style={styles.dashboardSection}>
+            <Text style={styles.sectionTitle}>Recent verification activity</Text>
+
+            {verificationHistory.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.muted}>
+                  There are no verification records available for this brand.
+                </Text>
+              </View>
+            ) : (
+              verificationHistory.slice(0, 20).map((record) => (
+                <View key={record.id} style={styles.listCard}>
+                  <Text style={styles.vehicleName}>
+                    {displayValue(record.product_name)}
+                  </Text>
+
+                  <Text style={styles.muted}>
+                    Barcode: {record.barcode}
+                  </Text>
+
+                  <Text style={styles.muted}>
+                    Outcome: {getOutcomeLabel(record.verification_status)}
+                  </Text>
+
+                  <Text style={styles.muted}>
+                    Risk level: {getOutcomeLabel(record.risk_level)}
+                  </Text>
+
+                  {record.risk_score !== null && (
+                    <Text style={styles.muted}>
+                      Risk score: {record.risk_score}
+                    </Text>
+                  )}
+
+                  <Text style={styles.muted}>
+                    Identifier match:{" "}
+                    {record.identifiers_match === null
+                      ? "Not recorded"
+                      : record.identifiers_match
+                        ? "Yes"
+                        : "No"}
+                  </Text>
+
+                  {record.result_note ? (
+                    <Text style={styles.recordNote}>
+                      {record.result_note}
+                    </Text>
+                  ) : null}
+
+                  <Text style={styles.recordDate}>
+                    {formatDate(record.created_at)}
+                  </Text>
+                </View>
+              ))
+            )}
+          </View>
+
+          {/* CONSUMER REPORTS */}
+          <View style={styles.dashboardSection}>
+            <Text style={styles.sectionTitle}>Consumer complaints and reports</Text>
+
+            <Text style={styles.muted}>
+              Reports submitted by consumers for products associated with
+              your brand.
+            </Text>
+
+            <View style={styles.statsGrid}>
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{reportStats.total}</Text>
+                <Text style={styles.statLabel}>Total reports</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{reportStats.open}</Text>
+                <Text style={styles.statLabel}>Open reports</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{reportStats.resolved}</Text>
+                <Text style={styles.statLabel}>Resolved reports</Text>
+              </View>
+            </View>
+
+            {consumerReports.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>No consumer reports yet</Text>
+                <Text style={styles.muted}>
+                  Consumer complaints and reports for your brand will appear
+                  here when submitted.
+                </Text>
+              </View>
+            ) : (
+              consumerReports.map((report) => (
+                <View key={report.id} style={styles.reportCard}>
+                  <Text style={styles.vehicleName}>
+                    {getOutcomeLabel(report.report_type)}
+                  </Text>
+
+                  <Text style={styles.reportStatus}>
+                    {getOutcomeLabel(report.status)}
+                  </Text>
+
+                  <Text style={styles.detailLabel}>Product</Text>
+                  <Text style={styles.detailValue}>
+                    {displayValue(report.product_name)}
+                  </Text>
+
+                  <Text style={styles.detailLabel}>Barcode</Text>
+                  <Text style={styles.detailValue}>
+                    {displayValue(report.barcode)}
+                  </Text>
+
+                  <Text style={styles.detailLabel}>Consumer description</Text>
+                  <Text style={styles.detailValue}>
+                    {report.description}
+                  </Text>
+
+                  {report.photo_path ? (
+                    <>
+                      <Text style={styles.detailLabel}>Attached photograph</Text>
+                      {report.photo_url ? (
+                        <Image
+                          source={{ uri: report.photo_url }}
+                          style={styles.reportImage}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View style={styles.photoUnavailable}>
+                          <Text style={styles.photoUnavailableText}>
+                            Report photograph could not be loaded
+                          </Text>
+                        </View>
+                      )}
+                    </>
+                  ) : (
+                    <Text style={styles.muted}>
+                      No photograph attached to this report.
+                    </Text>
+                  )}
+
+                  <Text style={styles.recordDate}>
+                    Submitted: {formatDate(report.created_at)}
+                  </Text>
+                </View>
+              ))
+            )}
+          </View>
+
+          {/* PRODUCT ALERTS */}
+          <View style={styles.dashboardSection}>
+            <Text style={styles.sectionTitle}>Product alerts</Text>
+
+            <Text style={styles.muted}>
+              Alerts associated with your brand. Reviewing an alert records
+              that your team has seen it. It does not automatically resolve
+              the underlying issue.
+            </Text>
+
+            <View style={styles.statsGrid}>
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{alertStats.total}</Text>
+                <Text style={styles.statLabel}>Total alerts</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{alertStats.open}</Text>
+                <Text style={styles.statLabel}>Open alerts</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{alertStats.reviewed}</Text>
+                <Text style={styles.statLabel}>Reviewed alerts</Text>
+              </View>
+            </View>
+
+            {productAlerts.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>No product alerts yet</Text>
+                <Text style={styles.muted}>
+                  Alerts associated with your brand will appear here when
+                  they are created.
+                </Text>
+              </View>
+            ) : (
+              productAlerts.map((alert) => {
+                const alreadyReviewed =
+                  Boolean(alert.reviewed_at) ||
+                  normaliseStatus(alert.status) === "reviewed";
+
+                return (
+                  <View key={alert.id} style={styles.alertCard}>
+                    <View style={styles.alertHeading}>
+                      <Text style={styles.vehicleName}>
+                        {alert.title}
+                      </Text>
+
+                      <Text style={styles.alertStatus}>
+                        {getOutcomeLabel(alert.status)}
+                      </Text>
+                    </View>
+
+                    <Text style={styles.detailLabel}>Product</Text>
+                    <Text style={styles.detailValue}>
+                      {displayValue(alert.product_name)}
+                    </Text>
+
+                    <Text style={styles.detailLabel}>Barcode</Text>
+                    <Text style={styles.detailValue}>
+                      {displayValue(alert.barcode)}
+                    </Text>
+
+                    <Text style={styles.detailLabel}>Alert type</Text>
+                    <Text style={styles.detailValue}>
+                      {getOutcomeLabel(alert.alert_type)}
+                    </Text>
+
+                    <Text style={styles.detailLabel}>Risk level</Text>
+                    <Text style={styles.detailValue}>
+                      {getOutcomeLabel(alert.risk_level)}
+                    </Text>
+
+                    {alert.description ? (
+                      <>
+                        <Text style={styles.detailLabel}>Description</Text>
+                        <Text style={styles.detailValue}>
+                          {alert.description}
+                        </Text>
+                      </>
+                    ) : null}
+
+                    <Text style={styles.recordDate}>
+                      Created: {formatDate(alert.created_at)}
+                    </Text>
+
+                    {alert.reviewed_at ? (
+                      <Text style={styles.recordDate}>
+                        Reviewed: {formatDate(alert.reviewed_at)}
+                      </Text>
+                    ) : null}
+
+                    {alreadyReviewed ? (
+                      <View style={styles.reviewedIndicator}>
+                        <Text style={styles.reviewedText}>
+                          REVIEWED
+                        </Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={[
+                          styles.button,
+                          updatingAlertId === alert.id && styles.buttonDisabled,
+                        ]}
+                        disabled={updatingAlertId !== null}
+                        onPress={() => markAlertReviewed(alert)}
+                      >
+                        <Text style={styles.buttonText}>
+                          {updatingAlertId === alert.id
+                            ? "Updating..."
+                            : "Mark as reviewed"}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })
+            )}
+          </View>
+
+          {/* CONSUMER LOCATION EVIDENCE */}
+          <View style={styles.evidenceSection}>
+            <Text style={styles.sectionTitle}>Consumer location evidence</Text>
 
             <Text style={styles.muted}>
               Photographs and location information submitted by consumers
@@ -521,8 +1083,8 @@ export default function FleetScreen() {
                 </Text>
 
                 <Text style={styles.muted}>
-                  Consumer-submitted photographs and location records
-                  will appear here when they are available for your brand.
+                  Consumer-submitted photographs and location records will
+                  appear here when they are available for your brand.
                 </Text>
               </View>
             ) : (
@@ -547,45 +1109,28 @@ export default function FleetScreen() {
                       Consumer-submitted evidence
                     </Text>
 
-                    <Text style={styles.detailLabel}>
-                      Product barcode
-                    </Text>
+                    <Text style={styles.detailLabel}>Product barcode</Text>
+                    <Text style={styles.detailValue}>{item.barcode}</Text>
 
-                    <Text style={styles.detailValue}>
-                      {item.barcode}
-                    </Text>
-
-                    <Text style={styles.detailLabel}>
-                      Location label
-                    </Text>
-
+                    <Text style={styles.detailLabel}>Location label</Text>
                     <Text style={styles.detailValue}>
                       {item.location_label || "No location label supplied"}
                     </Text>
 
-                    <Text style={styles.detailLabel}>
-                      GPS coordinates
-                    </Text>
-
+                    <Text style={styles.detailLabel}>GPS coordinates</Text>
                     <Text style={styles.detailValue}>
                       {Number(item.latitude).toFixed(6)},{" "}
                       {Number(item.longitude).toFixed(6)}
                     </Text>
 
-                    <Text style={styles.detailLabel}>
-                      GPS accuracy
-                    </Text>
-
+                    <Text style={styles.detailLabel}>GPS accuracy</Text>
                     <Text style={styles.detailValue}>
                       {item.gps_accuracy !== null
                         ? `${Number(item.gps_accuracy).toFixed(1)} metres`
                         : "Not recorded"}
                     </Text>
 
-                    <Text style={styles.detailLabel}>
-                      Captured
-                    </Text>
-
+                    <Text style={styles.detailLabel}>Captured</Text>
                     <Text style={styles.detailValue}>
                       {formatDate(item.captured_at)}
                     </Text>
@@ -595,18 +1140,15 @@ export default function FleetScreen() {
             )}
           </View>
 
+          {/* VEHICLE REGISTRATION */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              Register a vehicle
-            </Text>
+            <Text style={styles.cardTitle}>Register a vehicle</Text>
 
             <Text style={styles.muted}>
               Add a delivery vehicle to your authorised fleet.
             </Text>
 
-            <Text style={styles.label}>
-              Vehicle registration number
-            </Text>
+            <Text style={styles.label}>Vehicle registration number</Text>
 
             <TextInput
               style={styles.input}
@@ -618,9 +1160,7 @@ export default function FleetScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>
-              Vehicle name (optional)
-            </Text>
+            <Text style={styles.label}>Vehicle name (optional)</Text>
 
             <TextInput
               style={styles.input}
@@ -631,9 +1171,7 @@ export default function FleetScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>
-              Tracking equipment
-            </Text>
+            <Text style={styles.label}>Tracking equipment</Text>
 
             {(
               [
@@ -654,8 +1192,7 @@ export default function FleetScreen() {
                 <Text
                   style={[
                     styles.choiceText,
-                    trackingSource === value &&
-                      styles.choiceTextActive,
+                    trackingSource === value && styles.choiceTextActive,
                   ]}
                 >
                   {label}
@@ -664,10 +1201,7 @@ export default function FleetScreen() {
             ))}
 
             <TouchableOpacity
-              style={[
-                styles.button,
-                saving && styles.buttonDisabled,
-              ]}
+              style={[styles.button, saving && styles.buttonDisabled]}
               onPress={registerVehicle}
               disabled={saving}
             >
@@ -677,15 +1211,14 @@ export default function FleetScreen() {
             </TouchableOpacity>
           </View>
 
+          {/* REGISTERED VEHICLES */}
           <Text style={styles.sectionTitle}>
             Your registered vehicles ({vehicles.length})
           </Text>
 
           {vehicles.length === 0 ? (
             <View style={styles.empty}>
-              <Text style={styles.muted}>
-                No vehicles registered yet.
-              </Text>
+              <Text style={styles.muted}>No vehicles registered yet.</Text>
             </View>
           ) : (
             vehicles.map((vehicle) => (
@@ -709,20 +1242,17 @@ export default function FleetScreen() {
             ))
           )}
 
+          {/* DELIVERY TRIP CREATION */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              Create delivery trip
-            </Text>
+            <Text style={styles.cardTitle}>Create delivery trip</Text>
 
             <Text style={styles.muted}>
               Assign a registered vehicle to a driver.
             </Text>
 
-            <Text style={styles.label}>
-              Select vehicle
-            </Text>
+            <Text style={styles.label}>Select vehicle</Text>
 
-            {vehicles.filter((v) => v.active).length === 0 ? (
+            {vehicles.filter((vehicle) => vehicle.active).length === 0 ? (
               <Text style={styles.muted}>
                 Register an active vehicle before creating a trip.
               </Text>
@@ -734,8 +1264,7 @@ export default function FleetScreen() {
                     key={vehicle.id}
                     style={[
                       styles.choice,
-                      selectedVehicle === vehicle.id &&
-                        styles.choiceActive,
+                      selectedVehicle === vehicle.id && styles.choiceActive,
                     ]}
                     onPress={() => setSelectedVehicle(vehicle.id)}
                     disabled={saving}
@@ -756,9 +1285,7 @@ export default function FleetScreen() {
                 ))
             )}
 
-            <Text style={styles.label}>
-              Driver account ID
-            </Text>
+            <Text style={styles.label}>Driver account ID</Text>
 
             <TextInput
               style={styles.input}
@@ -769,9 +1296,7 @@ export default function FleetScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>
-              Delivery origin
-            </Text>
+            <Text style={styles.label}>Delivery origin</Text>
 
             <TextInput
               style={styles.input}
@@ -782,9 +1307,7 @@ export default function FleetScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>
-              Delivery destination
-            </Text>
+            <Text style={styles.label}>Delivery destination</Text>
 
             <TextInput
               style={styles.input}
@@ -796,14 +1319,11 @@ export default function FleetScreen() {
             />
 
             <TouchableOpacity
-              style={[
-                styles.button,
-                saving && styles.buttonDisabled,
-              ]}
+              style={[styles.button, saving && styles.buttonDisabled]}
               onPress={createTrip}
               disabled={
                 saving ||
-                vehicles.filter((v) => v.active).length === 0
+                vehicles.filter((vehicle) => vehicle.active).length === 0
               }
             >
               <Text style={styles.buttonText}>
@@ -815,9 +1335,7 @@ export default function FleetScreen() {
       ) : (
         <>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              Assigned deliveries
-            </Text>
+            <Text style={styles.cardTitle}>Assigned deliveries</Text>
 
             <Text style={styles.muted}>
               Deliveries assigned to your driver account appear here.
@@ -833,9 +1351,7 @@ export default function FleetScreen() {
           ) : (
             trips.map((trip) => (
               <View key={trip.id} style={styles.listCard}>
-                <Text style={styles.vehicleName}>
-                  Delivery trip
-                </Text>
+                <Text style={styles.vehicleName}>Delivery trip</Text>
 
                 <Text style={styles.muted}>
                   From: {trip.origin || "Not specified"}
@@ -853,8 +1369,7 @@ export default function FleetScreen() {
                   <TouchableOpacity
                     style={[
                       styles.button,
-                      updatingTripId !== null &&
-                        styles.buttonDisabled,
+                      updatingTripId !== null && styles.buttonDisabled,
                     ]}
                     disabled={updatingTripId !== null}
                     onPress={() =>
@@ -873,8 +1388,7 @@ export default function FleetScreen() {
                   <TouchableOpacity
                     style={[
                       styles.button,
-                      updatingTripId !== null &&
-                        styles.buttonDisabled,
+                      updatingTripId !== null && styles.buttonDisabled,
                     ]}
                     disabled={updatingTripId !== null}
                     onPress={() =>
@@ -908,9 +1422,7 @@ export default function FleetScreen() {
         style={styles.signOutButton}
         onPress={handleSignOut}
       >
-        <Text style={styles.signOutText}>
-          Sign out
-        </Text>
+        <Text style={styles.signOutText}>Sign out</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -1069,6 +1581,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 20,
+    paddingHorizontal: 12,
   },
   buttonDisabled: {
     opacity: 0.55,
@@ -1117,6 +1630,100 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
     marginTop: 9,
+  },
+  dashboardSection: {
+    marginTop: 23,
+    marginBottom: 8,
+  },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginTop: 13,
+  },
+  statCard: {
+    width: "48%",
+    minHeight: 91,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E9E5DC",
+    borderRadius: 15,
+    padding: 15,
+    marginBottom: 10,
+  },
+  statNumber: {
+    color: "#0D1920",
+    fontSize: 27,
+    fontWeight: "900",
+  },
+  statLabel: {
+    color: "#737772",
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 5,
+  },
+  recordNote: {
+    color: "#737772",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 10,
+  },
+  recordDate: {
+    color: "#99845D",
+    fontSize: 11,
+    marginTop: 12,
+  },
+  reportCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E9E5DC",
+    padding: 16,
+    marginTop: 12,
+  },
+  reportStatus: {
+    color: "#99845D",
+    fontSize: 11,
+    fontWeight: "800",
+    marginBottom: 8,
+  },
+  reportImage: {
+    width: "100%",
+    height: 200,
+    borderRadius: 12,
+    marginTop: 8,
+    backgroundColor: "#E9E5DC",
+  },
+  alertCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E9E5DC",
+    padding: 16,
+    marginTop: 12,
+  },
+  alertHeading: {
+    marginBottom: 5,
+  },
+  alertStatus: {
+    color: "#99845D",
+    fontSize: 11,
+    fontWeight: "800",
+    marginBottom: 8,
+  },
+  reviewedIndicator: {
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "#C5A66D",
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginTop: 14,
+  },
+  reviewedText: {
+    color: "#0D1920",
+    fontSize: 11,
+    fontWeight: "800",
   },
   evidenceSection: {
     marginTop: 25,
