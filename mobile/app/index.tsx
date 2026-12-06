@@ -113,6 +113,7 @@ export default function App() {
   const [navigation, setNavigation] = useState<ScreenName[]>(["Home"]);
 
   const [scans, setScans] = useState<ScanRecord[]>([]);
+  const [historyRecords, setHistoryRecords] = useState<ConsumerHistoryRecord[]>([]);
   const [reportsSubmitted, setReportsSubmitted] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
@@ -142,8 +143,13 @@ export default function App() {
 
     try {
       const records = await getConsumerVerificationHistory();
-      const mappedRecords = records.map(mapHistoryRecord);
-      setScans(mappedRecords);
+
+setHistoryRecords(records);
+
+const mappedRecords = records.map(mapHistoryRecord);
+setScans(mappedRecords);
+
+      
     } catch (error) {
       console.error("VERITY history loading error:", error);
 
@@ -697,7 +703,7 @@ export default function App() {
   // Consumer profile dashboard.
   const renderProfile = () => (
     <ProfileDashboard
-      records={scans}
+  historyRecords={historyRecords}
       fullName={profile.full_name || "VERITY User"}
       email={session?.user?.email || ""}
       role={profile.role}
