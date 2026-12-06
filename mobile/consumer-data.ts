@@ -54,6 +54,12 @@ export type ConsumerActivityStats = {
   reportsSubmitted: number;
 };
 
+export type BeverageBrandResult = {
+  status: "winner" | "tie" | "insufficient";
+  brand: string | null;
+  count: number;
+};
+
 export async function saveConsumerVerificationHistory({
   barcode,
   category,
@@ -233,7 +239,8 @@ export async function getConsumerProductReportCount(): Promise<number> {
 }
 
 export function calculateConsumerActivity(
-  records: ConsumerHistoryRecord[]
+  records: ConsumerHistoryRecord[],
+  reportsSubmitted = 0
 ): ConsumerActivityStats {
   const verifiedScans = records.filter(
     (record) =>
@@ -253,6 +260,85 @@ export function calculateConsumerActivity(
     verifiedScans,
     suspiciousScans,
     unverifiedScans,
-    reportsSubmitted: 0,
+    reportsSubmitted,
+  };
+}
+
+export function calculateMostScannedBeverageBrand(
+  records: ConsumerHistoryRecord[]
+): BeverageBrandResult {
+  const beveragePattern =
+    /\b(beverages?|drinks?|juices?|soft drinks?|carbonated drinks?|water|waters|sodas?|energy drinks?|sports drinks?|iced tea|coffee drinks?)\b/i;
+
+  const excludedStatuses = [
+    "FAILED",
+    "ERROR",
+    "PENDING",
+    "CANCELLED",
+  ];
+
+  const counts = new Map<string, number>();
+
+  for (const record of records) {
+    const category = String(record.category || "");
+    const brand = String(record.brand || "").trim();
+    const status = String(
+      record.verification_status || ""
+    ).trim().toUpperCase();
+
+    if (!brand || !category || !beveragePattern.test(category)) {
+      continue;
+    }
+
+    if (excludedStatuses.includes(status)) {
+      continue;
+    }
+
+    const key = brand.toLowerCase();
+    const existing = counts.get(key);
+
+    if (existing) {
+      counts.set(key, existing + 1);
+    } else {
+      counts.set(key, 1);
+    }
+  }
+
+  if (counts.size === 0) {
+    return {
+      status: "insufficient",
+      brand: null,
+      count: 0,
+    };
+  }
+
+  const highestCount = Math.max(...counts.values());
+
+  const winners = Array.from(counts.entries()).filter(
+    ([, count]) => count === highestCount
+  );
+
+  if (winners.length !== 1) {
+    return {
+      status: "tie",
+      brand: null,
+      count: highestCount,
+    };
+  }
+
+  const winningBrand = records.find(
+    (record) =>
+      String(record.brand || "").trim().toLowerCase() ===
+      winners[0][0] &&
+      beveragePattern.test(String(record.category || "")) &&
+      !excludedStatuses.includes(
+        String(record.verification_status || "").trim().toUpperCase()
+      )
+  )?.brand;
+
+  return {
+    status: "winner",
+    brand: winningBrand || null,
+    count: highestCount,
   };
 }
