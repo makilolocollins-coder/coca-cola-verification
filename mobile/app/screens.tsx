@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
   ActivityIndicator,
+  TextInput,
   StyleSheet,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -47,6 +48,8 @@ type Props = {
 
 type Product = {
   product_name?: string;
+  product_name_en?: string;
+  generic_name?: string;
   brands?: string;
   quantity?: string;
   image_front_url?: string;
@@ -82,6 +85,7 @@ export default function Screens({
   const [locationConfirmed, setLocationConfirmed] = useState(false);
 
   const [locationPhoto, setLocationPhoto] = useState<string | null>(null);
+  const [locationLabel, setLocationLabel] = useState("");
   const [photoEvidencePath, setPhotoEvidencePath] = useState<string | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
 
@@ -102,6 +106,7 @@ export default function Screens({
     setScanLocation(null);
     setLocationConfirmed(false);
     setLocationPhoto(null);
+    setLocationLabel("");
     setPhotoEvidencePath(null);
     setPhotoLoading(false);
   };
@@ -115,6 +120,7 @@ export default function Screens({
     setLocationConfirmed(false);
     setScanLocation(null);
     setLocationPhoto(null);
+    setLocationLabel("");
     setPhotoEvidencePath(null);
 
     try {
@@ -213,7 +219,7 @@ export default function Screens({
     setScannerOpen(true);
   };
 
-  // Display the actual photograph instead of a Google Maps image.
+  // Display the actual photograph.
   const locationPhotoPreview = () => {
     if (!locationPhoto) return null;
 
@@ -257,7 +263,7 @@ export default function Screens({
       }
 
       setQrToken(capturedQr);
-      setMessage("QR captured. Authenticating this individual product...");
+      setMessage("QR captured. Checking the VERITY registry...");
 
       void submitVerification(capturedQr);
       return;
@@ -299,11 +305,11 @@ export default function Screens({
         setProduct(result.product);
 
         setMessage(
-          "Product information found. Compare it with the physical packaging. This lookup does not prove authenticity. Next, scan the bottle QR code."
+          "Product information found. Review the name, brand and classification against the packaging. Next, scan the individual bottle QR code."
         );
       } else {
         setMessage(
-          "No matching public product record was found. This does not by itself mean the product is counterfeit. You can still scan the QR credential for registry verification."
+          "No matching public product record was found. You can still scan the QR credential to check the VERITY registry."
         );
       }
     } catch {
@@ -351,7 +357,8 @@ export default function Screens({
         evidencePath = await saveScanEvidence(
           locationPhoto,
           barcode.trim(),
-          scanLocation
+          scanLocation,
+          locationLabel
         );
 
         setPhotoEvidencePath(evidencePath);
@@ -364,11 +371,9 @@ export default function Screens({
         longitude: scanLocation.longitude,
       });
 
-      // Display the server's verification result first.
       setVerificationResult(result);
 
       // Save the completed verification to this user's history.
-      // A history-save failure must not invalidate the verification result.
       const historySaved =
         await saveConsumerVerificationHistory({
           barcode: barcode.trim(),
@@ -441,6 +446,12 @@ export default function Screens({
           {scanLocation?.locationText || "No location details available"}
         </Text>
 
+        {locationLabel.trim() ? (
+          <Text style={styles.locationDetails}>
+            Entered place: {locationLabel.trim()}
+          </Text>
+        ) : null}
+
         {locationPhotoPreview()}
 
         {scanLocation ? (
@@ -466,7 +477,7 @@ export default function Screens({
   }
 
   // CAMERA SCREEN
-  if (scannerOpen) {
+  if (screen === "Verify" && scannerOpen) {
     return (
       <ScannerScreen
         onScan={handleScan}
@@ -476,10 +487,16 @@ export default function Screens({
   }
 
   // PRODUCT AND VERIFICATION RESULTS
-  if (loading || barcode || message || qrToken) {
+  if (
+    screen === "Verify" &&
+    (loading || barcode || message || qrToken)
+  ) {
     const resultProduct: ProductInfo | null = product
       ? {
-          name: product.product_name,
+          name:
+            product.product_name ||
+            product.product_name_en ||
+            product.generic_name,
           brand: product.brands,
           barcode,
           image: product.image_front_url,
@@ -522,10 +539,9 @@ export default function Screens({
           onVerify={handleVerify}
         />
 
-        {/* QR scanning instructions */}
         <View style={styles.verificationForm}>
           <Text style={styles.formTitle}>
-            Individual bottle authentication
+            Individual bottle verification
           </Text>
 
           <Text style={styles.formDescription}>
@@ -606,7 +622,6 @@ export default function Screens({
           ) : null}
         </View>
 
-        {/* Actual registry response */}
         {verificationResult ? (
           <View style={styles.verificationCard}>
             <Text style={styles.cardTitle}>
@@ -707,11 +722,8 @@ export default function Screens({
         ) : null}
 
         <Text style={styles.disclaimer}>
-          A successful registry match confirms that the scanned
-          identifiers match a database record. It does not independently
-          prove that the physical packaging has not been copied or tampered with.
-          GPS coordinates may also be inaccurate or spoofed. A photograph
-          provides supporting evidence but does not independently prove location.
+          Review the registry response, identifier match and risk assessment
+          alongside the product packaging and the recorded scan location.
         </Text>
 
         <TouchableOpacity
@@ -732,19 +744,20 @@ export default function Screens({
       <ScrollView
         style={styles.page}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.eyebrow}>
           VERITY / PRODUCT CHECK
         </Text>
 
         <Text style={styles.title}>
-          Scan a product.
+          Identify product.
         </Text>
 
         <Text style={styles.description}>
-          Your location must be detected and confirmed, and a photograph
-          of your surroundings must be captured before the camera scanner opens.
-          This helps record where each verification attempt takes place.
+          Detect your location and photograph the surroundings before
+          scanning. You can also enter the exact shop, market, street
+          or landmark to improve VERITY's location data.
         </Text>
 
         <View style={styles.card}>
@@ -819,7 +832,7 @@ export default function Screens({
 
               <Text style={styles.formDescription}>
                 Take a photograph showing the actual surroundings
-                where this product verification is taking place.
+                where this product identification is taking place.
               </Text>
 
               {locationPhoto ? (
@@ -858,9 +871,32 @@ export default function Screens({
               </TouchableOpacity>
 
               {locationPhoto ? (
-                <Text style={styles.photoSuccess}>
-                  Photograph captured. You can now confirm your location.
-                </Text>
+                <>
+                  <Text style={styles.photoSuccess}>
+                    Photograph captured.
+                  </Text>
+
+                  <Text style={styles.formTitle}>
+                    Identify the exact place
+                  </Text>
+
+                  <Text style={styles.formDescription}>
+                    Enter the shop, market, street, supermarket or
+                    landmark where you took this photograph. This
+                    description will be saved with the location evidence.
+                  </Text>
+
+                  <TextInput
+                    value={locationLabel}
+                    onChangeText={setLocationLabel}
+                    placeholder="e.g. Shop 12, Eku Market, Delta State"
+                    placeholderTextColor={C.muted}
+                    style={styles.locationInput}
+                    maxLength={200}
+                    autoCapitalize="words"
+                    returnKeyType="done"
+                  />
+                </>
               ) : null}
             </View>
           ) : null}
@@ -893,8 +929,9 @@ export default function Screens({
           </Text>
 
           <Text style={styles.description}>
-            First scan the product barcode. Then scan its individual
-            QR credential to retrieve its registered serial number.
+            First scan the product barcode to identify the product.
+            Then scan its individual QR credential to retrieve its
+            registered serial number.
           </Text>
 
           <TouchableOpacity
@@ -913,8 +950,8 @@ export default function Screens({
 
         <InfoCard
           icon="information-circle-outline"
-          title="Product identification"
-          text="Product databases can help identify products, but a matching barcode is not proof that a physical product is genuine. GPS records the scan location; it does not prove product authenticity."
+          title="Identify product"
+          text="Scan the barcode to retrieve available product information, then scan the individual QR credential to obtain the VERITY registry response."
         />
       </ScrollView>
     );
@@ -970,7 +1007,7 @@ export default function Screens({
         <InfoCard
           icon="shield-checkmark-outline"
           title="VERITY"
-          text="Review available product records and verification results. Always inspect the physical packaging."
+          text="Review available product records and verification results."
         />
       </ScrollView>
     );
@@ -988,8 +1025,8 @@ export default function Screens({
 
         <InfoCard
           icon="notifications-outline"
-          title="No alerts yet"
-          text="Product alerts and suspicious scan notifications will appear here when the alert service is connected."
+          title="Product alerts"
+          text="Published product alerts will appear here."
         />
       </ScrollView>
     );
@@ -1012,7 +1049,7 @@ export default function Screens({
 
         <Text style={styles.description}>
           Explore product identification and registration information.
-          Product registration data must be checked against the official
+          Product registration data is checked against the VERITY
           verification service.
         </Text>
 
@@ -1041,12 +1078,6 @@ export default function Screens({
             </Text>
           </TouchableOpacity>
         </View>
-
-        <InfoCard
-          icon="information-circle-outline"
-          title="Important"
-          text="A product appearing in a public product database does not mean the product is registered with VERITY or confirmed as genuine."
-        />
       </ScrollView>
     );
   }
@@ -1068,7 +1099,7 @@ export default function Screens({
 
         <Text style={styles.description}>
           A dedicated space for food manufacturers and authorised
-          brand representatives to manage product authentication.
+          brand representatives to manage product verification.
         </Text>
 
         <View style={styles.card}>
@@ -1083,27 +1114,15 @@ export default function Screens({
           </Text>
 
           <Text style={styles.description}>
-            The planned company dashboard will support product
-            registration, verification activity monitoring,
-            suspicious scan reports and product-level insights.
+            Manufacturer accounts access their dedicated dashboard
+            after signing in with an authorised account.
           </Text>
-
-          <View style={styles.statusPanel}>
-            <Text style={styles.statusLabel}>
-              DEVELOPMENT STATUS
-            </Text>
-
-            <Text style={styles.statusDescription}>
-              Company account access and dashboard services
-              are not yet connected.
-            </Text>
-          </View>
         </View>
 
         <InfoCard
           icon="shield-checkmark-outline"
           title="Authorised access"
-          text="Company accounts should be created and approved by the VERITY administrator. This page does not currently authenticate company users."
+          text="Manufacturer access is controlled by VERITY account roles."
         />
       </ScrollView>
     );
@@ -1141,7 +1160,8 @@ export default function Screens({
 
         <Text style={styles.description}>
           Scan a product barcode, review its details, and
-          authenticate the individual bottle using its QR credential.
+          check the individual bottle's QR credential against
+          the VERITY registry.
         </Text>
 
         <Text style={styles.primaryButtonText}>
@@ -1167,14 +1187,14 @@ export default function Screens({
 
       <InfoCard
         icon="qr-code-outline"
-        title="03. Authenticate"
+        title="03. Check the QR credential"
         text="Scan the individual QR credential to retrieve its registered serial number."
       />
 
       <InfoCard
         icon="shield-checkmark-outline"
         title="04. Review"
-        text="Review the registry response and risk assessment. A registry match alone cannot prove the physical packaging has not been copied."
+        text="Review the registry response and risk assessment."
       />
     </ScrollView>
   );
@@ -1388,6 +1408,18 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
 
+  locationInput: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    color: C.text,
+    backgroundColor: C.card,
+    fontSize: 14,
+    marginTop: 8,
+  },
+
   verificationForm: {
     padding: 20,
     borderRadius: 20,
@@ -1401,6 +1433,7 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: "800",
     color: C.text,
+    marginTop: 16,
   },
 
   formDescription: {
@@ -1529,26 +1562,5 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: C.text,
     marginBottom: 16,
-  },
-
-  statusPanel: {
-    padding: 13,
-    borderRadius: 12,
-    backgroundColor: C.background,
-    marginTop: 8,
-  },
-
-  statusLabel: {
-    color: C.gold,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-
-  statusDescription: {
-    color: C.text,
-    fontSize: 13,
-    marginTop: 6,
-    lineHeight: 20,
   },
 });
