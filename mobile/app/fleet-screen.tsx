@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   ImageBackground,
   ScrollView,
   StyleSheet,
@@ -41,6 +42,19 @@ type Trip = {
   created_at: string;
 };
 
+type ScanEvidence = {
+  id: string;
+  barcode: string;
+  photo_path: string;
+  latitude: number;
+  longitude: number;
+  gps_accuracy: number | null;
+  location_label: string | null;
+  captured_at: string;
+  created_at: string;
+  photo_url: string | null;
+};
+
 type TripAction = "in_progress" | "completed";
 
 const BRAND_LOGOS: Record<string, string> = {
@@ -68,6 +82,16 @@ function getManufacturerLogo(name: string | null | undefined) {
   return BRAND_LOGOS[brand] || null;
 }
 
+function formatDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return date.toLocaleString();
+}
+
 export default function FleetScreen() {
   const { session, profile, signOut } = useAuth();
 
@@ -80,6 +104,7 @@ export default function FleetScreen() {
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [evidence, setEvidence] = useState<ScanEvidence[]>([]);
 
   const [registration, setRegistration] = useState("");
   const [vehicleName, setVehicleName] = useState("");
@@ -107,17 +132,48 @@ export default function FleetScreen() {
 
     try {
       if (isManufacturer) {
-        const { data, error } = await supabase
-          .from("verity_vehicles")
-          .select(
-            "id, registration_number, vehicle_name, tracking_source, active"
-          )
-          .eq("manufacturer_id", userId)
-          .order("created_at", { ascending: false });
+        const [vehicleResult, evidenceResult] = await Promise.all([
+          supabase
+            .from("verity_vehicles")
+            .select(
+              "id, registration_number, vehicle_name, tracking_source, active"
+            )
+            .eq("manufacturer_id", userId)
+            .order("created_at", { ascending: false }),
 
-        if (error) throw error;
+          supabase
+            .from("scan_evidence")
+            .select(
+              "id, barcode, photo_path, latitude, longitude, gps_accuracy, location_label, captured_at, created_at"
+            )
+            .order("created_at", { ascending: false })
+            .limit(50),
+        ]);
 
-        setVehicles((data || []) as Vehicle[]);
+        if (vehicleResult.error) {
+          throw vehicleResult.error;
+        }
+
+        if (evidenceResult.error) {
+          throw evidenceResult.error;
+        }
+
+        setVehicles((vehicleResult.data || []) as Vehicle[]);
+
+        const evidenceWithPhotos = await Promise.all(
+          (evidenceResult.data || []).map(async (record) => {
+            const { data, error } = await supabase.storage
+              .from("verity-location-evidence")
+              .createSignedUrl(record.photo_path, 3600);
+
+            return {
+              ...record,
+              photo_url: error ? null : data?.signedUrl || null,
+            } as ScanEvidence;
+          })
+        );
+
+        setEvidence(evidenceWithPhotos);
       } else if (isDriver) {
         const { data, error } = await supabase
           .from("verity_delivery_trips")
@@ -135,7 +191,7 @@ export default function FleetScreen() {
       const message =
         error instanceof Error
           ? error.message
-          : "Unable to load fleet information.";
+          : "Unable to load dashboard information.";
 
       Alert.alert("Dashboard unavailable", message);
     } finally {
@@ -437,6 +493,107 @@ export default function FleetScreen() {
           {userId ? (
             <ManufacturerLiveMap manufacturerId={userId} />
           ) : null}
+
+          <View style={styles.evidenceSection}>
+            <Text style={styles.sectionTitle}>
+              Consumer location evidence
+            </Text>
+
+            <Text style={styles.muted}>
+              Photographs and location information submitted by consumers
+              for products registered to your brand.
+            </Text>
+
+            <View style={styles.evidenceCount}>
+              <Text style={styles.evidenceCountNumber}>
+                {evidence.length}
+              </Text>
+
+              <Text style={styles.evidenceCountLabel}>
+                Evidence records retrieved
+              </Text>
+            </View>
+
+            {evidence.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>
+                  No consumer evidence yet
+                </Text>
+
+                <Text style={styles.muted}>
+                  Consumer-submitted photographs and location records
+                  will appear here when they are available for your brand.
+                </Text>
+              </View>
+            ) : (
+              evidence.map((item) => (
+                <View key={item.id} style={styles.evidenceCard}>
+                  {item.photo_url ? (
+                    <Image
+                      source={{ uri: item.photo_url }}
+                      style={styles.evidenceImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.photoUnavailable}>
+                      <Text style={styles.photoUnavailableText}>
+                        Photograph could not be loaded
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={styles.evidenceDetails}>
+                    <Text style={styles.evidenceTitle}>
+                      Consumer-submitted evidence
+                    </Text>
+
+                    <Text style={styles.detailLabel}>
+                      Product barcode
+                    </Text>
+
+                    <Text style={styles.detailValue}>
+                      {item.barcode}
+                    </Text>
+
+                    <Text style={styles.detailLabel}>
+                      Location label
+                    </Text>
+
+                    <Text style={styles.detailValue}>
+                      {item.location_label || "No location label supplied"}
+                    </Text>
+
+                    <Text style={styles.detailLabel}>
+                      GPS coordinates
+                    </Text>
+
+                    <Text style={styles.detailValue}>
+                      {Number(item.latitude).toFixed(6)},{" "}
+                      {Number(item.longitude).toFixed(6)}
+                    </Text>
+
+                    <Text style={styles.detailLabel}>
+                      GPS accuracy
+                    </Text>
+
+                    <Text style={styles.detailValue}>
+                      {item.gps_accuracy !== null
+                        ? `${Number(item.gps_accuracy).toFixed(1)} metres`
+                        : "Not recorded"}
+                    </Text>
+
+                    <Text style={styles.detailLabel}>
+                      Captured
+                    </Text>
+
+                    <Text style={styles.detailValue}>
+                      {formatDate(item.captured_at)}
+                    </Text>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>
@@ -774,8 +931,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 25,
   },
-
-  // Manufacturer logo background banner
   brandHeader: {
     height: 205,
     width: "100%",
@@ -839,7 +994,6 @@ const styles = StyleSheet.create({
     fontSize: 27,
     fontWeight: "900",
   },
-
   eyebrow: {
     color: "#99845D",
     fontSize: 10,
@@ -936,6 +1090,13 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#E9E5DC",
+    marginTop: 14,
+  },
+  emptyTitle: {
+    color: "#0D1920",
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 7,
   },
   listCard: {
     padding: 16,
@@ -956,6 +1117,74 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
     marginTop: 9,
+  },
+  evidenceSection: {
+    marginTop: 25,
+    marginBottom: 10,
+  },
+  evidenceCount: {
+    backgroundColor: "#0D1920",
+    borderRadius: 15,
+    padding: 18,
+    marginTop: 16,
+    marginBottom: 14,
+  },
+  evidenceCountNumber: {
+    color: "#E0C58E",
+    fontSize: 30,
+    fontWeight: "900",
+  },
+  evidenceCountLabel: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    marginTop: 4,
+  },
+  evidenceCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E9E5DC",
+    overflow: "hidden",
+    marginBottom: 16,
+  },
+  evidenceImage: {
+    width: "100%",
+    height: 220,
+    backgroundColor: "#E9E5DC",
+  },
+  photoUnavailable: {
+    width: "100%",
+    height: 150,
+    backgroundColor: "#ECE9E1",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 15,
+  },
+  photoUnavailableText: {
+    color: "#737772",
+    fontSize: 13,
+    textAlign: "center",
+  },
+  evidenceDetails: {
+    padding: 16,
+  },
+  evidenceTitle: {
+    color: "#0D1920",
+    fontSize: 16,
+    fontWeight: "800",
+    marginBottom: 12,
+  },
+  detailLabel: {
+    color: "#99845D",
+    fontSize: 11,
+    fontWeight: "800",
+    marginTop: 11,
+    marginBottom: 3,
+  },
+  detailValue: {
+    color: "#0D1920",
+    fontSize: 13,
+    lineHeight: 19,
   },
   refreshButton: {
     minHeight: 47,
