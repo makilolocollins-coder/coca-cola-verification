@@ -29,7 +29,8 @@ export async function captureLocationPhoto(): Promise<string> {
 export async function saveScanEvidence(
   photoUri: string,
   barcode: string,
-  location: ScanLocation
+  location: ScanLocation,
+  locationLabel: string = ""
 ): Promise<string> {
   const {
     data: { user },
@@ -43,17 +44,22 @@ export async function saveScanEvidence(
   const filePath = `${user.id}/${Date.now()}.jpg`;
 
   const imageResponse = await fetch(photoUri);
+
+  if (!imageResponse.ok) {
+    throw new Error("Could not read the captured location photograph.");
+  }
+
   const imageBlob = await imageResponse.blob();
 
   const { error: uploadError } = await supabase.storage
-    .from("verity-scan-photos")
+    .from("verity-location-evidence")
     .upload(filePath, imageBlob, {
       contentType: "image/jpeg",
       upsert: false,
     });
 
   if (uploadError) {
-    throw new Error(`Photo upload failed: ${uploadError.message}`);
+    throw new Error(`Location photo upload failed: ${uploadError.message}`);
   }
 
   const { error: recordError } = await supabase
@@ -66,11 +72,12 @@ export async function saveScanEvidence(
       longitude: location.longitude,
       gps_accuracy: location.accuracy,
       captured_at: new Date().toISOString(),
+      location_label: locationLabel.trim() || null,
     });
 
   if (recordError) {
     throw new Error(
-      `Photo record could not be saved: ${recordError.message}`
+      `Location evidence record could not be saved: ${recordError.message}`
     );
   }
 
