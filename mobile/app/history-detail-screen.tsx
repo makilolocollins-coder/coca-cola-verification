@@ -10,9 +10,9 @@ import {
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { shareVerificationReport } from "../reports/verification-report";
 
-import { ConsumerHistoryRecord } from "../consumer-data";
+import { shareVerificationReport } from "../reports/verification-report";
+import type { ConsumerHistoryRecord } from "../consumer-data";
 
 type Props = {
   record: ConsumerHistoryRecord;
@@ -29,15 +29,6 @@ const C = {
   line: "#E8E3D8",
 };
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
 function displayValue(value: string | null | undefined): string {
   return value && value.trim() ? value.trim() : "Not available";
 }
@@ -52,175 +43,12 @@ function formatDate(value: string): string {
   return date.toLocaleString();
 }
 
-
-
-
-  const riskScore =
-    typeof record.risk_score === "number"
-      ? `${record.risk_score}/100`
-      : "Not available";
-
-  const identifierMatch =
-    record.identifiers_match === true
-      ? "Yes"
-      : record.identifiers_match === false
-      ? "No"
-      : "Not available";
-
-  const note = escapeHtml(
-    displayValue(record.result_note)
-  );
-
-  const date = escapeHtml(
-    formatDate(record.created_at)
-  );
-
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="utf-8" />
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            color: #26343A;
-            padding: 28px;
-          }
-          .header {
-            background: #142630;
-            color: white;
-            padding: 24px;
-            border-radius: 12px;
-          }
-          .brand {
-            color: #D5BD8D;
-            font-size: 25px;
-            font-weight: bold;
-            letter-spacing: 5px;
-          }
-          .subtitle {
-            color: #E5E5E5;
-            font-size: 12px;
-            margin-top: 8px;
-          }
-          .status {
-            color: #142630;
-            font-size: 18px;
-            font-weight: bold;
-            margin-top: 25px;
-          }
-          h2 {
-            color: #142630;
-            font-size: 15px;
-            margin-top: 28px;
-            border-bottom: 1px solid #E8E3D8;
-            padding-bottom: 8px;
-          }
-          .row {
-            margin: 13px 0;
-            font-size: 12px;
-          }
-          .label {
-            color: #7A8588;
-            display: block;
-            margin-bottom: 4px;
-          }
-          .value {
-            font-weight: bold;
-          }
-          .note {
-            background: #F7F5EF;
-            padding: 14px;
-            border-radius: 8px;
-            line-height: 1.6;
-            font-size: 12px;
-          }
-          .footer {
-            margin-top: 35px;
-            color: #7A8588;
-            font-size: 10px;
-            line-height: 1.5;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="brand">VERITY</div>
-          <div class="subtitle">PRODUCT VERIFICATION REPORT</div>
-        </div>
-
-        <div class="status">${status}</div>
-
-        <h2>Product information</h2>
-
-        <div class="row">
-          <span class="label">Product name</span>
-          <span class="value">${product}</span>
-        </div>
-
-        <div class="row">
-          <span class="label">Brand</span>
-          <span class="value">${brand}</span>
-        </div>
-
-        <div class="row">
-          <span class="label">Category</span>
-          <span class="value">${category}</span>
-        </div>
-
-        <div class="row">
-          <span class="label">Barcode</span>
-          <span class="value">${barcode}</span>
-        </div>
-
-        <h2>Verification assessment</h2>
-
-        <div class="row">
-          <span class="label">Verification status</span>
-          <span class="value">${status}</span>
-        </div>
-
-        <div class="row">
-          <span class="label">Risk level</span>
-          <span class="value">${riskLevel}</span>
-        </div>
-
-        <div class="row">
-          <span class="label">Risk score</span>
-          <span class="value">${riskScore}</span>
-        </div>
-
-        <div class="row">
-          <span class="label">Identifiers matched</span>
-          <span class="value">${identifierMatch}</span>
-        </div>
-
-        <h2>VERITY result note</h2>
-        <div class="note">${note}</div>
-
-        <h2>Record information</h2>
-
-        <div class="row">
-          <span class="label">Date recorded</span>
-          <span class="value">${date}</span>
-        </div>
-
-        <div class="footer">
-          This report reflects the information stored in the VERITY
-          consumer verification history at the time it was generated.
-          Missing information is shown as unavailable. This document
-          should not be treated as a guarantee of product safety.
-        </div>
-      </body>
-    </html>
-  `;
-}
-
 export default function HistoryDetailScreen({
   record,
   onBack,
 }: Props) {
   const [exporting, setExporting] = useState(false);
+
   const exportReport = async () => {
     if (exporting) return;
 
@@ -239,38 +67,10 @@ export default function HistoryDetailScreen({
       setExporting(false);
     }
   };
-  
-  
-  const sharingAvailable =
-        await Sharing.isAvailableAsync();
 
-      if (!sharingAvailable) {
-        Alert.alert(
-          "PDF created",
-          `The report was generated at: ${pdf.uri}`
-        );
-        return;
-      }
-
-      await Sharing.shareAsync(pdf.uri, {
-        mimeType: "application/pdf",
-        UTI: "com.adobe.pdf",
-        dialogTitle: "Save or share VERITY report",
-      });
-    } catch (error) {
-      Alert.alert(
-        "Report export failed",
-        error instanceof Error
-          ? error.message
-          : "The PDF report could not be generated."
-      );
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const status =
-    displayValue(record.verification_status).toUpperCase();
+  const status = displayValue(
+    record.verification_status
+  ).toUpperCase();
 
   const identifierMatch =
     record.identifiers_match === true
@@ -312,7 +112,9 @@ export default function HistoryDetailScreen({
           size={19}
           color={C.navy}
         />
-        <Text style={styles.backText}>Back to scan history</Text>
+        <Text style={styles.backText}>
+          Back to scan history
+        </Text>
       </TouchableOpacity>
 
       <Text style={styles.eyebrow}>
