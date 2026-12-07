@@ -144,12 +144,10 @@ export default function App() {
     try {
       const records = await getConsumerVerificationHistory();
 
-setHistoryRecords(records);
+      setHistoryRecords(records);
 
-const mappedRecords = records.map(mapHistoryRecord);
-setScans(mappedRecords);
-
-      
+      const mappedRecords = records.map(mapHistoryRecord);
+      setScans(mappedRecords);
     } catch (error) {
       console.error("VERITY history loading error:", error);
 
@@ -703,7 +701,7 @@ setScans(mappedRecords);
   // Consumer profile dashboard.
   const renderProfile = () => (
     <ProfileDashboard
-  historyRecords={historyRecords}
+      historyRecords={historyRecords}
       fullName={profile.full_name || "VERITY User"}
       email={session?.user?.email || ""}
       role={profile.role}
@@ -778,6 +776,7 @@ setScans(mappedRecords);
           <AppScreen
             screen={screen}
             records={scans}
+            historyRecords={historyRecords}
             onNavigate={goTo}
             onVerify={handleVerify}
             onReportSubmitted={() => {
