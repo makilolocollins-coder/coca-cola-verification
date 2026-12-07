@@ -24,6 +24,7 @@ import {
 import ScannerScreen from "./scanner-screen";
 import ReportScreen from "./report-screen";
 import ResultsScreen, { ProductInfo } from "./results-screen";
+import HistoryDetailScreen from "./history-detail-screen";
 
 import { detectLocation, ScanLocation } from "./location-service";
 import {
@@ -36,11 +37,15 @@ import {
   saveScanEvidence,
 } from "../photo-evidence";
 
-import { saveConsumerVerificationHistory } from "../consumer-data";
+import {
+  saveConsumerVerificationHistory,
+  type ConsumerHistoryRecord,
+} from "../consumer-data";
 
 type Props = {
   screen: ScreenName;
   records: ScanRecord[];
+  historyRecords: ConsumerHistoryRecord[];
   onNavigate: (screen: ScreenName) => void;
   onVerify: (code: string) => void;
   onReportSubmitted: () => void;
@@ -61,6 +66,7 @@ const QR_MARKER = "__VERITY_QR__:";
 export default function Screens({
   screen,
   records,
+  historyRecords,
   onReportSubmitted,
 }: Props) {
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -88,6 +94,9 @@ export default function Screens({
   const [locationLabel, setLocationLabel] = useState("");
   const [photoEvidencePath, setPhotoEvidencePath] = useState<string | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
+
+  const [selectedHistoryRecord, setSelectedHistoryRecord] =
+    useState<ConsumerHistoryRecord | null>(null);
 
   const locationAttemptedForVerify = useRef(false);
 
@@ -468,6 +477,33 @@ export default function Screens({
       </View>
     </View>
   );
+
+  // Open a saved history record.
+  const openHistoryRecord = (recordId: string) => {
+    const record = historyRecords.find(
+      (item) => item.id === recordId
+    );
+
+    if (!record) {
+      Alert.alert(
+        "Record unavailable",
+        "This verification record could not be found in your saved history. Refresh your history and try again."
+      );
+      return;
+    }
+
+    setSelectedHistoryRecord(record);
+  };
+
+  // Show the selected saved record before rendering the normal screen.
+  if (selectedHistoryRecord) {
+    return (
+      <HistoryDetailScreen
+        record={selectedHistoryRecord}
+        onBack={() => setSelectedHistoryRecord(null)}
+      />
+    );
+  }
 
   // PRODUCT REPORT SCREEN
   if (screen === "Report") {
@@ -974,10 +1010,26 @@ export default function Screens({
 
         {records.length > 0 ? (
           records.map((record, index) => (
-            <ScanRow
+            <TouchableOpacity
               key={record.id || index}
-              record={record}
-            />
+              activeOpacity={0.8}
+              onPress={() => openHistoryRecord(record.id)}
+              style={styles.historyTouchable}
+            >
+              <ScanRow record={record} />
+
+              <View style={styles.historyOpenHint}>
+                <Text style={styles.historyOpenText}>
+                  View verification details
+                </Text>
+
+                <Ionicons
+                  name="chevron-forward"
+                  size={17}
+                  color={C.gold}
+                />
+              </View>
+            </TouchableOpacity>
           ))
         ) : (
           <View style={styles.card}>
@@ -1555,6 +1607,29 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: "center",
     marginTop: 18,
+  },
+
+  historyTouchable: {
+    marginBottom: 13,
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+
+  historyOpenHint: {
+    backgroundColor: C.card,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+
+  historyOpenText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: C.gold,
   },
 
   sectionTitle: {
