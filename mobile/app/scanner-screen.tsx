@@ -25,7 +25,6 @@ type ScannerScreenProps = {
 
 const QR_MARKER = "__VERITY_QR__:";
 
-// Product barcodes only. QR is deliberately excluded.
 const BARCODE_TYPES: BarcodeType[] = [
   "ean13",
   "ean8",
@@ -37,7 +36,8 @@ const BARCODE_TYPES: BarcodeType[] = [
   "itf14",
 ];
 
-// Camera can scan both product barcodes and QR credentials.
+// Both product barcodes and QR credentials can be read
+// from the camera or from an uploaded image.
 const CAMERA_SCAN_TYPES: BarcodeType[] = [
   ...BARCODE_TYPES,
   "qr",
@@ -66,8 +66,8 @@ export default function ScannerScreen({
     scanLock.current = true;
     setHasScanned(true);
 
-    // QR data is marked so it cannot be mistaken
-    // for a normal product barcode.
+    // Preserve the distinction between QR tokens
+    // and ordinary product barcodes.
     const result =
       type === "qr"
         ? `${QR_MARKER}${cleaned}`
@@ -99,32 +99,33 @@ export default function ScannerScreen({
 
       setProcessingImage(true);
 
-      // Gallery images can identify products using
-      // barcodes only. QR credentials require live camera scanning.
+      // Read both QR codes and supported product barcodes
+      // from the selected image.
       const detectedCodes =
         await CameraView.scanFromURLAsync(
           result.assets[0].uri,
-          BARCODE_TYPES
+          CAMERA_SCAN_TYPES
         );
 
       if (!detectedCodes?.length) {
         Alert.alert(
-          "No barcode detected",
-          "We could not find a readable product barcode. QR credentials must be scanned directly using the VERITY camera."
+          "No readable code detected",
+          "We could not find a supported QR code or product barcode in this image. Select a clearer image and try again."
         );
         return;
       }
 
-      const detected = detectedCodes[0];
+      // Prefer a QR credential when an image contains
+      // both a QR code and a product barcode.
+      const detected =
+        detectedCodes.find(
+          (item) => item.type === "qr"
+        ) || detectedCodes[0];
 
-      if (
-        !detected?.data ||
-        !detected?.type ||
-        detected.type === "qr"
-      ) {
+      if (!detected?.data || !detected?.type) {
         Alert.alert(
-          "Unable to read barcode",
-          "Please select a clearer product barcode image. QR credentials must be scanned directly using the camera."
+          "Unable to read code",
+          "Please select a clearer image and try again."
         );
         return;
       }
@@ -135,7 +136,7 @@ export default function ScannerScreen({
         "Image scanning failed",
         error instanceof Error
           ? error.message
-          : "We could not scan this image. Please try another photo."
+          : "We could not scan this image. Please try another image."
       );
     } finally {
       setProcessingImage(false);
@@ -171,7 +172,7 @@ export default function ScannerScreen({
         <Text style={styles.text}>
           Allow camera access to scan product barcodes
           and QR verification credentials. You can also
-          select a product barcode image from your gallery.
+          select either code from your gallery.
         </Text>
 
         <TouchableOpacity
@@ -208,7 +209,7 @@ export default function ScannerScreen({
           <Text style={styles.secondaryButtonText}>
             {processingImage
               ? "Reading image..."
-              : "Choose barcode image"}
+              : "Upload barcode or QR image"}
           </Text>
         </TouchableOpacity>
 
@@ -253,6 +254,7 @@ export default function ScannerScreen({
           <Text style={styles.instruction}>
             Scan the product barcode or its QR
             verification credential using your camera.
+            You can also upload an image.
           </Text>
         </View>
 
@@ -293,11 +295,11 @@ export default function ScannerScreen({
               <Text style={styles.uploadTitle}>
                 {processingImage
                   ? "Reading image..."
-                  : "Choose barcode image"}
+                  : "Upload barcode or QR image"}
               </Text>
 
               <Text style={styles.uploadSubtitle}>
-                Gallery scanning is for product barcodes only
+                Select a code image from your phone gallery
               </Text>
             </View>
 
@@ -309,9 +311,10 @@ export default function ScannerScreen({
           </TouchableOpacity>
 
           <Text style={styles.footerText}>
-            A barcode identifies a product but does not
-            prove authenticity. QR verification credentials
-            must be scanned directly with the camera.
+            Product barcodes identify products. QR
+            credentials are checked against the VERITY
+            registry. Uploading an image does not bypass
+            location or verification requirements.
           </Text>
         </View>
       </View>
