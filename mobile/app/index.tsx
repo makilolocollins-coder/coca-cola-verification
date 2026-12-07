@@ -350,18 +350,12 @@ export default function App() {
     }
   };
 
-  const openHistoryRecord = (item: ScanRecord) => {
-    Alert.alert(
-      item.name,
-      [
-        `Verification status: ${item.status}`,
-        `Category: ${item.category}`,
-        `Date: ${item.time}`,
-      ].join("\n\n"),
-      [{ text: "Close" }]
-    );
-  };
 
+
+ const openHistoryRecord = (_item: ScanRecord) => {
+  selectTab("History");
+}; 
+  
   // Home dashboard.
   const renderHome = () => (
     <>
