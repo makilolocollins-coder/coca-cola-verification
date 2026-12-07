@@ -10,8 +10,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
+import { shareVerificationReport } from "../reports/verification-report";
 
 import { ConsumerHistoryRecord } from "../consumer-data";
 
@@ -53,30 +52,8 @@ function formatDate(value: string): string {
   return date.toLocaleString();
 }
 
-function createReportHtml(record: ConsumerHistoryRecord): string {
-  const status = escapeHtml(
-    displayValue(record.verification_status).toUpperCase()
-  );
 
-  const product = escapeHtml(
-    displayValue(record.product_name)
-  );
 
-  const brand = escapeHtml(
-    displayValue(record.brand)
-  );
-
-  const category = escapeHtml(
-    displayValue(record.category)
-  );
-
-  const barcode = escapeHtml(
-    displayValue(record.barcode)
-  );
-
-  const riskLevel = escapeHtml(
-    displayValue(record.risk_level)
-  );
 
   const riskScore =
     typeof record.risk_score === "number"
@@ -244,21 +221,27 @@ export default function HistoryDetailScreen({
   onBack,
 }: Props) {
   const [exporting, setExporting] = useState(false);
-
   const exportReport = async () => {
     if (exporting) return;
 
     setExporting(true);
 
     try {
-      const html = createReportHtml(record);
-
-      const pdf = await Print.printToFileAsync({
-        html,
-        base64: false,
-      });
-
-      const sharingAvailable =
+      await shareVerificationReport(record);
+    } catch (error) {
+      Alert.alert(
+        "Report export failed",
+        error instanceof Error
+          ? error.message
+          : "The PDF report could not be generated."
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+  
+  
+  const sharingAvailable =
         await Sharing.isAvailableAsync();
 
       if (!sharingAvailable) {
