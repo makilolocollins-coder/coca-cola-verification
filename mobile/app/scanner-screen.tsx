@@ -11,6 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import {
   CameraView,
+  scanFromURLAsync,
   useCameraPermissions,
   type BarcodeType,
   type BarcodeScanningResult,
@@ -36,8 +37,6 @@ const BARCODE_TYPES: BarcodeType[] = [
   "itf14",
 ];
 
-// Both product barcodes and QR credentials can be read
-// from the camera or from an uploaded image.
 const CAMERA_SCAN_TYPES: BarcodeType[] = [
   ...BARCODE_TYPES,
   "qr",
@@ -50,8 +49,11 @@ export default function ScannerScreen({
   const [permission, requestPermission] =
     useCameraPermissions();
 
-  const [processingImage, setProcessingImage] = useState(false);
-  const [hasScanned, setHasScanned] = useState(false);
+  const [processingImage, setProcessingImage] =
+    useState(false);
+
+  const [hasScanned, setHasScanned] =
+    useState(false);
 
   const scanLock = useRef(false);
 
@@ -59,15 +61,18 @@ export default function ScannerScreen({
     data: string,
     type: BarcodeType
   ) => {
-    const cleaned = data?.trim();
+    const cleaned =
+      typeof data === "string" ? data.trim() : "";
 
-    if (!cleaned || scanLock.current) return;
+    if (!cleaned || scanLock.current) {
+      return;
+    }
 
     scanLock.current = true;
     setHasScanned(true);
 
-    // Preserve the distinction between QR tokens
-    // and ordinary product barcodes.
+    // Keep QR credentials distinguishable from
+    // ordinary product barcodes.
     const result =
       type === "qr"
         ? `${QR_MARKER}${cleaned}`
@@ -79,11 +84,17 @@ export default function ScannerScreen({
   const handleCameraScan = (
     result: BarcodeScanningResult
   ) => {
+    if (!result) {
+      return;
+    }
+
     submitCode(result.data, result.type);
   };
 
   const uploadCodeImage = async () => {
-    if (processingImage || scanLock.current) return;
+    if (processingImage || scanLock.current) {
+      return;
+    }
 
     try {
       const result =
@@ -93,21 +104,29 @@ export default function ScannerScreen({
           quality: 1,
         });
 
-      if (result.canceled || !result.assets?.[0]?.uri) {
+      if (
+        result.canceled ||
+        !result.assets ||
+        !result.assets[0]?.uri
+      ) {
         return;
       }
 
+      const imageUri = result.assets[0].uri;
+
       setProcessingImage(true);
 
-      // Read both QR codes and supported product barcodes
-      // from the selected image.
-      const detectedCodes =
-        await CameraView.scanFromURLAsync(
-          result.assets[0].uri,
-          CAMERA_SCAN_TYPES
-        );
+      // SDK 54 exports scanFromURLAsync separately.
+      // Do not call it through CameraView.
+      const detectedCodes = await scanFromURLAsync(
+        imageUri,
+        CAMERA_SCAN_TYPES
+      );
 
-      if (!detectedCodes?.length) {
+      if (
+        !Array.isArray(detectedCodes) ||
+        detectedCodes.length === 0
+      ) {
         Alert.alert(
           "No readable code detected",
           "We could not find a supported QR code or product barcode in this image. Select a clearer image and try again."
@@ -115,28 +134,38 @@ export default function ScannerScreen({
         return;
       }
 
-      // Prefer a QR credential when an image contains
-      // both a QR code and a product barcode.
+      // Prefer QR credentials when a QR code is present.
       const detected =
         detectedCodes.find(
-          (item) => item.type === "qr"
+          (item) => item?.type === "qr"
         ) || detectedCodes[0];
 
-      if (!detected?.data || !detected?.type) {
+      if (
+        !detected ||
+        typeof detected.data !== "string" ||
+        typeof detected.type !== "string"
+      ) {
         Alert.alert(
           "Unable to read code",
-          "Please select a clearer image and try again."
+          "The selected image did not return valid code data. Please select another image."
         );
         return;
       }
 
-      submitCode(detected.data, detected.type);
+      submitCode(
+        detected.data,
+        detected.type as BarcodeType
+      );
     } catch (error) {
-      Alert.alert(
-        "Image scanning failed",
+      const errorMessage =
         error instanceof Error
           ? error.message
-          : "We could not scan this image. Please try another image."
+          : String(error || "");
+
+      Alert.alert(
+        "Image scanning failed",
+        errorMessage ||
+          "We could not scan this image. Please try another image."
       );
     } finally {
       setProcessingImage(false);
@@ -146,7 +175,11 @@ export default function ScannerScreen({
   if (!permission) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={C.gold} />
+        <ActivityIndicator
+          size="large"
+          color={C.gold}
+        />
+
         <Text style={styles.text}>
           Checking camera permission...
         </Text>
@@ -185,6 +218,7 @@ export default function ScannerScreen({
             size={19}
             color="#FFFFFF"
           />
+
           <Text style={styles.buttonText}>
             Allow camera access
           </Text>
@@ -214,7 +248,9 @@ export default function ScannerScreen({
         </TouchableOpacity>
 
         <TouchableOpacity onPress={onCancel}>
-          <Text style={styles.cancelText}>Cancel</Text>
+          <Text style={styles.cancelText}>
+            Cancel
+          </Text>
         </TouchableOpacity>
       </View>
     );
