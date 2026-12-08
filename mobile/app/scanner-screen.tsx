@@ -42,6 +42,13 @@ const CAMERA_SCAN_TYPES: BarcodeType[] = [
   "qr",
 ];
 
+type ImageScanResult = {
+  data?: unknown;
+  rawValue?: unknown;
+  type?: unknown;
+  [key: string]: unknown;
+};
+
 export default function ScannerScreen({
   onScan,
   onCancel,
@@ -71,8 +78,6 @@ export default function ScannerScreen({
     scanLock.current = true;
     setHasScanned(true);
 
-    // Keep QR credentials distinguishable from
-    // ordinary product barcodes.
     const result =
       type === "qr"
         ? `${QR_MARKER}${cleaned}`
@@ -84,11 +89,31 @@ export default function ScannerScreen({
   const handleCameraScan = (
     result: BarcodeScanningResult
   ) => {
-    if (!result) {
+    if (!result || typeof result.data !== "string") {
       return;
     }
 
     submitCode(result.data, result.type);
+  };
+
+  const getResultData = (
+    item: ImageScanResult
+  ): string => {
+    if (
+      typeof item.data === "string" &&
+      item.data.trim().length > 0
+    ) {
+      return item.data.trim();
+    }
+
+    if (
+      typeof item.rawValue === "string" &&
+      item.rawValue.trim().length > 0
+    ) {
+      return item.rawValue.trim();
+    }
+
+    return "";
   };
 
   const uploadCodeImage = async () => {
@@ -97,6 +122,17 @@ export default function ScannerScreen({
     }
 
     try {
+      const permissionResult =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permissionResult.granted) {
+        Alert.alert(
+          "Gallery permission needed",
+          "Allow VERITY to access your photos so you can upload a QR code or product barcode."
+        );
+        return;
+      }
+
       const result =
         await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ["images"],
@@ -112,60 +148,121 @@ export default function ScannerScreen({
         return;
       }
 
-      const imageUri = result.assets[0].uri;
-
       setProcessingImage(true);
 
-      // SDK 54 exports scanFromURLAsync separately.
-      // Do not call it through CameraView.
-      const detectedCodes = await scanFromURLAsync(
-        imageUri,
-        CAMERA_SCAN_TYPES
+      const imageUri = result.assets[0].uri;
+
+      let qrResults: ImageScanResult[] = [];
+      let barcodeResults: ImageScanResult[] = [];
+
+      let qrError = "";
+      let barcodeError = "";
+
+      // First pass: look specifically for a QR credential.
+      try {
+        const results = await scanFromURLAsync(
+          imageUri,
+          ["qr"]
+        );
+
+        if (Array.isArray(results)) {
+          qrResults = results as ImageScanResult[];
+        }
+      } catch (error) {
+        qrError =
+          error instanceof Error
+            ? error.message
+            : String(error);
+      }
+
+      const qrMatch = qrResults.find((item) => {
+        return getResultData(item).length > 0;
+      });
+
+      if (qrMatch) {
+        const qrData = getResultData(qrMatch);
+
+        // A result from the QR-only pass is a QR credential.
+        submitCode(qrData, "qr");
+        return;
+      }
+
+      // Second pass: look for supported product barcodes.
+      try {
+        const results = await scanFromURLAsync(
+          imageUri,
+          BARCODE_TYPES
+        );
+
+        if (Array.isArray(results)) {
+          barcodeResults =
+            results as ImageScanResult[];
+        }
+      } catch (error) {
+        barcodeError =
+          error instanceof Error
+            ? error.message
+            : String(error);
+      }
+
+      const barcodeMatch = barcodeResults.find(
+        (item) => getResultData(item).length > 0
       );
 
+      if (barcodeMatch) {
+        const barcodeData = getResultData(barcodeMatch);
+
+        const barcodeType =
+          typeof barcodeMatch.type === "string" &&
+          BARCODE_TYPES.includes(
+            barcodeMatch.type as BarcodeType
+          )
+            ? (barcodeMatch.type as BarcodeType)
+            : "code128";
+
+        submitCode(barcodeData, barcodeType);
+        return;
+      }
+
+      const diagnostics = {
+        qrResultsCount: qrResults.length,
+        barcodeResultsCount: barcodeResults.length,
+        qrResults: qrResults.slice(0, 3),
+        barcodeResults: barcodeResults.slice(0, 3),
+        qrError,
+        barcodeError,
+      };
+
       if (
-        !Array.isArray(detectedCodes) ||
-        detectedCodes.length === 0
+        qrResults.length > 0 ||
+        barcodeResults.length > 0
       ) {
+        Alert.alert(
+          "Code data unavailable",
+          "The image scanner returned results, but none contained readable code data.\n\nDiagnostic details:\n" +
+            JSON.stringify(diagnostics, null, 2).slice(
+              0,
+              1800
+            )
+        );
+      } else {
         Alert.alert(
           "No readable code detected",
-          "We could not find a supported QR code or product barcode in this image. Select a clearer image and try again."
+          "VERITY could not detect a QR code or supported barcode in this image.\n\nTry selecting the original PNG image rather than a screenshot.\n\n" +
+            (qrError || barcodeError
+              ? `Scanner error: ${qrError || barcodeError}`
+              : "Both QR and barcode detection returned no results.")
         );
-        return;
       }
-
-      // Prefer QR credentials when a QR code is present.
-      const detected =
-        detectedCodes.find(
-          (item) => item?.type === "qr"
-        ) || detectedCodes[0];
-
-      if (
-        !detected ||
-        typeof detected.data !== "string" ||
-        typeof detected.type !== "string"
-      ) {
-        Alert.alert(
-          "Unable to read code",
-          "The selected image did not return valid code data. Please select another image."
-        );
-        return;
-      }
-
-      submitCode(
-        detected.data,
-        detected.type as BarcodeType
-      );
     } catch (error) {
       const errorMessage =
         error instanceof Error
           ? error.message
-          : String(error || "");
+          : String(error || "Unknown error");
 
       Alert.alert(
         "Image scanning failed",
-        errorMessage ||
-          "We could not scan this image. Please try another image."
+        errorMessage
       );
     } finally {
       setProcessingImage(false);
