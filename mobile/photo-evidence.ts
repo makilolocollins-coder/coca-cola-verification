@@ -3,6 +3,59 @@ import * as ImagePicker from "expo-image-picker";
 import { supabase } from "./supabase";
 import { ScanLocation } from "./app/location-service";
 
+const BASE64_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/**
+ * Convert Base64 image data into binary bytes.
+ * This avoids relying on fetch(file:// or content:// URI)
+ * which can produce an empty upload on some Android devices.
+ */
+function decodeBase64(base64: string): Uint8Array {
+  const clean = base64.replace(/\s/g, "");
+  const padding = clean.endsWith("==")
+    ? 2
+    : clean.endsWith("=")
+      ? 1
+      : 0;
+
+  const outputLength =
+    Math.floor((clean.length * 3) / 4) - padding;
+
+  const bytes = new Uint8Array(outputLength);
+
+  let buffer = 0;
+  let bits = 0;
+  let outputIndex = 0;
+
+  for (let i = 0; i < clean.length; i++) {
+    const character = clean[i];
+
+    if (character === "=") break;
+
+    const value = BASE64_ALPHABET.indexOf(character);
+
+    if (value < 0) continue;
+
+    buffer = (buffer << 6) | value;
+    bits += 6;
+
+    if (bits >= 8) {
+      bits -= 8;
+
+      if (outputIndex < bytes.length) {
+        bytes[outputIndex] =
+          (buffer >> bits) & 0xff;
+        outputIndex++;
+      }
+
+      buffer &= (1 << bits) - 1;
+    }
+  }
+
+  return bytes;
+}
+
 export async function captureLocationPhoto(): Promise<string> {
   const permission =
     await ImagePicker.requestCameraPermissionsAsync();
@@ -17,13 +70,24 @@ export async function captureLocationPhoto(): Promise<string> {
     mediaTypes: ["images"],
     allowsEditing: false,
     quality: 0.7,
+    base64: true,
   });
 
   if (result.canceled || !result.assets?.length) {
     throw new Error("Photo capture was cancelled.");
   }
 
-  return result.assets[0].uri;
+  const asset = result.assets[0];
+
+  if (!asset.base64 || asset.base64.length === 0) {
+    throw new Error(
+      "The camera did not return image data. Please take the photograph again."
+    );
+  }
+
+  // A data URI can be displayed by React Native Image
+  // and later decoded into binary data for Supabase.
+  return `data:image/jpeg;base64,${asset.base64}`;
 }
 
 export async function saveScanEvidence(
@@ -32,7 +96,6 @@ export async function saveScanEvidence(
   location: ScanLocation,
   locationLabel: string = ""
 ): Promise<string> {
-  // Confirm the authenticated user.
   const {
     data: { user },
     error: userError,
@@ -57,21 +120,29 @@ export async function saveScanEvidence(
     throw new Error("Valid GPS coordinates are required.");
   }
 
-  const filePath = `${user.id}/${Date.now()}.jpg`;
+  const prefix = "data:image/jpeg;base64,";
 
-  // Convert the captured photograph into an uploadable file.
-  const imageResponse = await fetch(photoUri);
-
-  if (!imageResponse.ok) {
-    throw new Error("Could not read the captured photograph.");
+  if (!photoUri.startsWith(prefix)) {
+    throw new Error(
+      "The photograph data is not in the expected format. Please retake it."
+    );
   }
 
-  const imageBlob = await imageResponse.blob();
+  const base64 = photoUri.slice(prefix.length);
+  const imageBytes = decodeBase64(base64);
 
-  // Upload the photograph to the private evidence bucket.
+  if (imageBytes.length === 0) {
+    throw new Error(
+      "The photograph contains no readable image data. Please retake it."
+    );
+  }
+
+  const filePath = `${user.id}/${Date.now()}.jpg`;
+
+  // Upload actual binary image bytes to the private bucket.
   const { error: uploadError } = await supabase.storage
     .from("verity-location-evidence")
-    .upload(filePath, imageBlob, {
+    .upload(filePath, imageBytes, {
       contentType: "image/jpeg",
       upsert: false,
     });
@@ -82,7 +153,6 @@ export async function saveScanEvidence(
     );
   }
 
-  // Save all details from this scanning event in one record.
   const capturedAt = new Date().toISOString();
 
   const { error: recordError } = await supabase
@@ -100,7 +170,7 @@ export async function saveScanEvidence(
       location_label: locationLabel.trim() || null,
     });
 
-  // If the database insert fails, remove the uploaded photograph.
+  // Remove the uploaded image if its database record fails.
   if (recordError) {
     const { error: cleanupError } = await supabase.storage
       .from("verity-location-evidence")
