@@ -1,4 +1,6 @@
 
+import { supabase } from "./supabase";
+
 const SUPABASE_URL =
   "https://wnjxfwqvxwxnksbyvvug.supabase.co";
 
@@ -46,12 +48,35 @@ export async function verifyBottle(
 
   if (
     !Number.isFinite(payload.latitude) ||
-    !Number.isFinite(payload.longitude)
+    !Number.isFinite(payload.longitude) ||
+    payload.latitude < -90 ||
+    payload.latitude > 90 ||
+    payload.longitude < -180 ||
+    payload.longitude > 180
   ) {
     throw new Error("A valid GPS location is required.");
   }
 
   try {
+    // Retrieve the authenticated user's actual Supabase session.
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError) {
+      throw new Error(
+        `Unable to retrieve your login session: ${sessionError.message}`
+      );
+    }
+
+    if (!session?.access_token || !session.user?.id) {
+      throw new Error(
+        "Your login session has expired. Please sign in again."
+      );
+    }
+
+    // Call the deployed bottle-verification Edge Function.
     const response = await fetch(
       `${SUPABASE_URL}/functions/v1/rapid-service`,
       {
@@ -59,7 +84,7 @@ export async function verifyBottle(
         headers: {
           "Content-Type": "application/json",
           apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
+          Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
           qr_token: payload.qr_token.trim(),
@@ -78,14 +103,33 @@ export async function verifyBottle(
       result = JSON.parse(responseText);
     } catch {
       throw new Error(
-        "The verification server returned an invalid response."
+        `The verification server returned an invalid response (HTTP ${response.status}).`
       );
     }
 
     if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error(
+          "Your login session was rejected. Please sign out and sign in again."
+        );
+      }
+
+      if (response.status === 403) {
+        throw new Error(
+          result.error ||
+            "Verification was rejected. Check that the QR code and barcode belong to the same registered product."
+        );
+      }
+
       throw new Error(
         result.error ||
           `Verification failed (HTTP ${response.status}).`
+      );
+    }
+
+    if (!result.verification) {
+      throw new Error(
+        "The verification server did not return a verification status."
       );
     }
 
@@ -94,10 +138,10 @@ export async function verifyBottle(
     if (error instanceof Error) {
       if (
         error.message.includes("Network request failed") ||
-        error.message.includes("fetch")
+        error.message.toLowerCase().includes("fetch")
       ) {
         throw new Error(
-          "Unable to connect to VERITY. Check your internet connection."
+          "Unable to connect to VERITY. Check your internet connection and try again."
         );
       }
 
