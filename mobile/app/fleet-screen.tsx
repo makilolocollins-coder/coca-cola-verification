@@ -42,6 +42,19 @@ type Trip = {
   created_at: string;
 };
 
+type ScanRecord = {
+  id: number;
+  serial_number: string;
+  scanned_at: string;
+  scan_location: string | null;
+  scan_channel: string | null;
+  scan_result: string | null;
+  environment: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  scan_place: string | null;
+};
+
 type ScanEvidence = {
   id: string;
   barcode: string;
@@ -53,21 +66,6 @@ type ScanEvidence = {
   captured_at: string;
   created_at: string;
   photo_url: string | null;
-};
-
-type VerificationRecord = {
-  id: string;
-  barcode: string;
-  brand: string | null;
-  product_name: string | null;
-  verification_status: string;
-  risk_level: string | null;
-  risk_score: number | null;
-  identifiers_match: boolean | null;
-  result_note: string | null;
-  evidence_photo_path: string | null;
-  created_at: string;
-  verified_at: string;
 };
 
 type ConsumerReport = {
@@ -118,25 +116,19 @@ const BRAND_LOGOS: Record<string, string> = {
 };
 
 function getManufacturerLogo(name: string | null | undefined) {
-  const brand = (name || "").trim().toLowerCase();
-  return BRAND_LOGOS[brand] || null;
+  return BRAND_LOGOS[(name || "").trim().toLowerCase()] || null;
 }
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "Date unavailable";
-
   const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Date unavailable";
-  }
-
-  return date.toLocaleString();
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : date.toLocaleString();
 }
 
 function displayValue(value: string | null | undefined) {
-  if (!value || !value.trim()) return "Not provided";
-  return value;
+  return value && value.trim() ? value : "Not provided";
 }
 
 function normaliseStatus(value: string | null | undefined) {
@@ -145,7 +137,6 @@ function normaliseStatus(value: string | null | undefined) {
 
 function getOutcomeLabel(value: string | null | undefined) {
   const status = normaliseStatus(value);
-
   if (!status) return "Not specified";
 
   return status
@@ -154,17 +145,12 @@ function getOutcomeLabel(value: string | null | undefined) {
     .join(" ");
 }
 
-function isRiskOutcome(value: string | null | undefined) {
-  const status = normaliseStatus(value);
-
+function StatCard({ number, label }: { number: number; label: string }) {
   return (
-    status.includes("risk") ||
-    status.includes("suspicious") ||
-    status.includes("mismatch") ||
-    status.includes("counterfeit") ||
-    status.includes("failed") ||
-    status.includes("flagged") ||
-    status.includes("unsafe")
+    <View style={styles.statCard}>
+      <Text style={styles.statNumber}>{number}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
   );
 }
 
@@ -180,16 +166,13 @@ export default function FleetScreen() {
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [scanRecords, setScanRecords] = useState<ScanRecord[]>([]);
   const [evidence, setEvidence] = useState<ScanEvidence[]>([]);
-  const [verificationHistory, setVerificationHistory] = useState<
-    VerificationRecord[]
-  >([]);
   const [consumerReports, setConsumerReports] = useState<ConsumerReport[]>([]);
   const [productAlerts, setProductAlerts] = useState<ProductAlert[]>([]);
 
   const [registration, setRegistration] = useState("");
   const [vehicleName, setVehicleName] = useState("");
-
   const [trackingSource, setTrackingSource] = useState<
     "smartphone" | "dedicated_tracker" | "both"
   >("smartphone");
@@ -214,13 +197,30 @@ export default function FleetScreen() {
 
     try {
       if (isManufacturer) {
+        // Resolve the internal manufacturers.id using the signed-in Auth ID.
+        const { data: manufacturer, error: manufacturerError } =
+          await supabase
+            .from("manufacturers")
+            .select("id, name, brand_name")
+            .eq("auth_user_id", userId)
+            .maybeSingle();
+
+        if (manufacturerError) throw manufacturerError;
+
+        if (!manufacturer?.id) {
+          throw new Error(
+            "No manufacturer record is linked to this account. Check the manufacturers.auth_user_id mapping."
+          );
+        }
+
         const [
           vehicleResult,
+          scanResult,
           evidenceResult,
-          verificationResult,
           reportResult,
           alertResult,
         ] = await Promise.all([
+          // Vehicles use the Auth user ID. This is intentional.
           supabase
             .from("verity_vehicles")
             .select(
@@ -229,6 +229,16 @@ export default function FleetScreen() {
             .eq("manufacturer_id", userId)
             .order("created_at", { ascending: false }),
 
+          // bottle_scans.manufacturer_id references manufacturers.id.
+          supabase
+            .from("bottle_scans")
+            .select(
+              "id, serial_number, scanned_at, scan_location, scan_channel, scan_result, environment, latitude, longitude, scan_place"
+            )
+            .eq("manufacturer_id", manufacturer.id)
+            .order("scanned_at", { ascending: false })
+            .limit(100),
+
           supabase
             .from("scan_evidence")
             .select(
@@ -236,14 +246,6 @@ export default function FleetScreen() {
             )
             .order("created_at", { ascending: false })
             .limit(50),
-
-          supabase
-            .from("consumer_verification_history")
-            .select(
-              "id, barcode, brand, product_name, verification_status, risk_level, risk_score, identifiers_match, result_note, evidence_photo_path, created_at, verified_at"
-            )
-            .order("created_at", { ascending: false })
-            .limit(100),
 
           supabase
             .from("consumer_product_reports")
@@ -263,24 +265,13 @@ export default function FleetScreen() {
         ]);
 
         if (vehicleResult.error) throw vehicleResult.error;
+        if (scanResult.error) throw scanResult.error;
         if (evidenceResult.error) throw evidenceResult.error;
-        if (verificationResult.error) throw verificationResult.error;
         if (reportResult.error) throw reportResult.error;
         if (alertResult.error) throw alertResult.error;
 
         setVehicles((vehicleResult.data || []) as Vehicle[]);
-
-        setVerificationHistory(
-          (verificationResult.data || []) as VerificationRecord[]
-        );
-
-        setConsumerReports(
-          (reportResult.data || []).map((record) => ({
-            ...record,
-            photo_url: null,
-          })) as ConsumerReport[]
-        );
-
+        setScanRecords((scanResult.data || []) as ScanRecord[]);
         setProductAlerts((alertResult.data || []) as ProductAlert[]);
 
         const evidenceWithPhotos = await Promise.all(
@@ -298,7 +289,6 @@ export default function FleetScreen() {
 
         setEvidence(evidenceWithPhotos);
 
-        // Consumer report photographs use the verity-scan-photos bucket.
         const reportsWithPhotos = await Promise.all(
           (reportResult.data || []).map(async (record) => {
             let photoUrl: string | null = null;
@@ -329,7 +319,6 @@ export default function FleetScreen() {
           .order("created_at", { ascending: false });
 
         if (error) throw error;
-
         setTrips((data || []) as Trip[]);
       }
     } catch (error: unknown) {
@@ -354,32 +343,21 @@ export default function FleetScreen() {
     };
   }, []);
 
-  const verificationStats = useMemo(() => {
-    const total = verificationHistory.length;
+  const scanStats = useMemo(() => {
+    const total = scanRecords.length;
 
-    const flagged = verificationHistory.filter((record) => {
-      return (
-        isRiskOutcome(record.verification_status) ||
-        isRiskOutcome(record.risk_level) ||
-        record.identifiers_match === false
-      );
-    }).length;
+    const simulation = scanRecords.filter(
+      (record) => normaliseStatus(record.environment) === "simulation"
+    ).length;
 
-    const matched = verificationHistory.filter((record) => {
-      const status = normaliseStatus(record.verification_status);
+    const live = scanRecords.filter(
+      (record) => normaliseStatus(record.environment) === "live"
+    ).length;
 
-      return (
-        record.identifiers_match === true ||
-        status.includes("verified") ||
-        status.includes("matched") ||
-        status.includes("success")
-      );
-    }).length;
+    const other = total - simulation - live;
 
-    const other = Math.max(total - flagged - matched, 0);
-
-    return { total, flagged, matched, other };
-  }, [verificationHistory]);
+    return { total, simulation, live, other };
+  }, [scanRecords]);
 
   const reportStats = useMemo(() => {
     const total = consumerReports.length;
@@ -408,9 +386,11 @@ export default function FleetScreen() {
 
   const alertStats = useMemo(() => {
     const total = productAlerts.length;
+
     const open = productAlerts.filter(
       (alert) => normaliseStatus(alert.status) === "open"
     ).length;
+
     const reviewed = productAlerts.filter(
       (alert) =>
         Boolean(alert.reviewed_at) ||
@@ -434,15 +414,13 @@ export default function FleetScreen() {
     setSaving(true);
 
     try {
-      const { error } = await supabase
-        .from("verity_vehicles")
-        .insert({
-          manufacturer_id: userId,
-          registration_number: registration.trim().toUpperCase(),
-          vehicle_name: vehicleName.trim() || null,
-          tracking_source: trackingSource,
-          active: true,
-        });
+      const { error } = await supabase.from("verity_vehicles").insert({
+        manufacturer_id: userId,
+        registration_number: registration.trim().toUpperCase(),
+        vehicle_name: vehicleName.trim() || null,
+        tracking_source: trackingSource,
+        active: true,
+      });
 
       if (error) throw error;
 
@@ -450,15 +428,14 @@ export default function FleetScreen() {
       setVehicleName("");
 
       Alert.alert("Vehicle registered", "The vehicle has been added.");
-
       await loadDashboard();
     } catch (error: unknown) {
-      const message =
+      Alert.alert(
+        "Registration failed",
         error instanceof Error
           ? error.message
-          : "Unable to register this vehicle.";
-
-      Alert.alert("Registration failed", message);
+          : "Unable to register this vehicle."
+      );
     } finally {
       setSaving(false);
     }
@@ -504,12 +481,12 @@ export default function FleetScreen() {
 
       await loadDashboard();
     } catch (error: unknown) {
-      const message =
+      Alert.alert(
+        "Trip creation failed",
         error instanceof Error
           ? error.message
-          : "Unable to create this delivery.";
-
-      Alert.alert("Trip creation failed", message);
+          : "Unable to create this delivery."
+      );
     } finally {
       setSaving(false);
     }
@@ -569,12 +546,12 @@ export default function FleetScreen() {
 
       await loadDashboard();
     } catch (error: unknown) {
-      const message =
+      Alert.alert(
+        "Delivery update failed",
         error instanceof Error
           ? error.message
-          : "Unable to update this delivery.";
-
-      Alert.alert("Delivery update failed", message);
+          : "Unable to update this delivery."
+      );
     } finally {
       setUpdatingTripId(null);
     }
@@ -623,12 +600,12 @@ export default function FleetScreen() {
 
               await loadDashboard();
             } catch (error: unknown) {
-              const message =
+              Alert.alert(
+                "Update failed",
                 error instanceof Error
                   ? error.message
-                  : "Unable to update this alert.";
-
-              Alert.alert("Update failed", message);
+                  : "Unable to update this alert."
+              );
             } finally {
               setUpdatingAlertId(null);
             }
@@ -643,10 +620,7 @@ export default function FleetScreen() {
       "Sign out of VERITY?",
       "Your current account session will end. Active delivery tracking will also stop.",
       [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
+        { text: "Cancel", style: "cancel" },
         {
           text: "Sign out",
           style: "destructive",
@@ -655,12 +629,10 @@ export default function FleetScreen() {
               stopTripLocationTracking();
               await signOut();
             } catch (error: unknown) {
-              const message =
-                error instanceof Error
-                  ? error.message
-                  : "Please try again.";
-
-              Alert.alert("Sign out failed", message);
+              Alert.alert(
+                "Sign out failed",
+                error instanceof Error ? error.message : "Please try again."
+              );
             }
           },
         },
@@ -672,11 +644,9 @@ export default function FleetScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.title}>VERITY Fleet</Text>
-
         <Text style={styles.muted}>
           This account does not have an authorised fleet role.
         </Text>
-
         <TouchableOpacity style={styles.button} onPress={handleSignOut}>
           <Text style={styles.buttonText}>Sign out</Text>
         </TouchableOpacity>
@@ -701,11 +671,8 @@ export default function FleetScreen() {
             <Text style={styles.brandEyebrow}>
               VERITY / MANUFACTURER PORTAL
             </Text>
-
             <Text style={styles.brandTitle}>{manufacturerName}</Text>
-
             <Text style={styles.brandSubtitle}>Manufacturer account</Text>
-
             <View style={styles.brandAccent} />
           </View>
 
@@ -720,9 +687,7 @@ export default function FleetScreen() {
       ) : (
         <>
           <Text style={styles.eyebrow}>VERITY / FLEET MANAGEMENT</Text>
-
           <Text style={styles.title}>Driver dashboard</Text>
-
           <Text style={styles.muted}>
             Signed in as {profile.full_name || "VERITY user"}
           </Text>
@@ -737,109 +702,80 @@ export default function FleetScreen() {
         />
       ) : isManufacturer ? (
         <>
+          {/* The live map continues to use the Auth user ID. */}
           {userId ? <ManufacturerLiveMap manufacturerId={userId} /> : null}
 
-          {/* BRAND SCAN OVERVIEW */}
           <View style={styles.dashboardSection}>
             <Text style={styles.sectionTitle}>Brand scan overview</Text>
-
             <Text style={styles.muted}>
-              Verification records available to your manufacturer account.
+              Scan records linked to your registered manufacturer account.
+              These counts describe recorded scans, not confirmed product
+              authenticity.
             </Text>
 
             <View style={styles.statsGrid}>
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>
-                  {verificationStats.total}
-                </Text>
-                <Text style={styles.statLabel}>Total scans</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>
-                  {verificationStats.matched}
-                </Text>
-                <Text style={styles.statLabel}>Matched outcomes</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>
-                  {verificationStats.flagged}
-                </Text>
-                <Text style={styles.statLabel}>Flagged outcomes</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>
-                  {verificationStats.other}
-                </Text>
-                <Text style={styles.statLabel}>Other outcomes</Text>
-              </View>
+              <StatCard number={scanStats.total} label="Total scans" />
+              <StatCard
+                number={scanStats.simulation}
+                label="Simulation scans"
+              />
+              <StatCard number={scanStats.live} label="Live scans" />
+              <StatCard number={scanStats.other} label="Other / unclassified" />
             </View>
 
-            {verificationHistory.length === 0 && (
+            {scanStats.total === 0 && (
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>No scan records yet</Text>
                 <Text style={styles.muted}>
-                  Brand verification statistics will appear here when
-                  consumers complete scans and their records are saved.
+                  Scans linked to your registered products will appear here
+                  after they are recorded.
                 </Text>
               </View>
             )}
           </View>
 
-          {/* RECENT VERIFICATION HISTORY */}
           <View style={styles.dashboardSection}>
-            <Text style={styles.sectionTitle}>Recent verification activity</Text>
+            <Text style={styles.sectionTitle}>Recent brand scans</Text>
 
-            {verificationHistory.length === 0 ? (
+            {scanRecords.length === 0 ? (
               <View style={styles.empty}>
                 <Text style={styles.muted}>
-                  There are no verification records available for this brand.
+                  There are no scan records available for this brand.
                 </Text>
               </View>
             ) : (
-              verificationHistory.slice(0, 20).map((record) => (
+              scanRecords.slice(0, 20).map((record) => (
                 <View key={record.id} style={styles.listCard}>
                   <Text style={styles.vehicleName}>
-                    {displayValue(record.product_name)}
+                    Serial: {displayValue(record.serial_number)}
                   </Text>
 
                   <Text style={styles.muted}>
-                    Barcode: {record.barcode}
+                    Recorded outcome: {getOutcomeLabel(record.scan_result)}
                   </Text>
 
                   <Text style={styles.muted}>
-                    Outcome: {getOutcomeLabel(record.verification_status)}
+                    Scan channel: {displayValue(record.scan_channel)}
                   </Text>
 
                   <Text style={styles.muted}>
-                    Risk level: {getOutcomeLabel(record.risk_level)}
+                    Environment: {getOutcomeLabel(record.environment)}
                   </Text>
-
-                  {record.risk_score !== null && (
-                    <Text style={styles.muted}>
-                      Risk score: {record.risk_score}
-                    </Text>
-                  )}
 
                   <Text style={styles.muted}>
-                    Identifier match:{" "}
-                    {record.identifiers_match === null
-                      ? "Not recorded"
-                      : record.identifiers_match
-                        ? "Yes"
-                        : "No"}
+                    Location:{" "}
+                    {displayValue(record.scan_place || record.scan_location)}
                   </Text>
 
-                  {record.result_note ? (
-                    <Text style={styles.recordNote}>
-                      {record.result_note}
-                    </Text>
-                  ) : null}
+                  {record.latitude !== null &&
+                    record.longitude !== null && (
+                      <Text style={styles.muted}>
+                        Coordinates: {record.latitude}, {record.longitude}
+                      </Text>
+                    )}
 
                   <Text style={styles.recordDate}>
-                    {formatDate(record.created_at)}
+                    {formatDate(record.scanned_at)}
                   </Text>
                 </View>
               ))
@@ -848,7 +784,9 @@ export default function FleetScreen() {
 
           {/* CONSUMER REPORTS */}
           <View style={styles.dashboardSection}>
-            <Text style={styles.sectionTitle}>Consumer complaints and reports</Text>
+            <Text style={styles.sectionTitle}>
+              Consumer complaints and reports
+            </Text>
 
             <Text style={styles.muted}>
               Reports submitted by consumers for products associated with
@@ -856,20 +794,9 @@ export default function FleetScreen() {
             </Text>
 
             <View style={styles.statsGrid}>
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>{reportStats.total}</Text>
-                <Text style={styles.statLabel}>Total reports</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>{reportStats.open}</Text>
-                <Text style={styles.statLabel}>Open reports</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>{reportStats.resolved}</Text>
-                <Text style={styles.statLabel}>Resolved reports</Text>
-              </View>
+              <StatCard number={reportStats.total} label="Total reports" />
+              <StatCard number={reportStats.open} label="Open reports" />
+              <StatCard number={reportStats.resolved} label="Resolved reports" />
             </View>
 
             {consumerReports.length === 0 ? (
@@ -902,13 +829,13 @@ export default function FleetScreen() {
                   </Text>
 
                   <Text style={styles.detailLabel}>Consumer description</Text>
-                  <Text style={styles.detailValue}>
-                    {report.description}
-                  </Text>
+                  <Text style={styles.detailValue}>{report.description}</Text>
 
                   {report.photo_path ? (
                     <>
-                      <Text style={styles.detailLabel}>Attached photograph</Text>
+                      <Text style={styles.detailLabel}>
+                        Attached photograph
+                      </Text>
                       {report.photo_url ? (
                         <Image
                           source={{ uri: report.photo_url }}
@@ -942,26 +869,14 @@ export default function FleetScreen() {
             <Text style={styles.sectionTitle}>Product alerts</Text>
 
             <Text style={styles.muted}>
-              Alerts associated with your brand. Reviewing an alert records
-              that your team has seen it. It does not automatically resolve
-              the underlying issue.
+              Reviewing an alert records that your team has seen it. It does
+              not automatically resolve the underlying issue.
             </Text>
 
             <View style={styles.statsGrid}>
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>{alertStats.total}</Text>
-                <Text style={styles.statLabel}>Total alerts</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>{alertStats.open}</Text>
-                <Text style={styles.statLabel}>Open alerts</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statNumber}>{alertStats.reviewed}</Text>
-                <Text style={styles.statLabel}>Reviewed alerts</Text>
-              </View>
+              <StatCard number={alertStats.total} label="Total alerts" />
+              <StatCard number={alertStats.open} label="Open alerts" />
+              <StatCard number={alertStats.reviewed} label="Reviewed alerts" />
             </View>
 
             {productAlerts.length === 0 ? (
@@ -980,15 +895,10 @@ export default function FleetScreen() {
 
                 return (
                   <View key={alert.id} style={styles.alertCard}>
-                    <View style={styles.alertHeading}>
-                      <Text style={styles.vehicleName}>
-                        {alert.title}
-                      </Text>
-
-                      <Text style={styles.alertStatus}>
-                        {getOutcomeLabel(alert.status)}
-                      </Text>
-                    </View>
+                    <Text style={styles.vehicleName}>{alert.title}</Text>
+                    <Text style={styles.alertStatus}>
+                      {getOutcomeLabel(alert.status)}
+                    </Text>
 
                     <Text style={styles.detailLabel}>Product</Text>
                     <Text style={styles.detailValue}>
@@ -1031,15 +941,14 @@ export default function FleetScreen() {
 
                     {alreadyReviewed ? (
                       <View style={styles.reviewedIndicator}>
-                        <Text style={styles.reviewedText}>
-                          REVIEWED
-                        </Text>
+                        <Text style={styles.reviewedText}>REVIEWED</Text>
                       </View>
                     ) : (
                       <TouchableOpacity
                         style={[
                           styles.button,
-                          updatingAlertId === alert.id && styles.buttonDisabled,
+                          updatingAlertId === alert.id &&
+                            styles.buttonDisabled,
                         ]}
                         disabled={updatingAlertId !== null}
                         onPress={() => markAlertReviewed(alert)}
@@ -1059,7 +968,9 @@ export default function FleetScreen() {
 
           {/* CONSUMER LOCATION EVIDENCE */}
           <View style={styles.evidenceSection}>
-            <Text style={styles.sectionTitle}>Consumer location evidence</Text>
+            <Text style={styles.sectionTitle}>
+              Consumer location evidence
+            </Text>
 
             <Text style={styles.muted}>
               Photographs and location information submitted by consumers
@@ -1070,7 +981,6 @@ export default function FleetScreen() {
               <Text style={styles.evidenceCountNumber}>
                 {evidence.length}
               </Text>
-
               <Text style={styles.evidenceCountLabel}>
                 Evidence records retrieved
               </Text>
@@ -1081,7 +991,6 @@ export default function FleetScreen() {
                 <Text style={styles.emptyTitle}>
                   No consumer evidence yet
                 </Text>
-
                 <Text style={styles.muted}>
                   Consumer-submitted photographs and location records will
                   appear here when they are available for your brand.
@@ -1143,13 +1052,11 @@ export default function FleetScreen() {
           {/* VEHICLE REGISTRATION */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Register a vehicle</Text>
-
             <Text style={styles.muted}>
               Add a delivery vehicle to your authorised fleet.
             </Text>
 
             <Text style={styles.label}>Vehicle registration number</Text>
-
             <TextInput
               style={styles.input}
               value={registration}
@@ -1161,7 +1068,6 @@ export default function FleetScreen() {
             />
 
             <Text style={styles.label}>Vehicle name (optional)</Text>
-
             <TextInput
               style={styles.input}
               value={vehicleName}
@@ -1226,15 +1132,12 @@ export default function FleetScreen() {
                 <Text style={styles.vehicleName}>
                   {vehicle.vehicle_name || "Delivery vehicle"}
                 </Text>
-
                 <Text style={styles.muted}>
                   Registration: {vehicle.registration_number}
                 </Text>
-
                 <Text style={styles.muted}>
                   Tracking: {vehicle.tracking_source}
                 </Text>
-
                 <Text style={styles.status}>
                   {vehicle.active ? "ACTIVE" : "INACTIVE"}
                 </Text>
@@ -1245,7 +1148,6 @@ export default function FleetScreen() {
           {/* DELIVERY TRIP CREATION */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Create delivery trip</Text>
-
             <Text style={styles.muted}>
               Assign a registered vehicle to a driver.
             </Text>
@@ -1286,7 +1188,6 @@ export default function FleetScreen() {
             )}
 
             <Text style={styles.label}>Driver account ID</Text>
-
             <TextInput
               style={styles.input}
               value={driverId}
@@ -1297,7 +1198,6 @@ export default function FleetScreen() {
             />
 
             <Text style={styles.label}>Delivery origin</Text>
-
             <TextInput
               style={styles.input}
               value={origin}
@@ -1308,7 +1208,6 @@ export default function FleetScreen() {
             />
 
             <Text style={styles.label}>Delivery destination</Text>
-
             <TextInput
               style={styles.input}
               value={destination}
@@ -1336,7 +1235,6 @@ export default function FleetScreen() {
         <>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Assigned deliveries</Text>
-
             <Text style={styles.muted}>
               Deliveries assigned to your driver account appear here.
             </Text>
@@ -1352,15 +1250,12 @@ export default function FleetScreen() {
             trips.map((trip) => (
               <View key={trip.id} style={styles.listCard}>
                 <Text style={styles.vehicleName}>Delivery trip</Text>
-
                 <Text style={styles.muted}>
                   From: {trip.origin || "Not specified"}
                 </Text>
-
                 <Text style={styles.muted}>
                   To: {trip.destination || "Not specified"}
                 </Text>
-
                 <Text style={styles.status}>
                   {trip.trip_status.toUpperCase()}
                 </Text>
@@ -1662,12 +1557,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     marginTop: 5,
   },
-  recordNote: {
-    color: "#737772",
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 10,
-  },
   recordDate: {
     color: "#99845D",
     fontSize: 11,
@@ -1701,9 +1590,6 @@ const styles = StyleSheet.create({
     borderColor: "#E9E5DC",
     padding: 16,
     marginTop: 12,
-  },
-  alertHeading: {
-    marginBottom: 5,
   },
   alertStatus: {
     color: "#99845D",
