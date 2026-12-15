@@ -11,9 +11,41 @@ import {
 import { supabase } from "../supabase";
 import VehicleMap, { VehicleLocation } from "./vehicle-map";
 
-type TrackedVehicle = VehicleLocation & {
+type VehicleRecord = {
+  id: string;
+  registration_number: string;
+  vehicle_name: string | null;
+  active: boolean;
+  tracking_source: string | null;
+  tracker_device_id: string | null;
+};
+
+type TripRecord = {
+  id: string;
+  vehicle_id: string;
+  driver_id: string | null;
+  trip_status: string;
+  origin: string | null;
+  destination: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+type GPSRecord = {
+  trip_id: string;
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  source: string | null;
   recorded_at: string;
   heading: number | null;
+};
+
+type FleetVehicle = VehicleRecord & {
+  latestLocation: VehicleLocation | null;
+  recordedAt: string | null;
+  trip: TripRecord | null;
 };
 
 type Props = {
@@ -25,115 +57,171 @@ const STALE_AFTER_MS = 2 * 60 * 1000;
 export default function ManufacturerLiveMap({
   manufacturerId,
 }: Props) {
-  const [locations, setLocations] = useState<TrackedVehicle[]>([]);
+  const [vehicles, setVehicles] = useState<FleetVehicle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const loadLocations = useCallback(async () => {
+  const loadFleet = useCallback(async () => {
     try {
       setErrorMessage("");
 
-      const { data: trips, error: tripError } = await supabase
-        .from("verity_delivery_trips")
-        .select("id, vehicle_id")
-        .eq("manufacturer_id", manufacturerId)
-        .eq("trip_status", "in_progress");
+      const [
+        { data: vehicleData, error: vehicleError },
+        { data: tripData, error: tripError },
+      ] = await Promise.all([
+        supabase
+          .from("verity_vehicles")
+          .select(
+            "id, registration_number, vehicle_name, active, tracking_source, tracker_device_id"
+          )
+          .eq("manufacturer_id", manufacturerId)
+          .order("created_at", { ascending: false }),
 
+        supabase
+          .from("verity_delivery_trips")
+          .select(
+            "id, vehicle_id, driver_id, trip_status, origin, destination, started_at, completed_at, created_at"
+          )
+          .eq("manufacturer_id", manufacturerId)
+          .order("created_at", { ascending: false }),
+      ]);
+
+      if (vehicleError) throw vehicleError;
       if (tripError) throw tripError;
 
-      if (!trips || trips.length === 0) {
-        setLocations([]);
-        setLastUpdated(new Date());
-        return;
+      const registeredVehicles = (vehicleData || []) as VehicleRecord[];
+      const trips = (tripData || []) as TripRecord[];
+
+      const tripMap = new Map<string, TripRecord>();
+
+      for (const trip of trips) {
+        if (!tripMap.has(trip.vehicle_id)) {
+          tripMap.set(trip.vehicle_id, trip);
+        }
       }
 
       const tripIds = trips.map((trip) => trip.id);
 
-      const vehicleIds = [
-        ...new Set(trips.map((trip) => trip.vehicle_id)),
-      ];
+      let gpsRecords: GPSRecord[] = [];
 
-      const [
-        { data: vehicles, error: vehicleError },
-        { data: gpsRecords, error: gpsError },
-      ] = await Promise.all([
-        supabase
-          .from("verity_vehicles")
-          .select("id, registration_number")
-          .in("id", vehicleIds),
-
-        supabase
+      if (tripIds.length > 0) {
+        const { data, error } = await supabase
           .from("verity_vehicle_locations")
           .select(
-            "trip_id, latitude, longitude, recorded_at, heading"
+            "trip_id, latitude, longitude, accuracy, source, recorded_at, heading"
           )
           .in("trip_id", tripIds)
-          .order("recorded_at", { ascending: false }),
-      ]);
+          .order("recorded_at", { ascending: false });
 
-      if (vehicleError) throw vehicleError;
-      if (gpsError) throw gpsError;
+        if (error) throw error;
 
-      const vehicleMap = new Map(
-        (vehicles || []).map((vehicle) => [
-          vehicle.id,
-          vehicle.registration_number,
-        ])
-      );
+        gpsRecords = (data || []) as GPSRecord[];
+      }
 
-      const latestByTrip = new Map<string, TrackedVehicle>();
+      const tripVehicleMap = new Map<string, string>();
 
-      for (const record of gpsRecords || []) {
-        if (latestByTrip.has(record.trip_id)) continue;
+      for (const trip of trips) {
+        tripVehicleMap.set(trip.id, trip.vehicle_id);
+      }
 
-        const trip = trips.find(
-          (item) => item.id === record.trip_id
-        );
+      const latestGPSByVehicle = new Map<
+        string,
+        { record: GPSRecord; trip: TripRecord }
+      >();
+
+      for (const record of gpsRecords) {
+        const vehicleId = tripVehicleMap.get(record.trip_id);
+
+        if (!vehicleId || latestGPSByVehicle.has(vehicleId)) {
+          continue;
+        }
+
+        const trip = trips.find((item) => item.id === record.trip_id);
 
         if (!trip) continue;
 
-        const registration = vehicleMap.get(trip.vehicle_id);
+        const latitude = Number(record.latitude);
+        const longitude = Number(record.longitude);
 
-        if (!registration) continue;
+        if (
+          record.latitude === null ||
+          record.longitude === null ||
+          !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude) ||
+          latitude < -90 ||
+          latitude > 90 ||
+          longitude < -180 ||
+          longitude > 180
+        ) {
+          continue;
+        }
 
-        latestByTrip.set(trip.id, {
-          id: trip.id,
-          latitude: Number(record.latitude),
-          longitude: Number(record.longitude),
-          registration_number: registration,
-          recorded_at: record.recorded_at,
-          heading:
-            record.heading !== null &&
-            record.heading !== undefined
-              ? Number(record.heading)
-              : null,
-        });
+        latestGPSByVehicle.set(vehicleId, { record, trip });
       }
 
-      setLocations(Array.from(latestByTrip.values()));
+      const fleet: FleetVehicle[] = registeredVehicles.map((vehicle) => {
+        const gps = latestGPSByVehicle.get(vehicle.id);
+
+        if (!gps) {
+          return {
+            ...vehicle,
+            latestLocation: null,
+            recordedAt: null,
+            trip: tripMap.get(vehicle.id) || null,
+          };
+        }
+
+        const { record, trip } = gps;
+
+        return {
+          ...vehicle,
+          latestLocation: {
+            id: vehicle.id,
+            latitude: Number(record.latitude),
+            longitude: Number(record.longitude),
+            registration_number: vehicle.registration_number,
+            heading:
+              record.heading !== null &&
+              record.heading !== undefined
+                ? Number(record.heading)
+                : null,
+          },
+          recordedAt: record.recorded_at,
+          trip,
+        };
+      });
+
+      setVehicles(fleet);
       setLastUpdated(new Date());
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : "Unable to retrieve vehicle locations.";
+          : "Unable to retrieve fleet information.";
 
       setErrorMessage(message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [manufacturerId]);
 
   useEffect(() => {
-    loadLocations();
+    loadFleet();
 
     const interval = setInterval(() => {
-      loadLocations();
+      loadFleet();
     }, 15000);
 
     return () => clearInterval(interval);
-  }, [loadLocations]);
+  }, [loadFleet]);
+
+  const refresh = () => {
+    setRefreshing(true);
+    loadFleet();
+  };
 
   const isStale = (recordedAt: string) => {
     const timestamp = new Date(recordedAt).getTime();
@@ -144,7 +232,9 @@ export default function ManufacturerLiveMap({
     );
   };
 
-  const formatAge = (recordedAt: string) => {
+  const formatAge = (recordedAt: string | null) => {
+    if (!recordedAt) return "No GPS record";
+
     const timestamp = new Date(recordedAt).getTime();
 
     if (!Number.isFinite(timestamp)) {
@@ -167,13 +257,48 @@ export default function ManufacturerLiveMap({
     return `${hours}h ${minutes % 60}m ago`;
   };
 
+  const mapLocations = vehicles
+    .filter((vehicle) => vehicle.latestLocation !== null)
+    .map((vehicle) => vehicle.latestLocation as VehicleLocation);
+
+  const reportingCount = vehicles.filter(
+    (vehicle) =>
+      vehicle.recordedAt !== null &&
+      !isStale(vehicle.recordedAt)
+  ).length;
+
+  const staleCount = vehicles.filter(
+    (vehicle) =>
+      vehicle.recordedAt !== null &&
+      isStale(vehicle.recordedAt)
+  ).length;
+
+  const noGPSCount = vehicles.filter(
+    (vehicle) => vehicle.recordedAt === null
+  ).length;
+
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>Fleet tracking</Text>
+      <View style={styles.headingRow}>
+        <View style={styles.headingContent}>
+          <Text style={styles.heading}>Fleet control centre</Text>
+          <Text style={styles.description}>
+            Registered vehicles and their latest available GPS information.
+          </Text>
+        </View>
 
-      <Text style={styles.description}>
-        Latest available GPS positions of vehicles on active deliveries.
-      </Text>
+        <TouchableOpacity
+          style={styles.refreshButton}
+          onPress={refresh}
+          disabled={refreshing}
+        >
+          {refreshing ? (
+            <ActivityIndicator size="small" color="#0D1920" />
+          ) : (
+            <Text style={styles.refreshButtonText}>Refresh</Text>
+          )}
+        </TouchableOpacity>
+      </View>
 
       {loading ? (
         <ActivityIndicator
@@ -183,11 +308,49 @@ export default function ManufacturerLiveMap({
         />
       ) : (
         <>
-          <VehicleMap locations={locations} />
+          <View style={styles.summaryGrid}>
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryNumber}>
+                {vehicles.length}
+              </Text>
+              <Text style={styles.summaryLabel}>
+                Registered vehicles
+              </Text>
+            </View>
+
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryNumber}>
+                {reportingCount}
+              </Text>
+              <Text style={styles.summaryLabel}>
+                Recent GPS
+              </Text>
+            </View>
+
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryNumber}>
+                {staleCount}
+              </Text>
+              <Text style={styles.summaryLabel}>
+                Stale GPS
+              </Text>
+            </View>
+
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryNumber}>
+                {noGPSCount}
+              </Text>
+              <Text style={styles.summaryLabel}>
+                No GPS record
+              </Text>
+            </View>
+          </View>
+
+          <VehicleMap locations={mapLocations} />
 
           <View style={styles.info}>
             <Text style={styles.count}>
-              {locations.length} vehicles reporting
+              {mapLocations.length} vehicles with recorded positions
             </Text>
 
             <Text style={styles.time}>
@@ -197,14 +360,31 @@ export default function ManufacturerLiveMap({
             </Text>
           </View>
 
-          {locations.length > 0 && (
-            <View style={styles.vehicleList}>
-              <Text style={styles.listHeading}>
-                Vehicle GPS status
-              </Text>
+          <View style={styles.vehicleList}>
+            <Text style={styles.listHeading}>
+              Registered fleet
+            </Text>
 
-              {locations.map((vehicle) => {
-                const stale = isStale(vehicle.recorded_at);
+            {vehicles.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyTitle}>
+                  No vehicles registered
+                </Text>
+                <Text style={styles.emptyDescription}>
+                  Vehicles registered to this manufacturer will appear here.
+                </Text>
+              </View>
+            ) : (
+              vehicles.map((vehicle) => {
+                const hasGPS = vehicle.recordedAt !== null;
+                const stale =
+                  hasGPS && isStale(vehicle.recordedAt as string);
+
+                const status = !hasGPS
+                  ? "NO GPS"
+                  : stale
+                    ? "STALE"
+                    : "RECENT";
 
                 return (
                   <View
@@ -216,57 +396,59 @@ export default function ManufacturerLiveMap({
                         {vehicle.registration_number}
                       </Text>
 
+                      {vehicle.vehicle_name ? (
+                        <Text style={styles.vehicleName}>
+                          {vehicle.vehicle_name}
+                        </Text>
+                      ) : null}
+
                       <Text style={styles.gpsTime}>
-                        Last GPS update: {formatAge(vehicle.recorded_at)}
+                        Last GPS update: {formatAge(vehicle.recordedAt)}
                       </Text>
+
+                      {vehicle.trip ? (
+                        <Text style={styles.tripText}>
+                          Latest trip: {vehicle.trip.trip_status}
+                        </Text>
+                      ) : (
+                        <Text style={styles.tripText}>
+                          No trip record
+                        </Text>
+                      )}
                     </View>
 
                     <View
                       style={[
                         styles.statusBadge,
-                        stale
-                          ? styles.staleBadge
-                          : styles.activeBadge,
+                        !hasGPS
+                          ? styles.noGPSBadge
+                          : stale
+                            ? styles.staleBadge
+                            : styles.recentBadge,
                       ]}
                     >
-                      <View
-                        style={[
-                          styles.statusDot,
-                          stale
-                            ? styles.staleDot
-                            : styles.activeDot,
-                        ]}
-                      />
-
                       <Text
                         style={[
                           styles.statusText,
-                          stale
-                            ? styles.staleText
-                            : styles.activeText,
+                          !hasGPS
+                            ? styles.noGPSText
+                            : stale
+                              ? styles.staleText
+                              : styles.recentText,
                         ]}
                       >
-                        {stale ? "STALE" : "RECENT"}
+                        {status}
                       </Text>
                     </View>
                   </View>
                 );
-              })}
-            </View>
-          )}
+              })
+            )}
+          </View>
 
           {errorMessage ? (
             <Text style={styles.error}>{errorMessage}</Text>
           ) : null}
-
-          <TouchableOpacity
-            style={styles.refresh}
-            onPress={loadLocations}
-          >
-            <Text style={styles.refreshText}>
-              Refresh vehicle locations
-            </Text>
-          </TouchableOpacity>
         </>
       )}
     </View>
@@ -277,6 +459,15 @@ const styles = StyleSheet.create({
   container: {
     marginTop: 22,
     marginBottom: 25,
+  },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  headingContent: {
+    flex: 1,
+    marginRight: 10,
   },
   heading: {
     fontSize: 19,
@@ -289,23 +480,66 @@ const styles = StyleSheet.create({
     color: "#737772",
     lineHeight: 19,
   },
+  refreshButton: {
+    minWidth: 72,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#C5A66D",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  refreshButtonText: {
+    color: "#0D1920",
+    fontSize: 11,
+    fontWeight: "800",
+  },
   loader: {
     marginTop: 30,
+  },
+  summaryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: 16,
+    marginHorizontal: -4,
+  },
+  summaryCard: {
+    width: "48%",
+    flexGrow: 1,
+    margin: 4,
+    padding: 13,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "#E9E5DC",
+  },
+  summaryNumber: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#0D1920",
+  },
+  summaryLabel: {
+    fontSize: 10,
+    color: "#737772",
+    marginTop: 4,
   },
   info: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    flexWrap: "wrap",
     marginTop: 12,
   },
   count: {
     color: "#0D1920",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "800",
   },
   time: {
     color: "#737772",
     fontSize: 10,
+    marginTop: 3,
   },
   vehicleList: {
     marginTop: 18,
@@ -321,11 +555,27 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginBottom: 10,
   },
+  emptyState: {
+    paddingVertical: 20,
+    alignItems: "center",
+  },
+  emptyTitle: {
+    color: "#0D1920",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  emptyDescription: {
+    color: "#737772",
+    fontSize: 11,
+    textAlign: "center",
+    marginTop: 6,
+    lineHeight: 17,
+  },
   vehicleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderTopWidth: 1,
     borderTopColor: "#F0EDE6",
   },
@@ -338,63 +588,51 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
   },
+  vehicleName: {
+    color: "#737772",
+    fontSize: 11,
+    marginTop: 3,
+  },
   gpsTime: {
     color: "#737772",
     fontSize: 10,
-    marginTop: 4,
+    marginTop: 5,
+  },
+  tripText: {
+    color: "#737772",
+    fontSize: 10,
+    marginTop: 3,
   },
   statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
     borderRadius: 20,
     paddingHorizontal: 9,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
-  activeBadge: {
+  recentBadge: {
     backgroundColor: "#E8F3EB",
   },
   staleBadge: {
     backgroundColor: "#F8EAE7",
   },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    marginRight: 5,
-  },
-  activeDot: {
-    backgroundColor: "#36834B",
-  },
-  staleDot: {
-    backgroundColor: "#A34E45",
+  noGPSBadge: {
+    backgroundColor: "#F0EEE9",
   },
   statusText: {
     fontSize: 9,
     fontWeight: "800",
   },
-  activeText: {
+  recentText: {
     color: "#36834B",
   },
   staleText: {
     color: "#A34E45",
   },
+  noGPSText: {
+    color: "#737772",
+  },
   error: {
     color: "#A34E45",
     fontSize: 12,
     marginTop: 10,
-  },
-  refresh: {
-    borderWidth: 1,
-    borderColor: "#C5A66D",
-    borderRadius: 12,
-    minHeight: 43,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 12,
-  },
-  refreshText: {
-    color: "#0D1920",
-    fontSize: 12,
-    fontWeight: "700",
   },
 });
