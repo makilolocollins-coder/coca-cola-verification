@@ -567,6 +567,7 @@ export default function FleetScreen() {
     }
   };
 
+
   const updateTripStatus = async (
     tripId: string,
     newStatus: TripAction
@@ -1774,3 +1775,5 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 });
+
+
