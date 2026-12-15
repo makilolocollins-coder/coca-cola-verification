@@ -1,638 +1,803 @@
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 
-import { supabase } from "../supabase";
-import VehicleMap, { VehicleLocation } from "./vehicle-map";
+import {
+  Camera,
+  GeoJSONSource,
+  Images,
+  Layer,
+  Map,
+} from "@maplibre/maplibre-react-native";
 
-type VehicleRecord = {
+export type VehicleLocation = {
   id: string;
-  registration_number: string;
-  vehicle_name: string | null;
-  active: boolean;
-  tracking_source: string | null;
-  tracker_device_id: string | null;
-};
-
-type TripRecord = {
-  id: string;
-  vehicle_id: string;
-  driver_id: string | null;
-  trip_status: string;
-  origin: string | null;
-  destination: string | null;
-  started_at: string | null;
-  completed_at: string | null;
-  created_at: string;
-};
-
-type GPSRecord = {
-  trip_id: string;
   latitude: number;
   longitude: number;
-  accuracy: number | null;
-  source: string | null;
-  recorded_at: string;
-  heading: number | null;
-};
-
-type FleetVehicle = VehicleRecord & {
-  latestLocation: VehicleLocation | null;
-  recordedAt: string | null;
-  trip: TripRecord | null;
+  registration_number: string;
+  heading?: number | null;
 };
 
 type Props = {
-  manufacturerId: string;
+  locations: VehicleLocation[];
+  routeCoordinates?: [number, number][];
+  routeOrigin?: string | null;
+  routeDestination?: string | null;
 };
 
-const STALE_AFTER_MS = 2 * 60 * 1000;
+const VAN_IMAGE = require("../assets/verity-van-marker.png");
 
-export default function ManufacturerLiveMap({
-  manufacturerId,
+export default function VehicleMap({
+  locations,
+  routeCoordinates = [],
+  routeOrigin,
+  routeDestination,
 }: Props) {
-  const [vehicles, setVehicles] = useState<FleetVehicle[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [errorMessage, setErrorMessage] = useState("");
+  const cameraRef = useRef<React.ComponentRef<typeof Camera>>(null);
 
-  const loadFleet = useCallback(async () => {
-    try {
-      setErrorMessage("");
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
+    null
+  );
+  const [showVehicleList, setShowVehicleList] = useState(false);
 
-      const [
-        { data: vehicleData, error: vehicleError },
-        { data: tripData, error: tripError },
-      ] = await Promise.all([
-        supabase
-          .from("verity_vehicles")
-          .select(
-            "id, registration_number, vehicle_name, active, tracking_source, tracker_device_id"
-          )
-          .eq("manufacturer_id", manufacturerId)
-          .order("created_at", { ascending: false }),
+  const selectedVehicle =
+    locations.find((vehicle) => vehicle.id === selectedVehicleId) ||
+    locations[0] ||
+    null;
 
-        supabase
-          .from("verity_delivery_trips")
-          .select(
-            "id, vehicle_id, driver_id, trip_status, origin, destination, started_at, completed_at, created_at"
-          )
-          .eq("manufacturer_id", manufacturerId)
-          .order("created_at", { ascending: false }),
-      ]);
+  const vehicleGeoJSON = useMemo(
+    () => ({
+      type: "FeatureCollection" as const,
+      features: locations.map((vehicle) => ({
+        type: "Feature" as const,
+        id: vehicle.id,
+        properties: {
+          vehicle_id: vehicle.id,
+          registration_number: vehicle.registration_number,
+          heading: vehicle.heading ?? 0,
+        },
+        geometry: {
+          type: "Point" as const,
+          coordinates: [vehicle.longitude, vehicle.latitude],
+        },
+      })),
+    }),
+    [locations]
+  );
 
-      if (vehicleError) throw vehicleError;
-      if (tripError) throw tripError;
-
-      const registeredVehicles = (vehicleData || []) as VehicleRecord[];
-      const trips = (tripData || []) as TripRecord[];
-
-      const tripMap = new Map<string, TripRecord>();
-
-      for (const trip of trips) {
-        if (!tripMap.has(trip.vehicle_id)) {
-          tripMap.set(trip.vehicle_id, trip);
-        }
-      }
-
-      const tripIds = trips.map((trip) => trip.id);
-
-      let gpsRecords: GPSRecord[] = [];
-
-      if (tripIds.length > 0) {
-        const { data, error } = await supabase
-          .from("verity_vehicle_locations")
-          .select(
-            "trip_id, latitude, longitude, accuracy, source, recorded_at, heading"
-          )
-          .in("trip_id", tripIds)
-          .order("recorded_at", { ascending: false });
-
-        if (error) throw error;
-
-        gpsRecords = (data || []) as GPSRecord[];
-      }
-
-      const tripVehicleMap = new Map<string, string>();
-
-      for (const trip of trips) {
-        tripVehicleMap.set(trip.id, trip.vehicle_id);
-      }
-
-      const latestGPSByVehicle = new Map<
-        string,
-        { record: GPSRecord; trip: TripRecord }
-      >();
-
-      for (const record of gpsRecords) {
-        const vehicleId = tripVehicleMap.get(record.trip_id);
-
-        if (!vehicleId || latestGPSByVehicle.has(vehicleId)) {
-          continue;
-        }
-
-        const trip = trips.find((item) => item.id === record.trip_id);
-
-        if (!trip) continue;
-
-        const latitude = Number(record.latitude);
-        const longitude = Number(record.longitude);
-
-        if (
-          record.latitude === null ||
-          record.longitude === null ||
-          !Number.isFinite(latitude) ||
-          !Number.isFinite(longitude) ||
-          latitude < -90 ||
-          latitude > 90 ||
-          longitude < -180 ||
-          longitude > 180
-        ) {
-          continue;
-        }
-
-        latestGPSByVehicle.set(vehicleId, { record, trip });
-      }
-
-      const fleet: FleetVehicle[] = registeredVehicles.map((vehicle) => {
-        const gps = latestGPSByVehicle.get(vehicle.id);
-
-        if (!gps) {
-          return {
-            ...vehicle,
-            latestLocation: null,
-            recordedAt: null,
-            trip: tripMap.get(vehicle.id) || null,
-          };
-        }
-
-        const { record, trip } = gps;
-
-        return {
-          ...vehicle,
-          latestLocation: {
-            id: vehicle.id,
-            latitude: Number(record.latitude),
-            longitude: Number(record.longitude),
-            registration_number: vehicle.registration_number,
-            heading:
-              record.heading !== null &&
-              record.heading !== undefined
-                ? Number(record.heading)
-                : null,
-          },
-          recordedAt: record.recorded_at,
-          trip,
-        };
-      });
-
-      setVehicles(fleet);
-      setLastUpdated(new Date());
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Unable to retrieve fleet information.";
-
-      setErrorMessage(message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [manufacturerId]);
+  const routeGeoJSON = useMemo(
+    () => ({
+      type: "FeatureCollection" as const,
+      features:
+        routeCoordinates.length >= 2
+          ? [
+              {
+                type: "Feature" as const,
+                properties: {},
+                geometry: {
+                  type: "LineString" as const,
+                  coordinates: routeCoordinates,
+                },
+              },
+            ]
+          : [],
+    }),
+    [routeCoordinates]
+  );
 
   useEffect(() => {
-    loadFleet();
+    if (!selectedVehicle) return;
 
-    const interval = setInterval(() => {
-      loadFleet();
-    }, 15000);
+    cameraRef.current?.flyTo({
+      center: [
+        selectedVehicle.longitude,
+        selectedVehicle.latitude,
+      ],
+      zoom: 13,
+      duration: 900,
+    });
+  }, [selectedVehicle?.id]);
 
-    return () => clearInterval(interval);
-  }, [loadFleet]);
+  const selectVehicle = (vehicle: VehicleLocation) => {
+    setSelectedVehicleId(vehicle.id);
+    setShowVehicleList(false);
 
-  const refresh = () => {
-    setRefreshing(true);
-    loadFleet();
+    cameraRef.current?.flyTo({
+      center: [vehicle.longitude, vehicle.latitude],
+      zoom: 14,
+      duration: 1000,
+    });
   };
 
-  const isStale = (recordedAt: string) => {
-    const timestamp = new Date(recordedAt).getTime();
+  const handleMarkerPress = (event: any) => {
+    const feature = event.nativeEvent?.features?.[0];
+    const vehicleId = feature?.properties?.vehicle_id;
 
-    return (
-      !Number.isFinite(timestamp) ||
-      Date.now() - timestamp > STALE_AFTER_MS
-    );
-  };
-
-  const formatAge = (recordedAt: string | null) => {
-    if (!recordedAt) return "No GPS record";
-
-    const timestamp = new Date(recordedAt).getTime();
-
-    if (!Number.isFinite(timestamp)) {
-      return "Unknown update time";
+    if (typeof vehicleId === "string") {
+      setSelectedVehicleId(vehicleId);
     }
 
-    const seconds = Math.max(
-      0,
-      Math.floor((Date.now() - timestamp) / 1000)
-    );
-
-    if (seconds < 60) return `${seconds}s ago`;
-
-    const minutes = Math.floor(seconds / 60);
-
-    if (minutes < 60) return `${minutes}m ago`;
-
-    const hours = Math.floor(minutes / 60);
-
-    return `${hours}h ${minutes % 60}m ago`;
+    event.stopPropagation?.();
   };
 
-  const mapLocations = vehicles
-    .filter((vehicle) => vehicle.latestLocation !== null)
-    .map((vehicle) => vehicle.latestLocation as VehicleLocation);
-
-  const reportingCount = vehicles.filter(
-    (vehicle) =>
-      vehicle.recordedAt !== null &&
-      !isStale(vehicle.recordedAt)
-  ).length;
-
-  const staleCount = vehicles.filter(
-    (vehicle) =>
-      vehicle.recordedAt !== null &&
-      isStale(vehicle.recordedAt)
-  ).length;
-
-  const noGPSCount = vehicles.filter(
-    (vehicle) => vehicle.recordedAt === null
-  ).length;
+  const formatCoordinate = (value: number) =>
+    Number.isFinite(value) ? value.toFixed(5) : "Unavailable";
 
   return (
     <View style={styles.container}>
-      <View style={styles.headingRow}>
-        <View style={styles.headingContent}>
-          <Text style={styles.heading}>Fleet control centre</Text>
-          <Text style={styles.description}>
-            Registered vehicles and their latest available GPS information.
+      <View style={styles.mapHeader}>
+        <View style={styles.headerText}>
+          <Text style={styles.heading}>Fleet location</Text>
+          <Text style={styles.subtitle}>
+            Vehicle positions from recorded GPS data
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={styles.refreshButton}
-          onPress={refresh}
-          disabled={refreshing}
-        >
-          {refreshing ? (
-            <ActivityIndicator size="small" color="#0D1920" />
-          ) : (
-            <Text style={styles.refreshButtonText}>Refresh</Text>
-          )}
-        </TouchableOpacity>
+        <View style={styles.vehicleCount}>
+          <Text style={styles.vehicleCountNumber}>
+            {locations.length}
+          </Text>
+          <Text style={styles.vehicleCountLabel}>ON MAP</Text>
+        </View>
       </View>
 
-      {loading ? (
-        <ActivityIndicator
-          size="large"
-          color="#C5A66D"
-          style={styles.loader}
-        />
-      ) : (
-        <>
-          <View style={styles.summaryGrid}>
-            <View style={styles.summaryCard}>
-              <Text style={styles.summaryNumber}>
-                {vehicles.length}
-              </Text>
-              <Text style={styles.summaryLabel}>
-                Registered vehicles
-              </Text>
+      <View style={styles.mapFrame}>
+        <Map
+          style={styles.map}
+          mapStyle="https://tiles.openfreemap.org/styles/liberty"
+        >
+          <Camera
+            ref={cameraRef}
+            initialViewState={{
+              center: selectedVehicle
+                ? [
+                    selectedVehicle.longitude,
+                    selectedVehicle.latitude,
+                  ]
+                : [8, 9],
+              zoom: selectedVehicle ? 12 : 5,
+            }}
+          />
+
+          <Images
+            images={{
+              "verity-delivery-van": VAN_IMAGE,
+            }}
+          />
+
+          {routeCoordinates.length >= 2 ? (
+            <GeoJSONSource
+              id="verity-selected-route"
+              data={routeGeoJSON}
+            >
+              <Layer
+                id="verity-route-line"
+                type="line"
+                layout={{
+                  "line-cap": "round",
+                  "line-join": "round",
+                }}
+                paint={{
+                  "line-color": "#C5A66D",
+                  "line-width": 5,
+                  "line-opacity": 0.9,
+                }}
+              />
+            </GeoJSONSource>
+          ) : null}
+
+          <GeoJSONSource
+            id="verity-vehicle-locations"
+            data={vehicleGeoJSON}
+            onPress={handleMarkerPress}
+            hitbox={{
+              top: 20,
+              right: 20,
+              bottom: 20,
+              left: 20,
+            }}
+          >
+            <Layer
+              id="verity-vehicle-markers"
+              type="symbol"
+              layout={{
+                "icon-image": "verity-delivery-van",
+                "icon-size": [
+                  "case",
+                  [
+                    "==",
+                    ["get", "vehicle_id"],
+                    selectedVehicleId || "",
+                  ],
+                  0.58,
+                  0.43,
+                ],
+                "icon-allow-overlap": true,
+                "icon-ignore-placement": true,
+                "icon-rotation-alignment": "map",
+                "icon-rotate": ["get", "heading"],
+                "icon-anchor": "center",
+              }}
+            />
+
+            <Layer
+              id="verity-vehicle-labels"
+              type="symbol"
+              layout={{
+                "text-field": ["get", "registration_number"],
+                "text-size": 11,
+                "text-offset": [0, 2],
+                "text-anchor": "top",
+                "text-allow-overlap": true,
+              }}
+              paint={{
+                "text-color": "#0D1920",
+                "text-halo-color": "#FFFFFF",
+                "text-halo-width": 2,
+              }}
+            />
+          </GeoJSONSource>
+        </Map>
+
+        <TouchableOpacity
+          style={styles.vehicleSelector}
+          onPress={() => setShowVehicleList(!showVehicleList)}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.selectorIcon}>☰</Text>
+          <Text style={styles.selectorText}>Vehicles</Text>
+          <Text style={styles.selectorCount}>
+            {locations.length}
+          </Text>
+        </TouchableOpacity>
+
+        <View style={styles.mapControls}>
+          <TouchableOpacity
+            style={styles.mapControlButton}
+            onPress={() => {
+              if (!selectedVehicle) return;
+
+              cameraRef.current?.flyTo({
+                center: [
+                  selectedVehicle.longitude,
+                  selectedVehicle.latitude,
+                ],
+                zoom: 14,
+                duration: 700,
+              });
+            }}
+          >
+            <Text style={styles.mapControlText}>◎</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.mapControlButton}
+            onPress={() => cameraRef.current?.zoomTo(15, { duration: 300 })}
+          >
+            <Text style={styles.mapControlText}>+</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.mapControlButton}
+            onPress={() => cameraRef.current?.zoomTo(5, { duration: 300 })}
+          >
+            <Text style={styles.mapControlText}>−</Text>
+          </TouchableOpacity>
+        </View>
+
+        {showVehicleList ? (
+          <View style={styles.vehiclePopup}>
+            <View style={styles.popupHeader}>
+              <Text style={styles.popupTitle}>Vehicles on map</Text>
+              <TouchableOpacity
+                onPress={() => setShowVehicleList(false)}
+              >
+                <Text style={styles.closeButton}>✕</Text>
+              </TouchableOpacity>
             </View>
 
-            <View style={styles.summaryCard}>
-              <Text style={styles.summaryNumber}>
-                {reportingCount}
+            {locations.length === 0 ? (
+              <Text style={styles.popupEmpty}>
+                No vehicle GPS positions available.
               </Text>
-              <Text style={styles.summaryLabel}>
-                Recent GPS
-              </Text>
-            </View>
-
-            <View style={styles.summaryCard}>
-              <Text style={styles.summaryNumber}>
-                {staleCount}
-              </Text>
-              <Text style={styles.summaryLabel}>
-                Stale GPS
-              </Text>
-            </View>
-
-            <View style={styles.summaryCard}>
-              <Text style={styles.summaryNumber}>
-                {noGPSCount}
-              </Text>
-              <Text style={styles.summaryLabel}>
-                No GPS record
-              </Text>
-            </View>
-          </View>
-
-          <VehicleMap locations={mapLocations} />
-
-          <View style={styles.info}>
-            <Text style={styles.count}>
-              {mapLocations.length} vehicles with recorded positions
-            </Text>
-
-            <Text style={styles.time}>
-              {lastUpdated
-                ? `Checked ${lastUpdated.toLocaleTimeString()}`
-                : "Not updated yet"}
-            </Text>
-          </View>
-
-          <View style={styles.vehicleList}>
-            <Text style={styles.listHeading}>
-              Registered fleet
-            </Text>
-
-            {vehicles.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>
-                  No vehicles registered
-                </Text>
-                <Text style={styles.emptyDescription}>
-                  Vehicles registered to this manufacturer will appear here.
-                </Text>
-              </View>
             ) : (
-              vehicles.map((vehicle) => {
-                const hasGPS = vehicle.recordedAt !== null;
-                const stale =
-                  hasGPS && isStale(vehicle.recordedAt as string);
-
-                const status = !hasGPS
-                  ? "NO GPS"
-                  : stale
-                    ? "STALE"
-                    : "RECENT";
-
-                return (
-                  <View
+              <ScrollView
+                style={styles.popupScroll}
+                nestedScrollEnabled
+              >
+                {locations.map((vehicle) => (
+                  <TouchableOpacity
                     key={vehicle.id}
-                    style={styles.vehicleRow}
+                    style={[
+                      styles.popupVehicle,
+                      selectedVehicle?.id === vehicle.id &&
+                        styles.selectedPopupVehicle,
+                    ]}
+                    onPress={() => selectVehicle(vehicle)}
                   >
-                    <View style={styles.vehicleDetails}>
-                      <Text style={styles.registration}>
+                    <View style={styles.vehicleIcon}>
+                      <Text>🚚</Text>
+                    </View>
+
+                    <View style={styles.popupVehicleDetails}>
+                      <Text style={styles.popupRegistration}>
                         {vehicle.registration_number}
                       </Text>
-
-                      {vehicle.vehicle_name ? (
-                        <Text style={styles.vehicleName}>
-                          {vehicle.vehicle_name}
-                        </Text>
-                      ) : null}
-
-                      <Text style={styles.gpsTime}>
-                        Last GPS update: {formatAge(vehicle.recordedAt)}
-                      </Text>
-
-                      {vehicle.trip ? (
-                        <Text style={styles.tripText}>
-                          Latest trip: {vehicle.trip.trip_status}
-                        </Text>
-                      ) : (
-                        <Text style={styles.tripText}>
-                          No trip record
-                        </Text>
-                      )}
-                    </View>
-
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        !hasGPS
-                          ? styles.noGPSBadge
-                          : stale
-                            ? styles.staleBadge
-                            : styles.recentBadge,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusText,
-                          !hasGPS
-                            ? styles.noGPSText
-                            : stale
-                              ? styles.staleText
-                              : styles.recentText,
-                        ]}
-                      >
-                        {status}
+                      <Text style={styles.popupCoordinates}>
+                        GPS position recorded
                       </Text>
                     </View>
-                  </View>
-                );
-              })
+
+                    {selectedVehicle?.id === vehicle.id ? (
+                      <Text style={styles.selectedCheck}>✓</Text>
+                    ) : null}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
             )}
           </View>
+        ) : null}
 
-          {errorMessage ? (
-            <Text style={styles.error}>{errorMessage}</Text>
-          ) : null}
-        </>
+        {locations.length === 0 ? (
+          <View style={styles.emptyOverlay}>
+            <Text style={styles.emptyTitle}>
+              No vehicle positions available
+            </Text>
+            <Text style={styles.emptyText}>
+              The map will display vehicles when GPS coordinates are recorded.
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {selectedVehicle ? (
+        <View style={styles.detailsPanel}>
+          <View style={styles.detailsTop}>
+            <View style={styles.detailsIcon}>
+              <Text style={styles.detailsTruck}>🚚</Text>
+            </View>
+
+            <View style={styles.detailsHeading}>
+              <Text style={styles.detailsLabel}>
+                SELECTED VEHICLE
+              </Text>
+              <Text style={styles.registration}>
+                {selectedVehicle.registration_number}
+              </Text>
+            </View>
+
+            <View style={styles.positionBadge}>
+              <View style={styles.positionDot} />
+              <Text style={styles.positionText}>GPS RECORDED</Text>
+            </View>
+          </View>
+
+          <View style={styles.coordinateRow}>
+            <View style={styles.coordinateBox}>
+              <Text style={styles.coordinateLabel}>LATITUDE</Text>
+              <Text style={styles.coordinateValue}>
+                {formatCoordinate(selectedVehicle.latitude)}
+              </Text>
+            </View>
+
+            <View style={styles.coordinateBox}>
+              <Text style={styles.coordinateLabel}>LONGITUDE</Text>
+              <Text style={styles.coordinateValue}>
+                {formatCoordinate(selectedVehicle.longitude)}
+              </Text>
+            </View>
+          </View>
+
+          {routeCoordinates.length >= 2 ? (
+            <View style={styles.routeDetails}>
+              <Text style={styles.routeHeading}>DELIVERY ROUTE</Text>
+              <Text style={styles.routeText}>
+                {routeOrigin || "Origin not recorded"}
+              </Text>
+              <Text style={styles.routeArrow}>↓</Text>
+              <Text style={styles.routeText}>
+                {routeDestination || "Destination not recorded"}
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.noRouteText}>
+              No route history has been supplied for this vehicle yet.
+            </Text>
+          )}
+        </View>
+      ) : (
+        <View style={styles.noSelection}>
+          <Text style={styles.noSelectionTitle}>
+            Fleet map is ready
+          </Text>
+          <Text style={styles.noSelectionText}>
+            Recorded vehicle positions will appear here when available.
+          </Text>
+        </View>
       )}
+
+      <View style={styles.mapFooter}>
+        <View style={styles.legendItem}>
+          <View style={styles.legendGold} />
+          <Text style={styles.legendText}>Vehicle position</Text>
+        </View>
+
+        <View style={styles.legendItem}>
+          <View style={styles.legendRoute} />
+          <Text style={styles.legendText}>Recorded route</Text>
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 22,
-    marginBottom: 25,
+    marginTop: 20,
+    marginBottom: 20,
   },
-  headingRow: {
+  mapHeader: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 13,
   },
-  headingContent: {
+  headerText: {
     flex: 1,
-    marginRight: 10,
   },
   heading: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: "800",
     color: "#0D1920",
-    marginBottom: 5,
   },
-  description: {
-    fontSize: 12,
-    color: "#737772",
-    lineHeight: 19,
-  },
-  refreshButton: {
-    minWidth: 72,
-    height: 38,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#C5A66D",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-  },
-  refreshButtonText: {
-    color: "#0D1920",
+  subtitle: {
     fontSize: 11,
-    fontWeight: "800",
-  },
-  loader: {
-    marginTop: 30,
-  },
-  summaryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginTop: 16,
-    marginHorizontal: -4,
-  },
-  summaryCard: {
-    width: "48%",
-    flexGrow: 1,
-    margin: 4,
-    padding: 13,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-  },
-  summaryNumber: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#0D1920",
-  },
-  summaryLabel: {
-    fontSize: 10,
     color: "#737772",
     marginTop: 4,
   },
-  info: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  vehicleCount: {
+    backgroundColor: "#F1E5C9",
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     alignItems: "center",
-    flexWrap: "wrap",
-    marginTop: 12,
   },
-  count: {
+  vehicleCountNumber: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0D1920",
+  },
+  vehicleCountLabel: {
+    fontSize: 8,
+    fontWeight: "800",
+    color: "#737772",
+    marginTop: 1,
+  },
+  mapFrame: {
+    height: 440,
+    width: "100%",
+    borderRadius: 20,
+    overflow: "hidden",
+    backgroundColor: "#E9E5DC",
+    borderWidth: 1,
+    borderColor: "#DCD7CC",
+  },
+  map: {
+    flex: 1,
+  },
+  vehicleSelector: {
+    position: "absolute",
+    top: 13,
+    left: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    elevation: 5,
+  },
+  selectorIcon: {
+    color: "#0D1920",
+    fontSize: 15,
+    marginRight: 8,
+  },
+  selectorText: {
     color: "#0D1920",
     fontSize: 11,
     fontWeight: "800",
   },
-  time: {
-    color: "#737772",
-    fontSize: 10,
-    marginTop: 3,
+  selectorCount: {
+    color: "#FFFFFF",
+    backgroundColor: "#0D1920",
+    borderRadius: 10,
+    overflow: "hidden",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    marginLeft: 8,
+    fontSize: 9,
+    fontWeight: "800",
   },
-  vehicleList: {
-    marginTop: 18,
+  mapControls: {
+    position: "absolute",
+    right: 12,
+    top: 13,
+    gap: 7,
+  },
+  mapControlButton: {
+    width: 39,
+    height: 39,
+    borderRadius: 11,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 4,
+  },
+  mapControlText: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#0D1920",
+  },
+  vehiclePopup: {
+    position: "absolute",
+    top: 62,
+    left: 12,
+    width: "78%",
+    maxHeight: 260,
     backgroundColor: "#FFFFFF",
     borderRadius: 15,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    padding: 13,
+    padding: 12,
+    elevation: 8,
   },
-  listHeading: {
-    color: "#0D1920",
-    fontSize: 14,
-    fontWeight: "800",
-    marginBottom: 10,
-  },
-  emptyState: {
-    paddingVertical: 20,
+  popupHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
+    paddingBottom: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEEAE2",
+  },
+  popupTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#0D1920",
+  },
+  closeButton: {
+    color: "#737772",
+    fontSize: 17,
+    paddingHorizontal: 5,
+  },
+  popupScroll: {
+    maxHeight: 205,
+  },
+  popupVehicle: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0EDE6",
+  },
+  selectedPopupVehicle: {
+    backgroundColor: "#F8F4EA",
+  },
+  vehicleIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: "#F1E5C9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  popupVehicleDetails: {
+    flex: 1,
+    marginLeft: 9,
+  },
+  popupRegistration: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#0D1920",
+  },
+  popupCoordinates: {
+    fontSize: 9,
+    color: "#737772",
+    marginTop: 3,
+  },
+  selectedCheck: {
+    color: "#9A7B42",
+    fontSize: 17,
+    fontWeight: "900",
+    paddingHorizontal: 5,
+  },
+  popupEmpty: {
+    color: "#737772",
+    fontSize: 11,
+    paddingVertical: 15,
+  },
+  emptyOverlay: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    top: "40%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    padding: 17,
+    alignItems: "center",
+    elevation: 4,
   },
   emptyTitle: {
     color: "#0D1920",
     fontSize: 13,
     fontWeight: "800",
+    textAlign: "center",
   },
-  emptyDescription: {
+  emptyText: {
     color: "#737772",
-    fontSize: 11,
+    fontSize: 10,
+    lineHeight: 16,
     textAlign: "center",
     marginTop: 6,
-    lineHeight: 17,
   },
-  vehicleRow: {
+  detailsPanel: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: "#E9E5DC",
+    padding: 14,
+    marginTop: 12,
+  },
+  detailsTop: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 13,
-    borderTopWidth: 1,
-    borderTopColor: "#F0EDE6",
   },
-  vehicleDetails: {
+  detailsIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 12,
+    backgroundColor: "#F1E5C9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  detailsTruck: {
+    fontSize: 22,
+  },
+  detailsHeading: {
     flex: 1,
-    marginRight: 8,
+    marginLeft: 10,
+  },
+  detailsLabel: {
+    fontSize: 8,
+    fontWeight: "800",
+    color: "#9A7B42",
+    letterSpacing: 0.8,
   },
   registration: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: "#0D1920",
+    marginTop: 3,
+  },
+  positionBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F1E5C9",
+    borderRadius: 15,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  positionDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#9A7B42",
+    marginRight: 5,
+  },
+  positionText: {
+    fontSize: 8,
+    fontWeight: "800",
+    color: "#806333",
+  },
+  coordinateRow: {
+    flexDirection: "row",
+    marginTop: 16,
+    gap: 9,
+  },
+  coordinateBox: {
+    flex: 1,
+    backgroundColor: "#F7F5F0",
+    borderRadius: 10,
+    padding: 10,
+  },
+  coordinateLabel: {
+    fontSize: 8,
+    color: "#737772",
+    fontWeight: "800",
+  },
+  coordinateValue: {
+    fontSize: 12,
+    color: "#0D1920",
+    fontWeight: "800",
+    marginTop: 5,
+  },
+  routeDetails: {
+    marginTop: 15,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#EEEAE2",
+  },
+  routeHeading: {
+    fontSize: 9,
+    color: "#9A7B42",
+    fontWeight: "900",
+    marginBottom: 8,
+  },
+  routeText: {
+    fontSize: 11,
+    color: "#0D1920",
+    fontWeight: "700",
+  },
+  routeArrow: {
+    color: "#C5A66D",
+    fontSize: 15,
+    marginVertical: 3,
+  },
+  noRouteText: {
+    fontSize: 10,
+    color: "#737772",
+    marginTop: 13,
+    lineHeight: 16,
+  },
+  noSelection: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    padding: 17,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: "#E9E5DC",
+  },
+  noSelectionTitle: {
     color: "#0D1920",
     fontSize: 13,
     fontWeight: "800",
   },
-  vehicleName: {
-    color: "#737772",
-    fontSize: 11,
-    marginTop: 3,
-  },
-  gpsTime: {
+  noSelectionText: {
     color: "#737772",
     fontSize: 10,
     marginTop: 5,
+    lineHeight: 16,
   },
-  tripText: {
-    color: "#737772",
-    fontSize: 10,
-    marginTop: 3,
+  mapFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 18,
+    marginTop: 12,
+    paddingHorizontal: 3,
   },
-  statusBadge: {
-    borderRadius: 20,
-    paddingHorizontal: 9,
-    paddingVertical: 7,
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
   },
-  recentBadge: {
-    backgroundColor: "#E8F3EB",
+  legendGold: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: "#C5A66D",
+    marginRight: 6,
   },
-  staleBadge: {
-    backgroundColor: "#F8EAE7",
+  legendRoute: {
+    width: 17,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "#C5A66D",
+    marginRight: 6,
   },
-  noGPSBadge: {
-    backgroundColor: "#F0EEE9",
-  },
-  statusText: {
+  legendText: {
     fontSize: 9,
-    fontWeight: "800",
-  },
-  recentText: {
-    color: "#36834B",
-  },
-  staleText: {
-    color: "#A34E45",
-  },
-  noGPSText: {
     color: "#737772",
-  },
-  error: {
-    color: "#A34E45",
-    fontSize: 12,
-    marginTop: 10,
   },
 });
