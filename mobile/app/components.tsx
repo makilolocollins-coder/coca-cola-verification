@@ -9,24 +9,24 @@ import {
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
-// VERITY design system
+// VERITY DARK HIGH-TECH DESIGN SYSTEM
 export const C = {
-  bg: "#F7F5EF",
-  background: "#F7F5EF",
-  white: "#FFFFFF",
-  card: "#FFFFFF",
-  navy: "#0D1920",
-  navy2: "#17252D",
-  text: "#0D1920",
-  ink: "#192127",
-  gold: "#C5A66D",
-  goldLight: "#E6D2A7",
-  muted: "#737772",
-  line: "#E9E5DC",
-  border: "#E9E5DC",
-  blue: "#55B9F0",
+  bg: "#070D12",
+  background: "#070D12",
+  white: "#F4F7F8",
+  card: "#111B23",
+  navy: "#080F15",
+  navy2: "#14232D",
+  text: "#F4F7F8",
+  ink: "#F4F7F8",
+  gold: "#D6B477",
+  goldLight: "#F0D9A8",
+  muted: "#8C9AA3",
+  line: "#26343D",
+  border: "#26343D",
+  blue: "#62BCEB",
   amber: "#E8B449",
-  grey: "#C0C5C7",
+  grey: "#A0ADB5",
   red: "#B65A50",
 };
 
@@ -149,12 +149,13 @@ export function Heading({
         <TouchableOpacity
           style={styles.seeAll}
           onPress={onPress}
+          activeOpacity={0.7}
         >
           <Text style={styles.seeAllText}>{action}</Text>
           <Ionicons
             name="arrow-forward"
             size={16}
-            color={C.ink}
+            color={C.gold}
           />
         </TouchableOpacity>
       ) : null}
@@ -194,7 +195,6 @@ export function StatusBadge({
         size={14}
         color={config.color}
       />
-
       <Text
         style={[
           styles.badgeText,
@@ -248,7 +248,7 @@ export function ActionCard({
   );
 }
 
-// Supports both item and record props
+// Supports both item and record props.
 export function ScanRow({
   item,
   record,
@@ -350,7 +350,7 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     color: C.ink,
-    letterSpacing: 0.5,
+    letterSpacing: 1.2,
   },
 
   seeAll: {
@@ -361,14 +361,14 @@ export const styles = StyleSheet.create({
 
   seeAllText: {
     fontSize: 12,
-    fontWeight: "600",
-    color: C.ink,
+    fontWeight: "700",
+    color: C.gold,
   },
 
   actionCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: C.white,
+    backgroundColor: C.card,
     borderWidth: 1,
     borderColor: C.line,
     borderRadius: 16,
@@ -381,7 +381,9 @@ export const styles = StyleSheet.create({
     width: 47,
     height: 47,
     borderRadius: 14,
-    backgroundColor: C.navy,
+    backgroundColor: C.navy2,
+    borderWidth: 1,
+    borderColor: "#35434B",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -391,7 +393,7 @@ export const styles = StyleSheet.create({
   },
 
   actionTitle: {
-    color: C.ink,
+    color: C.white,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -423,7 +425,7 @@ export const styles = StyleSheet.create({
     padding: 12,
     gap: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.1)",
+    borderBottomColor: C.line,
   },
 
   scanImage: {
@@ -456,7 +458,7 @@ export const styles = StyleSheet.create({
   },
 
   eyebrow: {
-    color: "#99845D",
+    color: C.gold,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.5,
@@ -464,10 +466,9 @@ export const styles = StyleSheet.create({
   },
 
   screenTitle: {
-    color: C.navy,
+    color: C.white,
     fontSize: 34,
     fontWeight: "700",
-    fontFamily: "Georgia",
     marginBottom: 10,
   },
 
@@ -482,7 +483,9 @@ export const styles = StyleSheet.create({
     gap: 12,
     alignItems: "flex-start",
     padding: 16,
-    backgroundColor: C.navy,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.line,
     borderRadius: 16,
     marginTop: 14,
   },
@@ -495,7 +498,7 @@ export const styles = StyleSheet.create({
   },
 
   infoText: {
-    color: "#D0D5D5",
+    color: C.muted,
     fontSize: 11,
     lineHeight: 17,
   },
