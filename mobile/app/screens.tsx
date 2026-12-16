@@ -1,1641 +1,1506 @@
 
-import React, { useEffect, useRef, useState } from "react";
+
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  SafeAreaView,
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
-  Alert,
   Image,
-  ActivityIndicator,
-  TextInput,
+  TouchableOpacity,
+  StatusBar,
+  Alert,
   StyleSheet,
+  BackHandler,
+  ActivityIndicator,
 } from "react-native";
+
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+
+import AppScreen from "./screens";
+import FleetScreen from "./fleet-screen";
+import ProfileDashboard from "./profile-dashboard";
+import { useAuth } from "../auth-context";
+
+import {
+  getConsumerVerificationHistory,
+  getConsumerProductReportCount,
+  ConsumerHistoryRecord,
+} from "../consumer-data";
 
 import {
   C,
+  photos,
+  categories,
+  sections,
   ScanRecord,
   ScreenName,
+  Heading,
+  ActionCard,
   ScanRow,
-  InfoCard,
 } from "./components";
 
-import ScannerScreen from "./scanner-screen";
-import ReportScreen from "./report-screen";
-import ResultsScreen, { ProductInfo } from "./results-screen";
-import HistoryDetailScreen from "./history-detail-screen";
+const tabs: {
+  name: ScreenName;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  {
+    name: "Home",
+    label: "Home",
+    icon: "home-outline",
+    activeIcon: "home",
+  },
+  {
+    name: "History",
+    label: "History",
+    icon: "time-outline",
+    activeIcon: "time",
+  },
+  {
+    name: "Verify",
+    label: "Scan",
+    icon: "scan-outline",
+    activeIcon: "scan",
+  },
+  {
+    name: "Profile",
+    label: "Profile",
+    icon: "person-outline",
+    activeIcon: "person",
+  },
+];
 
-import { detectLocation, ScanLocation } from "./location-service";
-import {
-  verifyBottle,
-  VerificationResponse,
-} from "../verification";
-
-import {
-  captureLocationPhoto,
-  saveScanEvidence,
-} from "../photo-evidence";
-
-import {
-  saveConsumerVerificationHistory,
-  type ConsumerHistoryRecord,
-} from "../consumer-data";
-
-type Props = {
-  screen: ScreenName;
-  records: ScanRecord[];
-  historyRecords: ConsumerHistoryRecord[];
-  onNavigate: (screen: ScreenName) => void;
-  onVerify: (code: string) => void;
-  onReportSubmitted: () => void;
+const screenTitles: Partial<Record<ScreenName, string>> = {
+  History: "Scan history",
+  Verify: "Verify a product",
+  Profile: "My account",
+  Alerts: "Product alerts",
+  Registry: "Product registry",
+  Report: "Report a product",
+  Company: "Company portal",
 };
 
-type Product = {
-  product_name?: string;
-  product_name_en?: string;
-  generic_name?: string;
-  brands?: string;
-  quantity?: string;
-  image_front_url?: string;
-  categories?: string;
-};
+function mapHistoryRecord(record: ConsumerHistoryRecord): ScanRecord {
+  const status = String(
+    record.verification_status || ""
+  ).toUpperCase();
 
-const QR_MARKER = "__VERITY_QR__:";
+  let mappedStatus: ScanRecord["status"] = "UNVERIFIED";
 
-export default function Screens({
-  screen,
-  records,
-  historyRecords,
-  onReportSubmitted,
-}: Props) {
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [locationLoading, setLocationLoading] = useState(false);
+  if (status === "VERIFIED") {
+    mappedStatus = "VERIFIED";
+  } else if (status === "SUSPICIOUS") {
+    mappedStatus = "SUSPICIOUS";
+  }
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [barcode, setBarcode] = useState("");
-  const [qrToken, setQrToken] = useState("");
-
-  const [message, setMessage] = useState("");
-  const [verificationMessage, setVerificationMessage] = useState("");
-  const [locationError, setLocationError] = useState("");
-
-  const [verificationResult, setVerificationResult] =
-    useState<VerificationResponse | null>(null);
-
-  const [scanLocation, setScanLocation] =
-    useState<ScanLocation | null>(null);
-
-  const [locationConfirmed, setLocationConfirmed] = useState(false);
-
-  const [locationPhoto, setLocationPhoto] = useState<string | null>(null);
-  const [locationLabel, setLocationLabel] = useState("");
-  const [photoEvidencePath, setPhotoEvidencePath] = useState<string | null>(null);
-  const [photoLoading, setPhotoLoading] = useState(false);
-
-  const [selectedHistoryRecord, setSelectedHistoryRecord] =
-    useState<ConsumerHistoryRecord | null>(null);
-
-  const locationAttemptedForVerify = useRef(false);
-
-  const reset = () => {
-    setScannerOpen(false);
-    setLoading(false);
-    setVerifying(false);
-    setLocationLoading(false);
-    setProduct(null);
-    setBarcode("");
-    setQrToken("");
-    setMessage("");
-    setVerificationMessage("");
-    setLocationError("");
-    setVerificationResult(null);
-    setScanLocation(null);
-    setLocationConfirmed(false);
-    setLocationPhoto(null);
-    setLocationLabel("");
-    setPhotoEvidencePath(null);
-    setPhotoLoading(false);
+  return {
+    id: record.id,
+    name:
+      record.product_name ||
+      record.brand ||
+      "Unidentified product",
+    category: record.category || "Uncategorised",
+    time: record.created_at
+      ? new Date(record.created_at).toLocaleString()
+      : "Date unavailable",
+    status: mappedStatus,
+    image: photos.hero,
   };
+}
 
-  // STEP 1: Detect the user's location.
-  const prepareLocation = async () => {
-    if (locationLoading) return;
+export default function App() {
+  const [navigation, setNavigation] = useState<ScreenName[]>(["Home"]);
 
-    setLocationLoading(true);
-    setLocationError("");
-    setLocationConfirmed(false);
-    setScanLocation(null);
-    setLocationPhoto(null);
-    setLocationLabel("");
-    setPhotoEvidencePath(null);
+  const [scans, setScans] = useState<ScanRecord[]>([]);
+  const [historyRecords, setHistoryRecords] = useState<ConsumerHistoryRecord[]>([]);
+  const [reportsSubmitted, setReportsSubmitted] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+
+  const {
+    session,
+    profile,
+    loadingProfile,
+    refreshProfile,
+    signOut,
+  } = useAuth();
+
+  const screen = navigation[navigation.length - 1] || "Home";
+
+  const loadConsumerHistory = useCallback(async () => {
+    if (
+      !profile ||
+      profile.role === "manufacturer" ||
+      profile.role === "driver"
+    ) {
+      setHistoryLoading(false);
+      return;
+    }
+
+    setHistoryLoading(true);
+    setHistoryError("");
 
     try {
-      const location = await detectLocation();
-      setScanLocation(location);
+      const records = await getConsumerVerificationHistory();
+
+      setHistoryRecords(records);
+
+      const mappedRecords = records.map(mapHistoryRecord);
+      setScans(mappedRecords);
     } catch (error) {
-      setLocationError(
+      console.error("VERITY history loading error:", error);
+
+      setHistoryError(
         error instanceof Error
           ? error.message
-          : "Could not detect your location. Please try again."
+          : "Unable to load your scan history."
       );
     } finally {
-      setLocationLoading(false);
+      setHistoryLoading(false);
     }
-  };
+  }, [profile?.id, profile?.role]);
 
-  // STEP 2: Capture a photograph of the surroundings.
-  const takeLocationPhoto = async () => {
-    if (!scanLocation) {
-      Alert.alert(
-        "Location required",
-        "Detect your location before taking the photograph."
-      );
+  const loadReportCount = useCallback(async () => {
+    if (
+      !profile ||
+      profile.role === "manufacturer" ||
+      profile.role === "driver"
+    ) {
       return;
     }
-
-    if (photoLoading) return;
-
-    setPhotoLoading(true);
 
     try {
-      const photoUri = await captureLocationPhoto();
-
-      setLocationPhoto(photoUri);
-      setPhotoEvidencePath(null);
+      const count = await getConsumerProductReportCount();
+      setReportsSubmitted(count);
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "";
-
-      if (errorMessage !== "Photo capture was cancelled.") {
-        Alert.alert(
-          "Photo capture failed",
-          errorMessage || "Please try taking the photograph again."
-        );
-      }
-    } finally {
-      setPhotoLoading(false);
+      console.error("VERITY report count loading error:", error);
     }
-  };
+  }, [profile?.id, profile?.role]);
 
-  // Automatically detect location whenever the Verify screen opens.
   useEffect(() => {
-    if (screen !== "Verify") {
-      locationAttemptedForVerify.current = false;
-      return;
+    if (
+      profile &&
+      profile.role !== "manufacturer" &&
+      profile.role !== "driver"
+    ) {
+      void loadConsumerHistory();
+      void loadReportCount();
     }
+  }, [
+    profile?.id,
+    profile?.role,
+    screen,
+    loadConsumerHistory,
+    loadReportCount,
+  ]);
 
-    if (!locationAttemptedForVerify.current) {
-      locationAttemptedForVerify.current = true;
-      void prepareLocation();
-    }
-  }, [screen]);
+  // Navigate while preserving the previous screen.
+  const goTo = (next: ScreenName) => {
+    setNavigation((current) => {
+      if (current[current.length - 1] === next) {
+        return current;
+      }
 
-  // STEP 3: Confirm location and photograph before scanning.
-  const confirmLocationAndScan = () => {
-    if (!scanLocation) {
-      Alert.alert(
-        "Location required",
-        "Detect your location before opening the scanner."
-      );
-      return;
-    }
-
-    if (!locationPhoto) {
-      Alert.alert(
-        "Photograph required",
-        "Please photograph your surroundings before proceeding to product scanning."
-      );
-      return;
-    }
-
-    setLocationConfirmed(true);
-    setLocationError("");
-    setScannerOpen(true);
+      return [...current, next];
+    });
   };
 
-  const openScanner = () => {
-    if (!scanLocation || !locationConfirmed || !locationPhoto) {
-      Alert.alert(
-        "Scan preparation incomplete",
-        "Detect your location, capture a photograph and confirm before scanning."
-      );
-      return;
-    }
-
-    setScannerOpen(true);
+  // Main tabs always return to their own root.
+  const selectTab = (next: ScreenName) => {
+    setNavigation([next]);
   };
 
-  // Display the actual photograph.
-  const locationPhotoPreview = () => {
-    if (!locationPhoto) return null;
+  // Home button always returns to the consumer home screen.
+  const goHome = () => {
+    setNavigation(["Home"]);
+  };
 
-    return (
-      <Image
-        source={{ uri: locationPhoto }}
-        style={styles.locationMapImage}
-        resizeMode="cover"
-      />
+  // Return to the previous screen.
+  const goBack = () => {
+    setNavigation((current) => {
+      if (current.length > 1) {
+        return current.slice(0, -1);
+      }
+
+      if (current[0] !== "Home") {
+        return ["Home"];
+      }
+
+      return current;
+    });
+  };
+
+  // Android physical back button.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (navigation.length > 1) {
+          goBack();
+          return true;
+        }
+
+        if (screen !== "Home") {
+          selectTab("Home");
+          return true;
+        }
+
+        return false;
+      }
+    );
+
+    return () => subscription.remove();
+  }, [navigation, screen]);
+
+  // Sign out with confirmation.
+  const handleSignOut = () => {
+    Alert.alert(
+      "Sign out of VERITY?",
+      "You will need to sign in again to access your account.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Sign out",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await signOut();
+            } catch (error) {
+              Alert.alert(
+                "Sign out failed",
+                error instanceof Error
+                  ? error.message
+                  : "Please try again."
+              );
+            }
+          },
+        },
+      ]
     );
   };
 
-  // STEP 4: Handle barcode and QR scans separately.
-  const handleScan = (code: string) => {
-    const scannedValue = code.trim();
+  // Product information lookup.
+  // OpenFoodFacts information is not proof of authenticity.
+  const handleVerify = async (code: string) => {
+    const barcode = code.trim();
 
-    if (!scannedValue) {
-      setScannerOpen(false);
-      setMessage("The scanner did not return a readable code.");
-      return;
-    }
-
-    // QR credentials are accepted only after barcode identification.
-    if (scannedValue.startsWith(QR_MARKER)) {
-      const capturedQr = scannedValue
-        .slice(QR_MARKER.length)
-        .trim();
-
-      setScannerOpen(false);
-
-      if (!capturedQr) {
-        setMessage("The QR code could not be read. Please try again.");
-        return;
-      }
-
-      if (!barcode) {
-        setMessage(
-          "Scan the product barcode first. Then scan its QR credential."
-        );
-        return;
-      }
-
-      setQrToken(capturedQr);
-      setMessage("QR captured. Checking the VERITY registry...");
-
-      void submitVerification(capturedQr);
-      return;
-    }
-
-    // A normal barcode starts product identification.
-    void lookupProduct(scannedValue);
-  };
-
-  // STEP 5: Retrieve general product information.
-  const lookupProduct = async (code: string) => {
-    const cleanCode = code.trim();
-
-    if (!cleanCode || loading || verifying) return;
-
-    setBarcode(cleanCode);
-    setQrToken("");
-    setVerificationResult(null);
-    setVerificationMessage("");
-    setScannerOpen(false);
-    setLoading(true);
-    setProduct(null);
-    setMessage("");
-
-    try {
-      const response = await fetch(
-        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
-          cleanCode
-        )}.json`
-      );
-
-      if (!response.ok) {
-        throw new Error("Product lookup failed.");
-      }
-
-      const result = await response.json();
-
-      if (result.status === 1 && result.product) {
-        setProduct(result.product);
-
-        setMessage(
-          "Product information found. Review the name, brand and classification against the packaging. Next, scan the individual bottle QR code."
-        );
-      } else {
-        setMessage(
-          "No matching public product record was found. You can still scan the QR credential to check the VERITY registry."
-        );
-      }
-    } catch {
-      setMessage(
-        "Could not retrieve public product information. You can still scan the QR credential to check the VERITY registry."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // STEP 6: Save photograph evidence and verify the product.
-  const submitVerification = async (token: string) => {
-    if (!token.trim() || !barcode.trim()) {
-      setVerificationMessage(
-        "A product barcode and QR credential are required."
-      );
-      return;
-    }
-
-    if (!scanLocation || !locationConfirmed) {
-      setVerificationMessage(
-        "Your scan location has not been confirmed."
-      );
-      return;
-    }
-
-    if (!locationPhoto) {
-      setVerificationMessage(
-        "A photograph of the surroundings is required before verification."
-      );
-      return;
-    }
-
-    if (verifying) return;
-
-    setVerifying(true);
-    setVerificationMessage("");
-    setVerificationResult(null);
-
-    try {
-      let evidencePath = photoEvidencePath;
-
-      if (!evidencePath) {
-        evidencePath = await saveScanEvidence(
-          locationPhoto,
-          barcode.trim(),
-          scanLocation,
-          locationLabel
-        );
-
-        setPhotoEvidencePath(evidencePath);
-      }
-
-      const result = await verifyBottle({
-        qr_token: token.trim(),
-        barcode: barcode.trim(),
-        latitude: scanLocation.latitude,
-        longitude: scanLocation.longitude,
-      });
-
-      setVerificationResult(result);
-
-      // Save the completed verification to this user's history.
-      const historySaved =
-        await saveConsumerVerificationHistory({
-          barcode: barcode.trim(),
-          category: product?.categories ?? null,
-          evidencePhotoPath: evidencePath,
-          result,
-        });
-
-      if (historySaved) {
-        setVerificationMessage(
-          result.note || "Verification completed and saved to your history."
-        );
-      } else {
-        setVerificationMessage(
-          (result.note || "Verification response received.") +
-            " However, this result could not be saved to your history."
-        );
-      }
-    } catch (error) {
-      setVerificationMessage(
-        error instanceof Error
-          ? error.message
-          : "Verification could not be completed."
-      );
-    } finally {
-      setVerifying(false);
-    }
-  };
-
-  // ResultsScreen button opens QR scanning if no token has been scanned.
-  const handleVerify = () => {
     if (!barcode) {
       Alert.alert(
-        "Barcode required",
-        "Scan the product barcode first."
+        "No barcode detected",
+        "Please scan a product barcode and try again."
       );
       return;
     }
 
-    if (!qrToken) {
-      setMessage(
-        "Product identified. Scan the QR credential on the individual bottle to continue."
-      );
-      openScanner();
-      return;
-    }
+    try {
+      const fields = [
+        "code",
+        "product_name",
+        "brands",
+        "quantity",
+        "categories",
+        "ingredients_text",
+        "image_front_url",
+      ].join(",");
 
-    void submitVerification(qrToken);
-  };
+      const url =
+        `https://world.openfoodfacts.org/api/v2/product/` +
+        `${encodeURIComponent(barcode)}.json?fields=${fields}`;
 
-  // Location and photograph evidence shown on the results screen.
-  const locationCard = () => (
-    <View style={styles.locationCard}>
-      <Ionicons
-        name="location-outline"
-        size={22}
-        color={C.gold}
-      />
+      const response = await fetch(url, {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+        },
+      });
 
-      <View style={{ flex: 1 }}>
-        <Text style={styles.locationTitle}>
-          Confirmed scan location
-        </Text>
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
 
-        <Text style={styles.locationPlace}>
-          {scanLocation?.placeName || "Location not recorded"}
-        </Text>
+      const data = await response.json();
 
-        <Text style={styles.locationDetails}>
-          {scanLocation?.locationText || "No location details available"}
-        </Text>
+      if (data.status !== 1 || !data.product) {
+        Alert.alert(
+          "Product not found",
+          "No product matched this barcode. Try scanning it again."
+        );
+        return;
+      }
 
-        {locationLabel.trim() ? (
-          <Text style={styles.locationDetails}>
-            Entered place: {locationLabel.trim()}
-          </Text>
-        ) : null}
+      const product = data.product;
 
-        {locationPhotoPreview()}
-
-        {scanLocation ? (
-          <Text style={styles.accuracyText}>
-            GPS accuracy: approximately {Math.round(scanLocation.accuracy)} metres
-          </Text>
-        ) : null}
-
-        {photoEvidencePath ? (
-          <Text style={styles.photoSuccess}>
-            Surroundings photograph saved to VERITY evidence storage.
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-
-  // Open a saved history record.
-  const openHistoryRecord = (recordId: string) => {
-    const record = historyRecords.find(
-      (item) => item.id === recordId
-    );
-
-    if (!record) {
       Alert.alert(
-        "Record unavailable",
-        "This verification record could not be found in your saved history. Refresh your history and try again."
+        product.product_name || "Product information",
+        [
+          `Brand: ${product.brands || "Brand unavailable"}`,
+          `Barcode: ${product.code || barcode}`,
+          `Quantity: ${product.quantity || "Not listed"}`,
+          `Category: ${product.categories || "Not listed"}`,
+          `Ingredients: ${product.ingredients_text || "Not listed"}`,
+        ].join("\n\n"),
+        [{ text: "Done" }]
       );
-      return;
-    }
+    } catch (error) {
+      console.error("VERITY product lookup failed:", error);
 
-    setSelectedHistoryRecord(record);
+      Alert.alert(
+        "Lookup unavailable",
+        "Unable to retrieve product details. Check your internet connection and try again."
+      );
+    }
   };
 
-  // Show the selected saved record before rendering the normal screen.
-  if (selectedHistoryRecord) {
-    return (
-      <HistoryDetailScreen
-        record={selectedHistoryRecord}
-        onBack={() => setSelectedHistoryRecord(null)}
-      />
-    );
-  }
+  const openHistoryRecord = (_item: ScanRecord) => {
+    selectTab("History");
+  };
 
-  // PRODUCT REPORT SCREEN
-  if (screen === "Report") {
-    return (
-      <ReportScreen onSubmitted={onReportSubmitted} />
-    );
-  }
-
-  // CAMERA SCREEN
-  if (screen === "Verify" && scannerOpen) {
-    return (
-      <ScannerScreen
-        onScan={handleScan}
-        onCancel={() => setScannerOpen(false)}
-      />
-    );
-  }
-
-  // PRODUCT AND VERIFICATION RESULTS
-  if (
-    screen === "Verify" &&
-    (loading || barcode || message || qrToken)
-  ) {
-    const resultProduct: ProductInfo | null = product
-      ? {
-          name:
-            product.product_name ||
-            product.product_name_en ||
-            product.generic_name,
-          brand: product.brands,
-          barcode,
-          image: product.image_front_url,
-          quantity: product.quantity,
-          categories: product.categories,
-        }
-      : null;
-
-    return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        {locationCard()}
-
-        {loading ? (
-          <View style={styles.loading}>
-            <ActivityIndicator size="large" color={C.gold} />
-            <Text style={styles.description}>
-              Retrieving product information...
-            </Text>
-          </View>
-        ) : null}
-
-        {product?.image_front_url ? (
-          <Image
-            source={{ uri: product.image_front_url }}
-            style={styles.productImage}
-            resizeMode="contain"
+  // Home dashboard.
+  const renderHome = () => (
+    <>
+      <View style={styles.brandRow}>
+        <View style={styles.brandMark}>
+          <MaterialCommunityIcons
+            name="hexagon-outline"
+            size={47}
+            color={C.gold}
           />
-        ) : null}
 
-        <ResultsScreen
-          product={resultProduct}
-          barcode={barcode}
-          loading={verifying}
-          message={message}
-          onScanAgain={openScanner}
-          onVerify={handleVerify}
-        />
-
-        <View style={styles.verificationForm}>
-          <Text style={styles.formTitle}>
-            Individual bottle verification
-          </Text>
-
-          <Text style={styles.formDescription}>
-            The barcode identifies the product type. The QR credential
-            identifies the individual bottle in the VERITY registry.
-            Scan the QR code to retrieve its registered serial number.
-          </Text>
-
-          <View style={styles.stepRow}>
-            <Ionicons
-              name="barcode-outline"
-              size={22}
-              color={C.gold}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>
-                Product barcode
-              </Text>
-              <Text style={styles.stepValue}>
-                {barcode || "Not scanned"}
-              </Text>
-            </View>
-            <Ionicons
-              name="checkmark-circle"
-              size={20}
-              color={C.gold}
+          <View style={styles.brandMarkInner}>
+            <MaterialCommunityIcons
+              name="shield-check-outline"
+              size={24}
+              color={C.goldLight}
             />
           </View>
-
-          <View style={styles.stepRow}>
-            <Ionicons
-              name="qr-code-outline"
-              size={22}
-              color={C.gold}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>
-                Individual bottle QR
-              </Text>
-              <Text style={styles.stepValue}>
-                {verificationResult
-                  ? "QR credential processed"
-                  : qrToken
-                  ? "QR captured"
-                  : "Awaiting QR scan"}
-              </Text>
-            </View>
-            {verificationResult ? (
-              <Ionicons
-                name="checkmark-circle"
-                size={20}
-                color={C.gold}
-              />
-            ) : null}
-          </View>
-
-          {!verificationResult ? (
-            <TouchableOpacity
-              style={styles.verifyButton}
-              onPress={openScanner}
-              disabled={verifying || loading}
-            >
-              {verifying ? (
-                <ActivityIndicator color={C.background} />
-              ) : (
-                <>
-                  <Ionicons
-                    name="qr-code-outline"
-                    size={20}
-                    color={C.white}
-                  />
-                  <Text style={styles.verifyButtonText}>
-                    {qrToken ? "Scan QR again" : "Scan bottle QR code"}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          ) : null}
         </View>
 
-        {verificationResult ? (
-          <View style={styles.verificationCard}>
-            <Text style={styles.cardTitle}>
-              VERITY registry response
-            </Text>
-
-            <Text style={styles.resultStatus}>
-              {verificationResult.verification}
-            </Text>
-
-            {verificationResult.product?.brand ? (
-              <Text style={styles.resultLine}>
-                Brand: {verificationResult.product.brand}
-              </Text>
-            ) : null}
-
-            {verificationResult.product?.product_name ? (
-              <Text style={styles.resultLine}>
-                Product: {verificationResult.product.product_name}
-              </Text>
-            ) : null}
-
-            {verificationResult.product?.serial_number ? (
-              <View style={styles.serialPanel}>
-                <Text style={styles.serialLabel}>
-                  REGISTERED SERIAL NUMBER
-                </Text>
-                <Text style={styles.serialNumber}>
-                  {verificationResult.product.serial_number}
-                </Text>
-              </View>
-            ) : null}
-
-            {verificationResult.product?.packaging ? (
-              <Text style={styles.resultLine}>
-                Packaging: {verificationResult.product.packaging}
-              </Text>
-            ) : null}
-
-            {verificationResult.product?.batch_number ? (
-              <Text style={styles.resultLine}>
-                Batch: {verificationResult.product.batch_number}
-              </Text>
-            ) : null}
-
-            <View style={styles.riskPanel}>
-              <Text style={styles.riskTitle}>
-                RISK ASSESSMENT
-              </Text>
-
-              <Text style={styles.riskScore}>
-                {verificationResult.risk_level || "NOT AVAILABLE"}
-                {typeof verificationResult.risk_score === "number"
-                  ? ` · ${verificationResult.risk_score}/100`
-                  : ""}
-              </Text>
-
-              {verificationResult.risk_reasons?.length ? (
-                verificationResult.risk_reasons.map((reason, index) => (
-                  <Text key={index} style={styles.resultLine}>
-                    • {reason}
-                  </Text>
-                ))
-              ) : (
-                <Text style={styles.resultLine}>
-                  No risk reasons were reported by the current assessment.
-                </Text>
-              )}
-            </View>
-
-            {typeof verificationResult.previous_scans_24h === "number" ? (
-              <Text style={styles.resultLine}>
-                Previous scans in 24 hours: {verificationResult.previous_scans_24h}
-              </Text>
-            ) : null}
-
-            <Text style={styles.description}>
-              {verificationMessage}
-            </Text>
-
-            {photoEvidencePath ? (
-              <Text style={styles.photoSuccess}>
-                Photograph evidence has been saved.
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {!verificationResult && verificationMessage ? (
-          <View style={styles.verificationCard}>
-            <Text style={styles.cardTitle}>
-              Verification message
-            </Text>
-            <Text style={styles.description}>
-              {verificationMessage}
-            </Text>
-          </View>
-        ) : null}
-
-        <Text style={styles.disclaimer}>
-          Review the registry response, identifier match and risk assessment
-          alongside the product packaging and the recorded scan location.
-        </Text>
+        <View style={{ flex: 1, marginLeft: 9 }}>
+          <Text style={styles.brandName}>VERITY</Text>
+          <Text style={styles.brandSub}>
+            FOOD AUTHENTICATION
+          </Text>
+        </View>
 
         <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={reset}
+          style={styles.bell}
+          onPress={() => goTo("Alerts")}
+          activeOpacity={0.7}
         >
-          <Text style={styles.secondaryText}>
-            Start a new scan
-          </Text>
+          <Ionicons
+            name="notifications-outline"
+            size={23}
+            color={C.goldLight}
+          />
         </TouchableOpacity>
-      </ScrollView>
-    );
-  }
+      </View>
 
-  // VERIFY / SCAN SCREEN
-  if (screen === "Verify") {
-    return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.eyebrow}>
-          VERITY / PRODUCT CHECK
-        </Text>
+      <View style={styles.hero}>
+        <View style={styles.heroCopy}>
+          <Text style={styles.heroTitle}>Facts first.</Text>
+          <Text style={styles.heroGold}>Always.</Text>
 
-        <Text style={styles.title}>
-          Identify product.
-        </Text>
-
-        <Text style={styles.description}>
-          Detect your location and photograph the surroundings before
-          scanning. You can also enter the exact shop, market, street
-          or landmark to improve VERITY's location data.
-        </Text>
-
-        <View style={styles.card}>
-          <MaterialCommunityIcons
-            name="map-marker-radius-outline"
-            size={44}
-            color={C.gold}
-          />
-
-          <Text style={styles.cardTitle}>
-            Step 1. Confirm your location
+          <Text style={styles.heroDescription}>
+            Check food products against trusted records.
+            Make informed choices about what you buy.
           </Text>
-
-          <Text style={styles.formDescription}>
-            VERITY needs foreground location permission and a
-            sufficiently accurate GPS reading before scanning.
-          </Text>
-
-          {locationLoading ? (
-            <View style={styles.loading}>
-              <ActivityIndicator size="large" color={C.gold} />
-              <Text style={styles.description}>
-                Detecting your location...
-              </Text>
-            </View>
-          ) : null}
-
-          {locationError ? (
-            <Text style={styles.errorText}>
-              {locationError}
-            </Text>
-          ) : null}
-
-          {scanLocation ? (
-            <View style={styles.locationPreview}>
-              <Text style={styles.locationPlace}>
-                {scanLocation.placeName}
-              </Text>
-
-              <Text style={styles.locationDetails}>
-                {scanLocation.locationText}
-              </Text>
-
-              <Text style={styles.accuracyText}>
-                GPS accuracy: approximately {Math.round(scanLocation.accuracy)} metres
-              </Text>
-
-              <Text style={styles.locationDetails}>
-                Captured: {new Date(scanLocation.capturedAt).toLocaleTimeString()}
-              </Text>
-            </View>
-          ) : null}
-
-          <TouchableOpacity
-            style={[
-              styles.secondaryButton,
-              locationLoading && { opacity: 0.6 },
-            ]}
-            onPress={prepareLocation}
-            disabled={locationLoading}
-          >
-            <Text style={styles.secondaryText}>
-              {scanLocation ? "Detect location again" : "Detect my location"}
-            </Text>
-          </TouchableOpacity>
-
-          {scanLocation ? (
-            <View style={styles.photoSection}>
-              <Text style={styles.cardTitle}>
-                Step 2. Photograph your surroundings
-              </Text>
-
-              <Text style={styles.formDescription}>
-                Take a photograph showing the actual surroundings
-                where this product identification is taking place.
-              </Text>
-
-              {locationPhoto ? (
-                <Image
-                  source={{ uri: locationPhoto }}
-                  style={styles.locationPhoto}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={styles.photoPlaceholder}>
-                  <Ionicons
-                    name="camera-outline"
-                    size={38}
-                    color={C.gold}
-                  />
-                  <Text style={styles.photoPlaceholderText}>
-                    No surroundings photograph captured yet.
-                  </Text>
-                </View>
-              )}
-
-              <TouchableOpacity
-                style={styles.primaryButton}
-                onPress={takeLocationPhoto}
-                disabled={photoLoading}
-              >
-                {photoLoading ? (
-                  <ActivityIndicator color={C.white} />
-                ) : (
-                  <Text style={styles.primaryButtonText}>
-                    {locationPhoto
-                      ? "Retake surroundings photo"
-                      : "Take surroundings photo"}
-                  </Text>
-                )}
-              </TouchableOpacity>
-
-              {locationPhoto ? (
-                <>
-                  <Text style={styles.photoSuccess}>
-                    Photograph captured.
-                  </Text>
-
-                  <Text style={styles.formTitle}>
-                    Identify the exact place
-                  </Text>
-
-                  <Text style={styles.formDescription}>
-                    Enter the shop, market, street, supermarket or
-                    landmark where you took this photograph. This
-                    description will be saved with the location evidence.
-                  </Text>
-
-                  <TextInput
-                    value={locationLabel}
-                    onChangeText={setLocationLabel}
-                    placeholder="e.g. Shop 12, Eku Market, Delta State"
-                    placeholderTextColor={C.muted}
-                    style={styles.locationInput}
-                    maxLength={200}
-                    autoCapitalize="words"
-                    returnKeyType="done"
-                  />
-                </>
-              ) : null}
-            </View>
-          ) : null}
-
-          {scanLocation ? (
-            <TouchableOpacity
-              style={[
-                styles.primaryButton,
-                !locationPhoto && { opacity: 0.45 },
-              ]}
-              onPress={confirmLocationAndScan}
-              disabled={!locationPhoto || photoLoading}
-            >
-              <Text style={styles.primaryButtonText}>
-                Confirm location & continue
-              </Text>
-            </TouchableOpacity>
-          ) : null}
         </View>
 
-        <View style={styles.card}>
-          <MaterialCommunityIcons
-            name="barcode-scan"
-            size={44}
-            color={C.gold}
-          />
-
-          <Text style={styles.cardTitle}>
-            Step 3. Scan your product
-          </Text>
-
-          <Text style={styles.description}>
-            First scan the product barcode to identify the product.
-            Then scan its individual QR credential to retrieve its
-            registered serial number.
-          </Text>
-
-          <TouchableOpacity
-            style={[
-              styles.primaryButton,
-              (!locationConfirmed || !locationPhoto) && { opacity: 0.45 },
-            ]}
-            onPress={openScanner}
-            disabled={!locationConfirmed || !locationPhoto}
-          >
-            <Text style={styles.primaryButtonText}>
-              Open camera scanner
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <InfoCard
-          icon="information-circle-outline"
-          title="Identify product"
-          text="Scan the barcode to retrieve available product information, then scan the individual QR credential to obtain the VERITY registry response."
+        <Image
+          source={{ uri: photos.hero }}
+          style={styles.heroImage}
         />
-      </ScrollView>
-    );
-  }
+      </View>
 
-  // HISTORY SCREEN
-  if (screen === "History") {
-    return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
+      <TouchableOpacity
+        style={styles.mainScan}
+        activeOpacity={0.85}
+        onPress={() => goTo("Verify")}
       >
-        <Text style={styles.eyebrow}>
-          YOUR ACTIVITY
-        </Text>
+        <View style={styles.mainScanIcon}>
+          <MaterialCommunityIcons
+            name="line-scan"
+            size={43}
+            color={C.navy}
+          />
+        </View>
 
-        <Text style={styles.title}>
-          Scan history
-        </Text>
+        <View style={{ flex: 1, marginLeft: 14 }}>
+          <Text style={styles.eyebrow}>START HERE</Text>
 
-        {records.length > 0 ? (
-          records.map((record, index) => (
-            <TouchableOpacity
-              key={record.id || index}
-              activeOpacity={0.8}
-              onPress={() => openHistoryRecord(record.id)}
-              style={styles.historyTouchable}
-            >
-              <ScanRow record={record} />
+          <Text style={styles.mainScanTitle}>
+            Verify a product
+          </Text>
 
-              <View style={styles.historyOpenHint}>
-                <Text style={styles.historyOpenText}>
-                  View verification details
-                </Text>
+          <Text style={styles.mainScanSub}>
+            Barcode · QR code · Product code
+          </Text>
+        </View>
 
+        <View style={styles.arrowCircle}>
+          <Ionicons
+            name="arrow-forward"
+            size={23}
+            color={C.navy}
+          />
+        </View>
+      </TouchableOpacity>
+
+      <Heading title="EXPLORE VERITY" />
+
+      <View style={{ paddingHorizontal: 20, marginBottom: 22 }}>
+        {sections.map((section, index) => (
+          <View key={section.screen}>
+            <ActionCard
+              icon={section.icon}
+              title={section.title}
+              subtitle={section.subtitle}
+              onPress={() => goTo(section.screen)}
+            />
+
+            {index === 0 && (
+              <View style={styles.sectionHint}>
                 <Ionicons
-                  name="chevron-forward"
-                  size={17}
-                  color={C.gold}
+                  name="information-circle-outline"
+                  size={15}
+                  color={C.muted}
                 />
-              </View>
-            </TouchableOpacity>
-          ))
-        ) : (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              No scans yet
-            </Text>
 
-            <Text style={styles.description}>
-              Start scanning products to review their available details.
+                <Text style={styles.sectionHintText}>
+                  A product lookup is not proof of authenticity.
+                </Text>
+              </View>
+            )}
+          </View>
+        ))}
+      </View>
+
+      <Heading
+        title="PRODUCT CATEGORIES"
+        action="Browse registry"
+        onPress={() => goTo("Registry")}
+      />
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryList}
+      >
+        {categories.map((item) => (
+          <TouchableOpacity
+            key={item.name}
+            style={styles.categoryCard}
+            activeOpacity={0.8}
+            onPress={() => goTo("Registry")}
+          >
+            <Image
+              source={{ uri: item.image }}
+              style={styles.categoryImage}
+            />
+
+            <View style={styles.categoryShade} />
+
+            <View style={styles.categoryIcon}>
+              <MaterialCommunityIcons
+                name={item.icon as any}
+                size={20}
+                color={C.goldLight}
+              />
+            </View>
+
+            <View style={styles.categoryCopy}>
+              <Text style={styles.categoryName}>
+                {item.name}
+              </Text>
+
+              <Text style={styles.categorySub}>
+                {item.sub}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      <Heading
+        title="RECENT ACTIVITY"
+        action="View history"
+        onPress={() => selectTab("History")}
+      />
+
+      <View style={styles.recentCard}>
+        {historyLoading ? (
+          <View style={styles.historyMessage}>
+            <ActivityIndicator
+              size="small"
+              color={C.gold}
+            />
+            <Text style={styles.demoNote}>
+              Loading your scan history...
             </Text>
           </View>
+        ) : historyError ? (
+          <View style={styles.historyMessage}>
+            <Text style={styles.demoNote}>
+              {historyError}
+            </Text>
+
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => void loadConsumerHistory()}
+            >
+              <Text style={styles.retryButtonText}>
+                Try again
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : scans.length > 0 ? (
+          <>
+            {scans.slice(0, 3).map((item) => (
+              <ScanRow
+                key={item.id}
+                item={item}
+                onPress={() => openHistoryRecord(item)}
+              />
+            ))}
+          </>
+        ) : (
+          <Text style={styles.demoNote}>
+            You have no completed product verifications yet.
+            Your real verification records will appear here.
+          </Text>
         )}
-      </ScrollView>
-    );
-  }
+      </View>
 
-  // PROFILE SCREEN
-  if (screen === "Profile") {
-    return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
-      >
-        <Text style={styles.eyebrow}>YOUR ACCOUNT</Text>
-        <Text style={styles.title}>Profile</Text>
-
-        <InfoCard
-          icon="shield-checkmark-outline"
-          title="VERITY"
-          text="Review available product records and verification results."
+      <View style={styles.mission}>
+        <MaterialCommunityIcons
+          name="shield-check-outline"
+          size={39}
+          color={C.gold}
         />
-      </ScrollView>
-    );
-  }
 
-  // ALERTS SCREEN
-  if (screen === "Alerts") {
-    return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.missionTitle}>
+            Trust backed by evidence.
+          </Text>
+
+          <Text style={styles.missionText}>
+            VERITY is designed to compare product information
+            with trusted records and flag inconsistencies for
+            investigation.
+          </Text>
+        </View>
+      </View>
+
+      <TouchableOpacity
+        style={styles.companyLink}
+        onPress={() => goTo("Company")}
       >
-        <Text style={styles.eyebrow}>PRODUCT SAFETY</Text>
-        <Text style={styles.title}>Alerts</Text>
-
-        <InfoCard
-          icon="notifications-outline"
-          title="Product alerts"
-          text="Published product alerts will appear here."
+        <MaterialCommunityIcons
+          name="domain"
+          size={23}
+          color={C.goldLight}
         />
-      </ScrollView>
-    );
-  }
 
-  // PRODUCT REGISTRY SCREEN
-  if (screen === "Registry") {
+        <View style={{ flex: 1 }}>
+          <Text style={styles.companyTitle}>
+            For food and FMCG companies
+          </Text>
+
+          <Text style={styles.companySubtitle}>
+            Open the secure company portal
+          </Text>
+        </View>
+
+        <Ionicons
+          name="arrow-forward"
+          size={19}
+          color={C.goldLight}
+        />
+      </TouchableOpacity>
+    </>
+  );
+
+  // Wait for the user's role to load before choosing a dashboard.
+  if (loadingProfile) {
     return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
-      >
-        <Text style={styles.eyebrow}>
-          VERITY / PRODUCT DATABASE
-        </Text>
+      <SafeAreaView style={styles.safe}>
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={C.bg}
+        />
 
-        <Text style={styles.title}>
-          Product Registry
-        </Text>
-
-        <Text style={styles.description}>
-          Explore product identification and registration information.
-          Product registration data is checked against the VERITY
-          verification service.
-        </Text>
-
-        <View style={styles.card}>
-          <MaterialCommunityIcons
-            name="database-search-outline"
-            size={42}
+        <View style={styles.center}>
+          <ActivityIndicator
+            size="large"
             color={C.gold}
           />
 
-          <Text style={styles.cardTitle}>
-            Check a product
+          <Text style={styles.loadingText}>
+            Loading your VERITY account...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Only authorised fleet roles enter the fleet dashboard.
+  if (
+    profile?.role === "manufacturer" ||
+    profile?.role === "driver"
+  ) {
+    return <FleetScreen />;
+  }
+
+  // A missing profile is an account issue.
+  if (!profile) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={C.bg}
+        />
+
+        <View style={styles.accountError}>
+          <MaterialCommunityIcons
+            name="account-alert-outline"
+            size={55}
+            color={C.gold}
+          />
+
+          <Text style={styles.errorTitle}>
+            Account profile unavailable
           </Text>
 
-          <Text style={styles.description}>
-            Scan a product barcode to retrieve available product
-            information and then scan its individual QR credential.
+          <Text style={styles.errorDescription}>
+            Your account is signed in, but VERITY could not
+            retrieve your profile. Please try again.
           </Text>
 
           <TouchableOpacity
             style={styles.primaryButton}
-            onPress={reset}
+            onPress={refreshProfile}
           >
             <Text style={styles.primaryButtonText}>
-              Use the Verify tab to scan
+              Retry profile loading
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.errorSignOut}
+            onPress={handleSignOut}
+          >
+            <Text style={styles.errorSignOutText}>
+              Sign out
             </Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </SafeAreaView>
     );
   }
 
-  // COMPANY PORTAL SCREEN
-  if (screen === "Company") {
-    return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
-      >
-        <Text style={styles.eyebrow}>
-          VERITY / BUSINESS SOLUTIONS
-        </Text>
+  // Consumer profile dashboard.
+  const renderProfile = () => (
+    <ProfileDashboard
+      historyRecords={historyRecords}
+      fullName={profile.full_name || "VERITY User"}
+      email={session?.user?.email || ""}
+      role={profile.role}
+      reportsSubmitted={reportsSubmitted}
+      onSignOut={handleSignOut}
+    />
+  );
 
-        <Text style={styles.title}>
-          Company Portal
-        </Text>
+  const isHome = screen === "Home";
+  const isProfile = screen === "Profile";
 
-        <Text style={styles.description}>
-          A dedicated space for food manufacturers and authorised
-          brand representatives to manage product verification.
-        </Text>
-
-        <View style={styles.card}>
-          <MaterialCommunityIcons
-            name="domain"
-            size={42}
-            color={C.gold}
-          />
-
-          <Text style={styles.cardTitle}>
-            Manufacturer dashboard
-          </Text>
-
-          <Text style={styles.description}>
-            Manufacturer accounts access their dedicated dashboard
-            after signing in with an authorised account.
-          </Text>
-        </View>
-
-        <InfoCard
-          icon="shield-checkmark-outline"
-          title="Authorised access"
-          text="Manufacturer access is controlled by VERITY account roles."
-        />
-      </ScrollView>
-    );
-  }
-
-  // HOME FALLBACK
   return (
-    <ScrollView
-      style={styles.page}
-      contentContainerStyle={styles.content}
-    >
-      <Text style={styles.eyebrow}>
-        VERITY / PRODUCT INTELLIGENCE
-      </Text>
+    <SafeAreaView style={styles.safe}>
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor={C.bg}
+      />
 
-      <Text style={styles.title}>
-        Look closer.
-      </Text>
+      {/* Consistent header on every non-home screen. */}
+      {!isHome && (
+        <View style={styles.screenHeader}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={goBack}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={22}
+              color={C.goldLight}
+            />
+          </TouchableOpacity>
 
-      <Text style={styles.description}>
-        Review food product information and check available
-        verification records before you buy.
-      </Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerEyebrow}>
+              VERITY
+            </Text>
 
-      <View style={styles.hero}>
-        <MaterialCommunityIcons
-          name="barcode-scan"
-          size={48}
-          color={C.gold}
-        />
+            <Text style={styles.headerTitle}>
+              {screenTitles[screen] || screen}
+            </Text>
+          </View>
 
-        <Text style={styles.heroTitle}>
-          Know what you're checking.
-        </Text>
+          <TouchableOpacity
+            style={styles.headerHome}
+            onPress={goHome}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="home-outline"
+              size={21}
+              color={C.goldLight}
+            />
+          </TouchableOpacity>
+        </View>
+      )}
 
-        <Text style={styles.description}>
-          Scan a product barcode, review its details, and
-          check the individual bottle's QR credential against
-          the VERITY registry.
-        </Text>
+      {/* Main screen content. */}
+      {isHome ? (
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.homePage}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {renderHome()}
+          <View style={{ height: 24 }} />
+        </ScrollView>
+      ) : isProfile ? (
+        renderProfile()
+      ) : (
+        <View style={{ flex: 1 }}>
+          <AppScreen
+            screen={screen}
+            records={scans}
+            historyRecords={historyRecords}
+            onNavigate={goTo}
+            onVerify={handleVerify}
+            onReportSubmitted={() => {
+              void loadReportCount();
+            }}
+          />
+        </View>
+      )}
 
-        <Text style={styles.primaryButtonText}>
-          Use the Verify tab to start scanning.
-        </Text>
+      {/* Persistent bottom navigation. */}
+      <View style={styles.bottomNav}>
+        {tabs.map((tab) => {
+          const active = screen === tab.name;
+          const isScan = tab.name === "Verify";
+
+          return (
+            <TouchableOpacity
+              key={tab.name}
+              style={styles.navItem}
+              activeOpacity={0.75}
+              onPress={() => {
+                selectTab(tab.name);
+
+                if (tab.name === "History") {
+                  void loadConsumerHistory();
+                }
+
+                if (tab.name === "Profile") {
+                  void loadReportCount();
+                }
+              }}
+            >
+              <View
+                style={[
+                  styles.navIconWrap,
+                  isScan && styles.scanTabIcon,
+                  active && !isScan && styles.activeNavIcon,
+                ]}
+              >
+                <Ionicons
+                  name={active ? tab.activeIcon : tab.icon}
+                  size={isScan ? 27 : 22}
+                  color={
+                    isScan
+                      ? C.navy
+                      : active
+                        ? C.goldLight
+                        : "#8C9AA3"
+                  }
+                />
+              </View>
+
+              <Text
+                style={[
+                  styles.navLabel,
+                  active && styles.navLabelActive,
+                ]}
+              >
+                {tab.label}
+              </Text>
+
+              {active && (
+                <View style={styles.activeIndicator} />
+              )}
+            </TouchableOpacity>
+          );
+        })}
       </View>
-
-      <Text style={styles.sectionTitle}>
-        How it works
-      </Text>
-
-      <InfoCard
-        icon="scan-outline"
-        title="01. Locate"
-        text="Detect and confirm your GPS location before scanning."
-      />
-
-      <InfoCard
-        icon="barcode-outline"
-        title="02. Identify"
-        text="Scan the product barcode and review its available information."
-      />
-
-      <InfoCard
-        icon="qr-code-outline"
-        title="03. Check the QR credential"
-        text="Scan the individual QR credential to retrieve its registered serial number."
-      />
-
-      <InfoCard
-        icon="shield-checkmark-outline"
-        title="04. Review"
-        text="Review the registry response and risk assessment."
-      />
-    </ScrollView>
+    </SafeAreaView>
   );
 }
 
-// SCREEN STYLES
 const styles = StyleSheet.create({
-  page: {
+  safe: {
     flex: 1,
-    backgroundColor: C.background,
+    backgroundColor: C.bg,
   },
 
-  content: {
-    padding: 22,
-    paddingBottom: 40,
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 25,
   },
 
-  eyebrow: {
-    fontSize: 11,
+  loadingText: {
+    color: C.white,
+    fontSize: 13,
+    marginTop: 15,
+  },
+
+  homePage: {
+    paddingTop: 15,
+    paddingBottom: 12,
+  },
+
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 22,
+    marginBottom: 20,
+  },
+
+  brandMark: {
+    width: 53,
+    height: 56,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  brandMarkInner: {
+    position: "absolute",
+  },
+
+  brandName: {
+    fontSize: 29,
+    letterSpacing: 7,
     fontWeight: "700",
-    letterSpacing: 2,
-    color: C.muted,
-    marginBottom: 12,
+    color: C.white,
   },
 
-  title: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: C.text,
-    marginBottom: 12,
+  brandSub: {
+    fontSize: 9,
+    letterSpacing: 1.5,
+    color: C.gold,
+    marginTop: 3,
   },
 
-  description: {
-    fontSize: 14,
-    lineHeight: 22,
-    color: C.muted,
-    marginTop: 8,
-    marginBottom: 18,
-  },
-
-  card: {
-    padding: 22,
-    borderRadius: 22,
+  bell: {
+    width: 45,
+    height: 45,
+    borderRadius: 15,
     backgroundColor: C.card,
-    marginBottom: 18,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: C.line,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   hero: {
-    padding: 22,
-    borderRadius: 24,
-    backgroundColor: C.card,
+    minHeight: 255,
+    marginHorizontal: 20,
+    marginBottom: 17,
+    padding: 20,
+    justifyContent: "center",
+    overflow: "hidden",
+    backgroundColor: "#111D26",
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: C.border,
-    marginTop: 10,
-    marginBottom: 28,
+    borderColor: "#2B3B45",
+  },
+
+  heroCopy: {
+    width: "78%",
+    zIndex: 2,
+    paddingTop: 8,
   },
 
   heroTitle: {
-    fontSize: 23,
+    fontSize: 40,
     fontWeight: "800",
-    color: C.text,
-    marginTop: 18,
-  },
-
-  primaryButton: {
-    minHeight: 52,
-    borderRadius: 15,
-    backgroundColor: C.navy,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-    marginTop: 8,
-  },
-
-  primaryButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
+    letterSpacing: -1.7,
     color: C.white,
+    lineHeight: 46,
   },
 
-  secondaryButton: {
-    minHeight: 48,
-    borderRadius: 15,
-    backgroundColor: C.card,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 12,
+  heroGold: {
+    fontSize: 40,
+    fontWeight: "800",
+    letterSpacing: -1.5,
+    color: C.goldLight,
+    lineHeight: 45,
   },
 
-  secondaryText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: C.text,
-  },
-
-  loading: {
-    padding: 24,
-    alignItems: "center",
-    gap: 14,
-  },
-
-  productImage: {
-    width: "100%",
-    height: 200,
-    borderRadius: 16,
-    backgroundColor: C.white,
-    marginBottom: 18,
-  },
-
-  locationCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    padding: 16,
-    borderRadius: 18,
-    backgroundColor: C.card,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-
-  locationTitle: {
+  heroDescription: {
     fontSize: 13,
-    fontWeight: "700",
-    color: C.text,
+    lineHeight: 21,
+    color: "#C0CBD0",
+    marginTop: 14,
+    maxWidth: 265,
+  },
+
+  heroImage: {
+    position: "absolute",
+    right: -30,
+    bottom: 0,
+    width: "58%",
+    height: 190,
+    opacity: 0.18,
+    borderRadius: 70,
+  },
+
+  mainScan: {
+    marginHorizontal: 20,
+    backgroundColor: "#172833",
+    borderWidth: 1,
+    borderColor: "#3A4B54",
+    borderRadius: 20,
+    padding: 15,
+    minHeight: 126,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 25,
+    elevation: 5,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+  },
+
+  mainScanIcon: {
+    width: 67,
+    height: 74,
+    borderRadius: 19,
+    backgroundColor: C.gold,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  eyebrow: {
+    color: C.goldLight,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.5,
     marginBottom: 6,
   },
 
-  locationPlace: {
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: "600",
-    color: C.text,
+  mainScanTitle: {
+    color: C.white,
+    fontSize: 18,
+    fontWeight: "800",
     marginBottom: 5,
   },
 
-  locationDetails: {
-    fontSize: 12,
-    lineHeight: 19,
-    color: C.muted,
+  mainScanSub: {
+    color: "#C0CBD0",
+    fontSize: 10,
+    lineHeight: 16,
   },
 
-  accuracyText: {
-    fontSize: 12,
-    lineHeight: 19,
-    color: C.gold,
-    fontWeight: "700",
-    marginTop: 7,
-  },
-
-  locationMapImage: {
-    width: "100%",
-    height: 180,
-    borderRadius: 13,
-    marginTop: 12,
-    backgroundColor: C.background,
-  },
-
-  locationPreview: {
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: C.background,
-    marginTop: 12,
-  },
-
-  photoSection: {
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: C.background,
-    marginTop: 14,
-  },
-
-  locationPhoto: {
-    width: "100%",
-    height: 200,
-    borderRadius: 14,
-    marginTop: 12,
-  },
-
-  photoPlaceholder: {
-    minHeight: 130,
-    borderRadius: 14,
-    backgroundColor: C.card,
-    alignItems: "center",
+  arrowCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 22,
+    backgroundColor: C.goldLight,
     justifyContent: "center",
-    padding: 18,
-    marginTop: 12,
+    alignItems: "center",
+    marginLeft: 6,
   },
 
-  photoPlaceholderText: {
-    fontSize: 12,
-    color: C.muted,
-    textAlign: "center",
-    marginTop: 10,
-  },
-
-  photoSuccess: {
-    fontSize: 12,
-    color: C.gold,
-    fontWeight: "700",
-    marginTop: 10,
-    lineHeight: 18,
-  },
-
-  errorText: {
-    color: "#B45353",
-    fontSize: 13,
-    lineHeight: 20,
-    marginTop: 12,
-  },
-
-  locationInput: {
-    minHeight: 52,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    color: C.text,
-    backgroundColor: C.card,
-    fontSize: 14,
-    marginTop: 8,
-  },
-
-  verificationForm: {
-    padding: 20,
-    borderRadius: 20,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginTop: 18,
-  },
-
-  formTitle: {
-    fontSize: 19,
-    fontWeight: "800",
-    color: C.text,
-    marginTop: 16,
-  },
-
-  formDescription: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: C.muted,
-    marginTop: 8,
-    marginBottom: 18,
-  },
-
-  stepRow: {
+  sectionHint: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 13,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-  },
-
-  stepTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: C.text,
-  },
-
-  stepValue: {
-    fontSize: 12,
-    color: C.muted,
-    marginTop: 4,
-  },
-
-  verifyButton: {
-    minHeight: 52,
-    borderRadius: 14,
-    backgroundColor: C.navy,
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 20,
-  },
-
-  verifyButtonText: {
-    color: C.white,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-
-  verificationCard: {
-    padding: 18,
-    borderRadius: 18,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginTop: 18,
-  },
-
-  resultStatus: {
-    fontSize: 21,
-    fontWeight: "800",
-    color: C.gold,
-    marginTop: 12,
-    marginBottom: 14,
-  },
-
-  resultLine: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: C.text,
-    marginTop: 7,
-  },
-
-  serialPanel: {
-    padding: 15,
-    borderRadius: 13,
-    backgroundColor: C.background,
-    marginTop: 15,
+    gap: 6,
+    marginTop: -1,
     marginBottom: 12,
+    paddingHorizontal: 3,
   },
 
-  serialLabel: {
+  sectionHintText: {
     fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.2,
     color: C.muted,
+    flex: 1,
   },
 
-  serialNumber: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: C.text,
-    marginTop: 8,
+  categoryList: {
+    paddingLeft: 20,
+    paddingRight: 10,
+    gap: 9,
+    marginBottom: 22,
   },
 
-  riskPanel: {
-    padding: 15,
-    borderRadius: 13,
-    backgroundColor: C.background,
-    marginTop: 18,
-  },
-
-  riskTitle: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-    color: C.muted,
-  },
-
-  riskScore: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: C.gold,
-    marginTop: 8,
-  },
-
-  disclaimer: {
-    color: C.muted,
-    fontSize: 12,
-    lineHeight: 19,
-    textAlign: "center",
-    marginTop: 18,
-  },
-
-  historyTouchable: {
-    marginBottom: 13,
+  categoryCard: {
+    width: 130,
+    height: 190,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.line,
     borderRadius: 16,
     overflow: "hidden",
   },
 
-  historyOpenHint: {
+  categoryImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: undefined,
+    height: undefined,
+  },
+
+  categoryShade: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(5,14,19,0.65)",
+  },
+
+  categoryIcon: {
+    position: "absolute",
+    left: 12,
+    bottom: 68,
+    width: 35,
+    height: 35,
+    borderRadius: 18,
+    borderColor: C.gold,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(10,20,25,0.75)",
+  },
+
+  categoryCopy: {
+    position: "absolute",
+    bottom: 12,
+    left: 12,
+    right: 8,
+  },
+
+  categoryName: {
+    color: C.white,
+    fontSize: 11,
+    fontWeight: "800",
+    marginBottom: 5,
+  },
+
+  categorySub: {
+    color: "#D0D8DC",
+    fontSize: 9,
+    lineHeight: 14,
+  },
+
+  recentCard: {
     backgroundColor: C.card,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-    paddingHorizontal: 15,
-    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 18,
+    marginHorizontal: 20,
+    overflow: "hidden",
+    marginBottom: 18,
+  },
+
+  demoNote: {
+    color: "#C0CBD0",
+    fontSize: 10,
+    lineHeight: 15,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+  },
+
+  historyMessage: {
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+
+  retryButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    marginBottom: 10,
+    borderRadius: 10,
+    backgroundColor: C.gold,
+  },
+
+  retryButtonText: {
+    color: C.navy,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+
+  mission: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+    padding: 15,
+    backgroundColor: C.card,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.line,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
   },
 
-  historyOpenText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: C.gold,
-  },
-
-  sectionTitle: {
-    fontSize: 19,
+  missionTitle: {
+    color: C.white,
+    fontSize: 13,
     fontWeight: "800",
-    color: C.text,
-    marginBottom: 16,
+    marginBottom: 6,
+  },
+
+  missionText: {
+    color: C.muted,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+
+  companyLink: {
+    marginHorizontal: 20,
+    padding: 16,
+    backgroundColor: "#172833",
+    borderWidth: 1,
+    borderColor: "#354650",
+    borderRadius: 17,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+
+  companyTitle: {
+    color: C.white,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+
+  companySubtitle: {
+    color: "#C0CBD0",
+    fontSize: 10,
+    marginTop: 5,
+  },
+
+  // Consumer screen header.
+  screenHeader: {
+    minHeight: 70,
+    paddingHorizontal: 17,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: C.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+  },
+
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: C.card,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+
+  headerEyebrow: {
+    color: C.gold,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 2,
+    marginBottom: 3,
+  },
+
+  headerTitle: {
+    color: C.white,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+
+  headerHome: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: C.card,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+
+  screenBody: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+
+  screenContent: {
+    padding: 20,
+    paddingBottom: 35,
+  },
+
+  // Profile shared styles.
+  profileCard: {
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 22,
+    padding: 23,
+    alignItems: "center",
+    marginBottom: 25,
+  },
+
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 40,
+    backgroundColor: C.navy2,
+    borderWidth: 1,
+    borderColor: C.gold,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+
+  profileName: {
+    color: C.white,
+    fontSize: 21,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+
+  profileEmail: {
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 7,
+    textAlign: "center",
+  },
+
+  accountType: {
+    width: "100%",
+    backgroundColor: C.navy2,
+    borderRadius: 13,
+    padding: 13,
+    marginTop: 20,
+  },
+
+  accountTypeLabel: {
+    color: C.goldLight,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+  },
+
+  accountTypeValue: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: "800",
+    textTransform: "capitalize",
+    marginTop: 5,
+  },
+
+  profileSectionTitle: {
+    color: C.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    marginBottom: 11,
+  },
+
+  settingsCard: {
+    backgroundColor: C.card,
+    borderRadius: 17,
+    paddingHorizontal: 15,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+
+  settingsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 16,
+    gap: 12,
+  },
+
+  settingsIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: C.navy2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  settingsTitle: {
+    color: C.white,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  settingsDescription: {
+    color: C.muted,
+    fontSize: 11,
+    lineHeight: 17,
+    marginTop: 4,
+  },
+
+  settingsDivider: {
+    height: 1,
+    backgroundColor: C.line,
+  },
+
+  signOutButton: {
+    minHeight: 55,
+    backgroundColor: "#172833",
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 15,
+    marginTop: 22,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+
+  signOutButtonText: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+
+  versionText: {
+    color: C.muted,
+    fontSize: 9,
+    letterSpacing: 1.4,
+    textAlign: "center",
+    marginTop: 25,
+  },
+
+  // Profile error state.
+  accountError: {
+    flex: 1,
+    padding: 28,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  errorTitle: {
+    color: C.white,
+    fontSize: 21,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 20,
+  },
+
+  errorDescription: {
+    color: C.muted,
+    fontSize: 13,
+    lineHeight: 21,
+    textAlign: "center",
+    marginTop: 10,
+  },
+
+  primaryButton: {
+    width: "100%",
+    minHeight: 52,
+    backgroundColor: C.gold,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 25,
+  },
+
+  primaryButtonText: {
+    color: C.navy,
+    fontWeight: "800",
+    fontSize: 13,
+  },
+
+  errorSignOut: {
+    padding: 15,
+    marginTop: 8,
+  },
+
+  errorSignOutText: {
+    color: C.goldLight,
+    fontWeight: "700",
+  },
+
+  // Bottom navigation.
+  bottomNav: {
+    minHeight: 70,
+    backgroundColor: C.navy,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingHorizontal: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+
+  navItem: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 59,
+  },
+
+  navIconWrap: {
+    width: 42,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 13,
+  },
+
+  activeNavIcon: {
+    backgroundColor: "#263842",
+  },
+
+  scanTabIcon: {
+    width: 51,
+    height: 51,
+    borderRadius: 27,
+    backgroundColor: C.gold,
+    marginTop: -22,
+    borderWidth: 4,
+    borderColor: C.bg,
+  },
+
+  navLabel: {
+    color: "#8C9AA3",
+    fontSize: 10,
+    marginTop: 3,
+  },
+
+  navLabelActive: {
+    color: C.goldLight,
+    fontWeight: "800",
+  },
+
+  activeIndicator: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: C.gold,
+    marginTop: 3,
   },
 });
