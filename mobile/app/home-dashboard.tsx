@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   View,
@@ -13,7 +12,6 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import {
   C,
-  photos,
   categories,
   sections,
   ScanRecord,
@@ -39,7 +37,12 @@ export default function HomeDashboard({
   onHistoryRecord,
 }: Props) {
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.contentContainer}
+      showsVerticalScrollIndicator={false}
+      nestedScrollEnabled
+    >
       {/* TOP BRAND HEADER */}
       <View style={styles.topBar}>
         <View style={styles.brand}>
@@ -262,6 +265,7 @@ export default function HomeDashboard({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.categoryList}
+        nestedScrollEnabled
       >
         {categories.map((item) => (
           <TouchableOpacity
@@ -443,15 +447,19 @@ export default function HomeDashboard({
       <Text style={styles.footer}>
         VERITY · FOOD INTELLIGENCE
       </Text>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+
+  contentContainer: {
     paddingTop: 12,
     paddingBottom: 22,
-    backgroundColor: C.bg,
   },
 
   topBar: {
