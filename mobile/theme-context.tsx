@@ -74,7 +74,7 @@ const themes = {
   },
 };
 
-type ThemeColors = typeof themes.dark;
+type ThemeColors = (typeof themes)[keyof typeof themes];
 
 type ThemeContextValue = {
   mode: ThemeMode;
