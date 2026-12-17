@@ -14,12 +14,13 @@ import {
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import {
-  C,
   ScanRecord,
   ScreenName,
   ScanRow,
   InfoCard,
 } from "./components";
+
+import { useTheme } from "../theme-context";
 
 import ScannerScreen from "./scanner-screen";
 import ReportScreen from "./report-screen";
@@ -84,6 +85,9 @@ export default function Screens({
   onNavigate,
   onReportSubmitted,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const [scannerOpen, setScannerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -556,7 +560,7 @@ export default function Screens({
       <Ionicons
         name="location-outline"
         size={22}
-        color={C.gold}
+        color={colors.gold}
       />
 
       <View style={{ flex: 1 }}>
@@ -595,6 +599,8 @@ export default function Screens({
       </View>
     </View>
   );
+
+
 
   // OPEN HISTORY RECORD
   const openHistoryRecord = (recordId: string) => {
@@ -676,7 +682,7 @@ export default function Screens({
           <View style={styles.loading}>
             <ActivityIndicator
               size="large"
-              color={C.gold}
+              color={colors.gold}
             />
 
             <Text style={styles.description}>
@@ -727,7 +733,7 @@ export default function Screens({
           <MaterialCommunityIcons
             name="map-marker-radius-outline"
             size={44}
-            color={C.gold}
+            color={colors.gold}
           />
 
           <Text style={styles.cardTitle}>
@@ -743,7 +749,7 @@ export default function Screens({
             <View style={styles.loading}>
               <ActivityIndicator
                 size="large"
-                color={C.gold}
+                color={colors.gold}
               />
 
               <Text style={styles.description}>
@@ -819,7 +825,7 @@ export default function Screens({
                   <Ionicons
                     name="camera-outline"
                     size={38}
-                    color={C.gold}
+                    color={colors.gold}
                   />
 
                   <Text style={styles.photoPlaceholderText}>
@@ -834,7 +840,7 @@ export default function Screens({
                 disabled={photoLoading}
               >
                 {photoLoading ? (
-                  <ActivityIndicator color={C.white} />
+                  <ActivityIndicator color={colors.white} />
                 ) : (
                   <Text style={styles.primaryButtonText}>
                     {locationPhoto
@@ -864,7 +870,7 @@ export default function Screens({
                     value={locationLabel}
                     onChangeText={setLocationLabel}
                     placeholder="e.g. Shop 12, Eku Market, Delta State"
-                    placeholderTextColor={C.muted}
+                    placeholderTextColor={colors.muted}
                     style={styles.locationInput}
                     maxLength={200}
                     autoCapitalize="words"
@@ -895,7 +901,7 @@ export default function Screens({
           <MaterialCommunityIcons
             name="barcode-scan"
             size={44}
-            color={C.gold}
+            color={colors.gold}
           />
 
           <Text style={styles.cardTitle}>
@@ -966,7 +972,7 @@ export default function Screens({
                 <Ionicons
                   name="chevron-forward"
                   size={17}
-                  color={C.gold}
+                  color={colors.gold}
                 />
               </View>
             </TouchableOpacity>
@@ -1060,14 +1066,14 @@ export default function Screens({
           <Ionicons
             name="search-outline"
             size={20}
-            color={C.muted}
+            color={colors.muted}
           />
 
           <TextInput
             value={registrySearch}
             onChangeText={setRegistrySearch}
             placeholder="Search brand, product or barcode"
-            placeholderTextColor={C.muted}
+            placeholderTextColor={colors.muted}
             style={styles.registrySearch}
             autoCapitalize="none"
             autoCorrect={false}
@@ -1080,7 +1086,7 @@ export default function Screens({
               <Ionicons
                 name="close-circle"
                 size={19}
-                color={C.muted}
+                color={colors.muted}
               />
             </TouchableOpacity>
           ) : null}
@@ -1090,7 +1096,7 @@ export default function Screens({
           <View style={styles.loading}>
             <ActivityIndicator
               size="large"
-              color={C.gold}
+              color={colors.gold}
             />
 
             <Text style={styles.description}>
@@ -1102,7 +1108,7 @@ export default function Screens({
             <Ionicons
               name="alert-circle-outline"
               size={32}
-              color={C.gold}
+              color={colors.gold}
             />
 
             <Text style={styles.cardTitle}>
@@ -1139,7 +1145,7 @@ export default function Screens({
                     <MaterialCommunityIcons
                       name="package-variant-closed"
                       size={23}
-                      color={C.gold}
+                      color={colors.gold}
                     />
                   </View>
 
@@ -1193,8 +1199,11 @@ export default function Screens({
           <MaterialCommunityIcons
             name="shield-check-outline"
             size={35}
-            color={C.gold}
+            color={colors.gold}
           />
+
+
+
 
           <Text style={styles.cardTitle}>
             Verify an individual product
@@ -1243,7 +1252,7 @@ export default function Screens({
           <MaterialCommunityIcons
             name="domain"
             size={42}
-            color={C.gold}
+            color={colors.gold}
           />
 
           <Text style={styles.cardTitle}>
@@ -1288,7 +1297,7 @@ export default function Screens({
         <MaterialCommunityIcons
           name="barcode-scan"
           size={48}
-          color={C.gold}
+          color={colors.gold}
         />
 
         <Text style={styles.heroTitle}>
@@ -1342,10 +1351,10 @@ export default function Screens({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ReturnType<typeof useTheme>["colors"]) => StyleSheet.create({
   page: {
     flex: 1,
-    backgroundColor: C.background,
+    backgroundColor: colors.background,
   },
 
   content: {
@@ -1357,21 +1366,21 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 2,
-    color: C.muted,
+    color: colors.muted,
     marginBottom: 12,
   },
 
   title: {
     fontSize: 30,
     fontWeight: "800",
-    color: C.text,
+    color: colors.text,
     marginBottom: 12,
   },
 
   description: {
     fontSize: 14,
     lineHeight: 22,
-    color: C.muted,
+    color: colors.muted,
     marginTop: 8,
     marginBottom: 18,
   },
@@ -1379,16 +1388,16 @@ const styles = StyleSheet.create({
   card: {
     padding: 22,
     borderRadius: 22,
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
   },
 
   cardTitle: {
     fontSize: 16,
     fontWeight: "800",
-    color: C.text,
+    color: colors.text,
     marginTop: 13,
     marginBottom: 8,
   },
@@ -1396,9 +1405,9 @@ const styles = StyleSheet.create({
   hero: {
     padding: 22,
     borderRadius: 24,
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
     marginTop: 10,
     marginBottom: 28,
   },
@@ -1406,14 +1415,14 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 23,
     fontWeight: "800",
-    color: C.text,
+    color: colors.text,
     marginTop: 18,
   },
 
   primaryButton: {
     minHeight: 52,
     borderRadius: 15,
-    backgroundColor: C.navy,
+    backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
@@ -1423,24 +1432,24 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 14,
     fontWeight: "700",
-    color: C.white,
+    color: colors.white,
   },
 
   secondaryButton: {
     minHeight: 48,
     borderRadius: 15,
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 12,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
   },
 
   secondaryText: {
     fontSize: 14,
     fontWeight: "700",
-    color: C.text,
+    color: colors.text,
   },
 
   loading: {
@@ -1453,7 +1462,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 200,
     borderRadius: 16,
-    backgroundColor: C.white,
+    backgroundColor: colors.white,
     marginBottom: 18,
   },
 
@@ -1463,16 +1472,16 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
     borderRadius: 18,
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
   },
 
   locationTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: C.text,
+    color: colors.text,
     marginBottom: 6,
   },
 
@@ -1480,20 +1489,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     fontWeight: "600",
-    color: C.text,
+    color: colors.text,
     marginBottom: 5,
   },
 
   locationDetails: {
     fontSize: 12,
     lineHeight: 19,
-    color: C.muted,
+    color: colors.muted,
   },
 
   accuracyText: {
     fontSize: 12,
     lineHeight: 19,
-    color: C.gold,
+    color: colors.gold,
     fontWeight: "700",
     marginTop: 7,
   },
@@ -1503,20 +1512,20 @@ const styles = StyleSheet.create({
     height: 180,
     borderRadius: 13,
     marginTop: 12,
-    backgroundColor: C.background,
+    backgroundColor: colors.background,
   },
 
   locationPreview: {
     padding: 14,
     borderRadius: 14,
-    backgroundColor: C.background,
+    backgroundColor: colors.background,
     marginTop: 12,
   },
 
   photoSection: {
     padding: 14,
     borderRadius: 16,
-    backgroundColor: C.background,
+    backgroundColor: colors.background,
     marginTop: 14,
   },
 
@@ -1530,7 +1539,7 @@ const styles = StyleSheet.create({
   photoPlaceholder: {
     minHeight: 130,
     borderRadius: 14,
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     alignItems: "center",
     justifyContent: "center",
     padding: 18,
@@ -1539,14 +1548,14 @@ const styles = StyleSheet.create({
 
   photoPlaceholderText: {
     fontSize: 12,
-    color: C.muted,
+    color: colors.muted,
     textAlign: "center",
     marginTop: 10,
   },
 
   photoSuccess: {
     fontSize: 12,
-    color: C.gold,
+    color: colors.gold,
     fontWeight: "700",
     marginTop: 10,
     lineHeight: 18,
@@ -1562,11 +1571,11 @@ const styles = StyleSheet.create({
   locationInput: {
     minHeight: 52,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
-    color: C.text,
-    backgroundColor: C.card,
+    color: colors.text,
+    backgroundColor: colors.card,
     fontSize: 14,
     marginTop: 8,
   },
@@ -1574,14 +1583,14 @@ const styles = StyleSheet.create({
   formTitle: {
     fontSize: 19,
     fontWeight: "800",
-    color: C.text,
+    color: colors.text,
     marginTop: 16,
   },
 
   formDescription: {
     fontSize: 13,
     lineHeight: 20,
-    color: C.muted,
+    color: colors.muted,
     marginTop: 8,
     marginBottom: 18,
   },
@@ -1593,9 +1602,9 @@ const styles = StyleSheet.create({
   },
 
   historyOpenHint: {
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     borderTopWidth: 1,
-    borderTopColor: C.border,
+    borderTopColor: colors.border,
     paddingHorizontal: 15,
     paddingVertical: 11,
     flexDirection: "row",
@@ -1606,7 +1615,7 @@ const styles = StyleSheet.create({
   historyOpenText: {
     fontSize: 11,
     fontWeight: "700",
-    color: C.gold,
+    color: colors.gold,
   },
 
   registrySearchWrap: {
@@ -1616,21 +1625,21 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     borderRadius: 14,
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
     marginBottom: 16,
   },
 
   registrySearch: {
     flex: 1,
     minHeight: 50,
-    color: C.text,
+    color: colors.text,
     fontSize: 13,
   },
 
   registryCount: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 11,
     fontWeight: "700",
     marginBottom: 12,
@@ -1639,9 +1648,9 @@ const styles = StyleSheet.create({
   registryItem: {
     padding: 16,
     borderRadius: 17,
-    backgroundColor: C.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
     marginBottom: 12,
   },
 
@@ -1656,13 +1665,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 13,
-    backgroundColor: C.background,
+    backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
   },
 
   registryBrand: {
-    color: C.gold,
+    color: colors.gold,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1,
@@ -1670,32 +1679,35 @@ const styles = StyleSheet.create({
   },
 
   registryName: {
-    color: C.text,
+    color: colors.text,
     fontSize: 15,
     fontWeight: "800",
   },
 
   registryMeta: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 19,
     marginTop: 4,
   },
 
   registryNotice: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 10,
     lineHeight: 16,
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: C.border,
+    borderTopColor: colors.border,
   },
 
   sectionTitle: {
     fontSize: 19,
     fontWeight: "800",
-    color: C.text,
+    color: colors.text,
     marginBottom: 16,
   },
 });
+
+          
+          
