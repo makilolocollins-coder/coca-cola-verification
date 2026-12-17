@@ -64,6 +64,8 @@ export default function ScannerScreen({
 
   const scanLock = useRef(false);
 
+  // Always send exactly one VERITY QR marker.
+  // This handles raw UUIDs and already-prefixed QR images.
   const submitCode = (
     data: string,
     type: BarcodeType
@@ -75,13 +77,31 @@ export default function ScannerScreen({
       return;
     }
 
+    let result = cleaned;
+
+    if (type === "qr") {
+      let qrPayload = cleaned;
+
+      // Remove any existing duplicate VERITY markers.
+      while (qrPayload.startsWith(QR_MARKER)) {
+        qrPayload = qrPayload
+          .slice(QR_MARKER.length)
+          .trim();
+      }
+
+      if (!qrPayload) {
+        Alert.alert(
+          "Invalid QR code",
+          "The QR code does not contain a readable verification token."
+        );
+        return;
+      }
+
+      result = `${QR_MARKER}${qrPayload}`;
+    }
+
     scanLock.current = true;
     setHasScanned(true);
-
-    const result =
-      type === "qr"
-        ? `${QR_MARKER}${cleaned}`
-        : cleaned;
 
     onScan(result);
   };
@@ -182,7 +202,6 @@ export default function ScannerScreen({
       if (qrMatch) {
         const qrData = getResultData(qrMatch);
 
-        // A result from the QR-only pass is a QR credential.
         submitCode(qrData, "qr");
         return;
       }
