@@ -16,6 +16,8 @@ import {
   Map,
 } from "@maplibre/maplibre-react-native";
 
+import { useTheme } from "../theme-context";
+
 export type VehicleLocation = {
   id: string;
   latitude: number;
@@ -43,11 +45,13 @@ type Props = {
 const VAN_IMAGE = require("../assets/verity-van-marker.png");
 
 export default function VehicleMap({ vehicles }: Props) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const cameraRef = useRef<React.ComponentRef<typeof Camera>>(null);
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
-    null
-  );
+  const [selectedVehicleId, setSelectedVehicleId] =
+    useState<string | null>(null);
   const [showVehicleList, setShowVehicleList] = useState(false);
 
   const selectedVehicle =
@@ -55,8 +59,9 @@ export default function VehicleMap({ vehicles }: Props) {
     vehicles[0] ||
     null;
 
-  const locatedVehicles = vehicles.filter(
-    (vehicle) => vehicle.latestLocation !== null
+  const locatedVehicles = useMemo(
+    () => vehicles.filter((vehicle) => vehicle.latestLocation !== null),
+    [vehicles]
   );
 
   const vehicleGeoJSON = useMemo(
@@ -218,7 +223,7 @@ export default function VehicleMap({ vehicles }: Props) {
                   "line-join": "round",
                 }}
                 paint={{
-                  "line-color": "#C5A66D",
+                  "line-color": colors.gold,
                   "line-width": 5,
                   "line-opacity": 0.9,
                 }}
@@ -262,8 +267,8 @@ export default function VehicleMap({ vehicles }: Props) {
                 "text-allow-overlap": true,
               }}
               paint={{
-                "text-color": "#0D1920",
-                "text-halo-color": "#FFFFFF",
+                "text-color": colors.text,
+                "text-halo-color": colors.card,
                 "text-halo-width": 2,
               }}
             />
@@ -349,7 +354,7 @@ export default function VehicleMap({ vehicles }: Props) {
                     onPress={() => selectVehicle(vehicle)}
                   >
                     <View style={styles.vehicleIcon}>
-                      <Text>🚚</Text>
+                      <Text style={styles.vehicleEmoji}>🚚</Text>
                     </View>
 
                     <View style={styles.popupVehicleDetails}>
@@ -515,387 +520,404 @@ export default function VehicleMap({ vehicles }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginTop: 20,
-    marginBottom: 20,
-  },
-  mapHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 13,
-  },
-  headerText: {
-    flex: 1,
-  },
-  heading: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0D1920",
-  },
-  subtitle: {
-    fontSize: 11,
-    color: "#737772",
-    marginTop: 4,
-  },
-  vehicleCount: {
-    backgroundColor: "#F1E5C9",
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    alignItems: "center",
-  },
-  vehicleCountNumber: {
-    fontSize: 17,
-    fontWeight: "900",
-    color: "#0D1920",
-  },
-  vehicleCountLabel: {
-    fontSize: 8,
-    fontWeight: "800",
-    color: "#737772",
-    marginTop: 1,
-  },
-  mapFrame: {
-    height: 440,
-    width: "100%",
-    borderRadius: 20,
-    overflow: "hidden",
-    backgroundColor: "#E9E5DC",
-    borderWidth: 1,
-    borderColor: "#DCD7CC",
-  },
-  map: {
-    flex: 1,
-  },
-  vehicleSelector: {
-    position: "absolute",
-    top: 13,
-    left: 13,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    elevation: 5,
-  },
-  selectorIcon: {
-    color: "#0D1920",
-    fontSize: 15,
-    marginRight: 8,
-  },
-  selectorText: {
-    color: "#0D1920",
-    fontSize: 11,
-    fontWeight: "800",
-  },
-  selectorCount: {
-    color: "#FFFFFF",
-    backgroundColor: "#0D1920",
-    borderRadius: 10,
-    overflow: "hidden",
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    marginLeft: 8,
-    fontSize: 9,
-    fontWeight: "800",
-  },
-  mapControls: {
-    position: "absolute",
-    right: 12,
-    top: 13,
-    gap: 7,
-  },
-  mapControlButton: {
-    width: 39,
-    height: 39,
-    borderRadius: 11,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 4,
-  },
-  mapControlText: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#0D1920",
-  },
-  vehiclePopup: {
-    position: "absolute",
-    top: 62,
-    left: 12,
-    width: "82%",
-    maxHeight: 270,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
-    padding: 12,
-    elevation: 8,
-  },
-  popupHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingBottom: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: "#EEEAE2",
-  },
-  popupTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: "#0D1920",
-  },
-  closeButton: {
-    color: "#737772",
-    fontSize: 17,
-    paddingHorizontal: 5,
-  },
-  popupScroll: {
-    maxHeight: 215,
-  },
-  popupVehicle: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0EDE6",
-  },
-  selectedPopupVehicle: {
-    backgroundColor: "#F8F4EA",
-  },
-  vehicleIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: "#F1E5C9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  popupVehicleDetails: {
-    flex: 1,
-    marginLeft: 9,
-  },
-  popupRegistration: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#0D1920",
-  },
-  popupCoordinates: {
-    fontSize: 9,
-    color: "#737772",
-    marginTop: 3,
-  },
-  selectedCheck: {
-    color: "#9A7B42",
-    fontSize: 17,
-    fontWeight: "900",
-    paddingHorizontal: 5,
-  },
-  popupEmpty: {
-    color: "#737772",
-    fontSize: 11,
-    paddingVertical: 15,
-  },
-  emptyOverlay: {
-    position: "absolute",
-    left: 20,
-    right: 20,
-    top: "40%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
-    padding: 17,
-    alignItems: "center",
-    elevation: 4,
-  },
-  emptyTitle: {
-    color: "#0D1920",
-    fontSize: 13,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  emptyText: {
-    color: "#737772",
-    fontSize: 10,
-    lineHeight: 16,
-    textAlign: "center",
-    marginTop: 6,
-  },
-  detailsPanel: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    padding: 14,
-    marginTop: 12,
-  },
-  detailsTop: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  detailsIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 12,
-    backgroundColor: "#F1E5C9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  detailsTruck: {
-    fontSize: 22,
-  },
-  detailsHeading: {
-    flex: 1,
-    marginLeft: 10,
-  },
-  detailsLabel: {
-    fontSize: 8,
-    fontWeight: "800",
-    color: "#9A7B42",
-    letterSpacing: 0.8,
-  },
-  registration: {
-    fontSize: 15,
-    fontWeight: "900",
-    color: "#0D1920",
-    marginTop: 3,
-  },
-  vehicleName: {
-    fontSize: 10,
-    color: "#737772",
-    marginTop: 3,
-  },
-  positionBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F1E5C9",
-    borderRadius: 15,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  noGPSBadge: {
-    backgroundColor: "#F0EEE9",
-  },
-  positionDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#9A7B42",
-    marginRight: 5,
-  },
-  noGPSDot: {
-    backgroundColor: "#737772",
-  },
-  positionText: {
-    fontSize: 8,
-    fontWeight: "800",
-    color: "#806333",
-  },
-  noGPSText: {
-    color: "#737772",
-  },
-  coordinateRow: {
-    flexDirection: "row",
-    marginTop: 12,
-    gap: 9,
-  },
-  coordinateBox: {
-    flex: 1,
-    backgroundColor: "#F7F5F0",
-    borderRadius: 10,
-    padding: 10,
-  },
-  coordinateLabel: {
-    fontSize: 8,
-    color: "#737772",
-    fontWeight: "800",
-  },
-  coordinateValue: {
-    fontSize: 11,
-    color: "#0D1920",
-    fontWeight: "800",
-    marginTop: 5,
-  },
-  routeDetails: {
-    marginTop: 15,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#EEEAE2",
-  },
-  routeHeading: {
-    fontSize: 9,
-    color: "#9A7B42",
-    fontWeight: "900",
-    marginBottom: 8,
-  },
-  routeText: {
-    fontSize: 11,
-    color: "#0D1920",
-    fontWeight: "700",
-  },
-  routeArrow: {
-    color: "#C5A66D",
-    fontSize: 15,
-    marginVertical: 3,
-  },
-  routeAvailable: {
-    color: "#36834B",
-    fontSize: 10,
-    marginTop: 9,
-    fontWeight: "700",
-  },
-  noRouteText: {
-    fontSize: 10,
-    color: "#737772",
-    marginTop: 13,
-    lineHeight: 16,
-  },
-  noSelection: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
-    padding: 17,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-  },
-  noSelectionTitle: {
-    color: "#0D1920",
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  noSelectionText: {
-    color: "#737772",
-    fontSize: 10,
-    marginTop: 5,
-    lineHeight: 16,
-  },
-  mapFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 18,
-    marginTop: 12,
-    paddingHorizontal: 3,
-  },
-  legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  legendGold: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: "#C5A66D",
-    marginRight: 6,
-  },
-  legendRoute: {
-    width: 17,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "#C5A66D",
-    marginRight: 6,
-  },
-  legendText: {
-    fontSize: 9,
-    color: "#737772",
-  },
-});
+function createStyles(
+  colors: ReturnType<typeof useTheme>["colors"]
+) {
+  return StyleSheet.create({
+    container: {
+      marginTop: 20,
+      marginBottom: 20,
+    },
+    mapHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 13,
+    },
+    headerText: {
+      flex: 1,
+    },
+    heading: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 11,
+      color: colors.muted,
+      marginTop: 4,
+    },
+    vehicleCount: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    vehicleCountNumber: {
+      fontSize: 17,
+      fontWeight: "900",
+      color: colors.text,
+    },
+    vehicleCountLabel: {
+      fontSize: 8,
+      fontWeight: "800",
+      color: colors.muted,
+      marginTop: 1,
+    },
+    mapFrame: {
+      height: 440,
+      width: "100%",
+      borderRadius: 20,
+      overflow: "hidden",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    map: {
+      flex: 1,
+    },
+    vehicleSelector: {
+      position: "absolute",
+      top: 13,
+      left: 13,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.card,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 12,
+      elevation: 5,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    selectorIcon: {
+      color: colors.text,
+      fontSize: 15,
+      marginRight: 8,
+    },
+    selectorText: {
+      color: colors.text,
+      fontSize: 11,
+      fontWeight: "800",
+    },
+    selectorCount: {
+      color: colors.white,
+      backgroundColor: colors.navy,
+      borderRadius: 10,
+      overflow: "hidden",
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      marginLeft: 8,
+      fontSize: 9,
+      fontWeight: "800",
+    },
+    mapControls: {
+      position: "absolute",
+      right: 12,
+      top: 13,
+      gap: 7,
+    },
+    mapControlButton: {
+      width: 39,
+      height: 39,
+      borderRadius: 11,
+      backgroundColor: colors.card,
+      alignItems: "center",
+      justifyContent: "center",
+      elevation: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    mapControlText: {
+      fontSize: 22,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    vehiclePopup: {
+      position: "absolute",
+      top: 62,
+      left: 12,
+      width: "82%",
+      maxHeight: 270,
+      backgroundColor: colors.card,
+      borderRadius: 15,
+      padding: 12,
+      elevation: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    popupHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingBottom: 9,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    popupTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    closeButton: {
+      color: colors.muted,
+      fontSize: 17,
+      paddingHorizontal: 5,
+    },
+    popupScroll: {
+      maxHeight: 215,
+    },
+    popupVehicle: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 11,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    selectedPopupVehicle: {
+      backgroundColor: colors.surface,
+    },
+    vehicleIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 9,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    vehicleEmoji: {
+      fontSize: 17,
+    },
+    popupVehicleDetails: {
+      flex: 1,
+      marginLeft: 9,
+    },
+    popupRegistration: {
+      fontSize: 12,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    popupCoordinates: {
+      fontSize: 9,
+      color: colors.muted,
+      marginTop: 3,
+    },
+    selectedCheck: {
+      color: colors.gold,
+      fontSize: 17,
+      fontWeight: "900",
+      paddingHorizontal: 5,
+    },
+    popupEmpty: {
+      color: colors.muted,
+      fontSize: 11,
+      paddingVertical: 15,
+    },
+    emptyOverlay: {
+      position: "absolute",
+      left: 20,
+      right: 20,
+      top: "40%",
+      backgroundColor: colors.card,
+      borderRadius: 15,
+      padding: 17,
+      alignItems: "center",
+      elevation: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    emptyTitle: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "800",
+      textAlign: "center",
+    },
+    emptyText: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 16,
+      textAlign: "center",
+      marginTop: 6,
+    },
+    detailsPanel: {
+      backgroundColor: colors.card,
+      borderRadius: 17,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      marginTop: 12,
+    },
+    detailsTop: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    detailsIcon: {
+      width: 43,
+      height: 43,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    detailsTruck: {
+      fontSize: 22,
+    },
+    detailsHeading: {
+      flex: 1,
+      marginLeft: 10,
+    },
+    detailsLabel: {
+      fontSize: 8,
+      fontWeight: "800",
+      color: colors.gold,
+      letterSpacing: 0.8,
+    },
+    registration: {
+      fontSize: 15,
+      fontWeight: "900",
+      color: colors.text,
+      marginTop: 3,
+    },
+    vehicleName: {
+      fontSize: 10,
+      color: colors.muted,
+      marginTop: 3,
+    },
+    positionBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 15,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+    },
+    noGPSBadge: {
+      backgroundColor: colors.elevated,
+    },
+    positionDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.gold,
+      marginRight: 5,
+    },
+    noGPSDot: {
+      backgroundColor: colors.muted,
+    },
+    positionText: {
+      fontSize: 8,
+      fontWeight: "800",
+      color: colors.goldText,
+    },
+    noGPSText: {
+      color: colors.muted,
+    },
+    coordinateRow: {
+      flexDirection: "row",
+      marginTop: 12,
+      gap: 9,
+    },
+    coordinateBox: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      padding: 10,
+    },
+    coordinateLabel: {
+      fontSize: 8,
+      color: colors.muted,
+      fontWeight: "800",
+    },
+    coordinateValue: {
+      fontSize: 11,
+      color: colors.text,
+      fontWeight: "800",
+      marginTop: 5,
+    },
+    routeDetails: {
+      marginTop: 15,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    routeHeading: {
+      fontSize: 9,
+      color: colors.gold,
+      fontWeight: "900",
+      marginBottom: 8,
+    },
+    routeText: {
+      fontSize: 11,
+      color: colors.text,
+      fontWeight: "700",
+    },
+    routeArrow: {
+      color: colors.gold,
+      fontSize: 15,
+      marginVertical: 3,
+    },
+    routeAvailable: {
+      color: colors.blue,
+      fontSize: 10,
+      marginTop: 9,
+      fontWeight: "700",
+    },
+    noRouteText: {
+      fontSize: 10,
+      color: colors.muted,
+      marginTop: 13,
+      lineHeight: 16,
+    },
+    noSelection: {
+      backgroundColor: colors.card,
+      borderRadius: 15,
+      padding: 17,
+      marginTop: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    noSelectionTitle: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "800",
+    },
+    noSelectionText: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 5,
+      lineHeight: 16,
+    },
+    mapFooter: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 18,
+      marginTop: 12,
+      paddingHorizontal: 3,
+    },
+    legendItem: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    legendGold: {
+      width: 9,
+      height: 9,
+      borderRadius: 5,
+      backgroundColor: colors.gold,
+      marginRight: 6,
+    },
+    legendRoute: {
+      width: 17,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: colors.gold,
+      marginRight: 6,
+    },
+    legendText: {
+      fontSize: 9,
+      color: colors.muted,
+    },
+  });
+}
