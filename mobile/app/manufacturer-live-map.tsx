@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { supabase } from "../supabase";
+import { useTheme } from "../theme-context";
 import VehicleMap, { FleetMapVehicle } from "./vehicle-map";
 
 type Props = {
@@ -59,6 +60,9 @@ function isValidCoordinate(
 export default function ManufacturerLiveMap({
   manufacturerId,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const [vehicles, setVehicles] = useState<FleetMapVehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -81,7 +85,6 @@ export default function ManufacturerLiveMap({
     setErrorMessage(null);
 
     try {
-      // Load every vehicle registered to this manufacturer's Auth user ID.
       const { data: vehicleData, error: vehicleError } =
         await supabase
           .from("verity_vehicles")
@@ -101,7 +104,6 @@ export default function ManufacturerLiveMap({
         return;
       }
 
-      // Load the manufacturer's delivery trips.
       const { data: tripData, error: tripError } =
         await supabase
           .from("verity_delivery_trips")
@@ -114,12 +116,10 @@ export default function ManufacturerLiveMap({
       if (tripError) throw tripError;
 
       const tripRows = (tripData || []) as TripRow[];
-
       const tripIds = tripRows.map((trip) => trip.id);
 
       let locationRows: LocationRow[] = [];
 
-      // Do not query GPS locations when no trips exist.
       if (tripIds.length > 0) {
         const { data: locationData, error: locationError } =
           await supabase
@@ -136,8 +136,6 @@ export default function ManufacturerLiveMap({
         locationRows = (locationData || []) as LocationRow[];
       }
 
-      // Group trips by vehicle. The first trip is the latest
-      // because the database query is ordered newest first.
       const latestTripByVehicle = new Map<string, TripRow>();
 
       for (const trip of tripRows) {
@@ -152,7 +150,6 @@ export default function ManufacturerLiveMap({
         tripById.set(trip.id, trip);
       }
 
-      // Keep the newest valid GPS record for each vehicle.
       const latestLocationByVehicle = new Map<
         string,
         LocationRow
@@ -180,7 +177,6 @@ export default function ManufacturerLiveMap({
         }
       }
 
-      // Build a chronological route for each vehicle's latest trip.
       const routeByVehicle = new Map<
         string,
         [number, number][]
@@ -279,7 +275,11 @@ export default function ManufacturerLiveMap({
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#9A7B42" />
+        <ActivityIndicator
+          size="large"
+          color={colors.gold}
+        />
+
         <Text style={styles.loadingText}>
           Loading fleet locations...
         </Text>
@@ -308,13 +308,19 @@ export default function ManufacturerLiveMap({
         </View>
 
         <TouchableOpacity
-          style={styles.refreshButton}
+          style={[
+            styles.refreshButton,
+            refreshing && styles.disabledButton,
+          ]}
           onPress={() => loadFleetMap(true)}
           disabled={refreshing}
           activeOpacity={0.8}
         >
           {refreshing ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <ActivityIndicator
+              size="small"
+              color={colors.white}
+            />
           ) : (
             <Text style={styles.refreshButtonText}>
               Refresh
@@ -349,93 +355,102 @@ export default function ManufacturerLiveMap({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    width: "100%",
-  },
-  loadingContainer: {
-    minHeight: 180,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    marginTop: 16,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 12,
-    color: "#737772",
-  },
-  statusHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 14,
-    marginBottom: 4,
-  },
-  statusTextContainer: {
-    flex: 1,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: "900",
-    color: "#0D1920",
-  },
-  statusDescription: {
-    fontSize: 11,
-    color: "#737772",
-    marginTop: 4,
-  },
-  updateText: {
-    fontSize: 9,
-    color: "#9A7B42",
-    marginTop: 4,
-  },
-  refreshButton: {
-    minWidth: 75,
-    minHeight: 36,
-    borderRadius: 10,
-    backgroundColor: "#0D1920",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    marginLeft: 10,
-  },
-  refreshButtonText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#FFFFFF",
-  },
-  errorPanel: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E9D8D3",
-    borderRadius: 14,
-    padding: 16,
-    marginTop: 12,
-  },
-  errorTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: "#0D1920",
-  },
-  errorText: {
-    fontSize: 11,
-    lineHeight: 17,
-    color: "#737772",
-    marginTop: 7,
-  },
-  retryButton: {
-    alignSelf: "flex-start",
-    backgroundColor: "#0D1920",
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 9,
-    marginTop: 12,
-  },
-  retryButtonText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "800",
-  },
-});
+function createStyles(
+  colors: ReturnType<typeof useTheme>["colors"]
+) {
+  return StyleSheet.create({
+    container: {
+      width: "100%",
+    },
+    loadingContainer: {
+      minHeight: 180,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.card,
+      borderRadius: 16,
+      marginTop: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    loadingText: {
+      marginTop: 12,
+      fontSize: 12,
+      color: colors.muted,
+    },
+    statusHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 14,
+      marginBottom: 4,
+    },
+    statusTextContainer: {
+      flex: 1,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: "900",
+      color: colors.text,
+    },
+    statusDescription: {
+      fontSize: 11,
+      color: colors.muted,
+      marginTop: 4,
+    },
+    updateText: {
+      fontSize: 9,
+      color: colors.gold,
+      marginTop: 4,
+    },
+    refreshButton: {
+      minWidth: 75,
+      minHeight: 36,
+      borderRadius: 10,
+      backgroundColor: colors.navy,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 12,
+      marginLeft: 10,
+    },
+    disabledButton: {
+      opacity: 0.6,
+    },
+    refreshButtonText: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: colors.white,
+    },
+    errorPanel: {
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 16,
+      marginTop: 12,
+    },
+    errorTitle: {
+      fontSize: 13,
+      fontWeight: "900",
+      color: colors.text,
+    },
+    errorText: {
+      fontSize: 11,
+      lineHeight: 17,
+      color: colors.muted,
+      marginTop: 7,
+    },
+    retryButton: {
+      alignSelf: "flex-start",
+      backgroundColor: colors.navy,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 9,
+      marginTop: 12,
+    },
+    retryButtonText: {
+      color: colors.white,
+      fontSize: 10,
+      fontWeight: "800",
+    },
+  });
+}
