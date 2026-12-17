@@ -12,13 +12,14 @@ import {
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import {
-  C,
   categories,
   sections,
   ScanRecord,
   ScreenName,
   ScanRow,
 } from "./components";
+
+import { useTheme } from "../theme-context";
 
 type Props = {
   scans: ScanRecord[];
@@ -37,6 +38,9 @@ export default function HomeDashboard({
   onHistoryRetry,
   onHistoryRecord,
 }: Props) {
+  const { colors, resolvedMode } = useTheme();
+  const styles = createStyles(colors, resolvedMode);
+
   const verifiedCount = scans.filter(
     (item) => item.status === "VERIFIED"
   ).length;
@@ -61,7 +65,7 @@ export default function HomeDashboard({
             <MaterialCommunityIcons
               name="shield-check"
               size={27}
-              color={C.gold}
+              color={colors.gold}
             />
           </View>
 
@@ -81,7 +85,7 @@ export default function HomeDashboard({
           <Ionicons
             name="notifications-outline"
             size={22}
-            color={C.white}
+            color={colors.text}
           />
         </TouchableOpacity>
       </View>
@@ -118,7 +122,7 @@ export default function HomeDashboard({
             <MaterialCommunityIcons
               name="line-scan"
               size={34}
-              color={C.navy}
+              color={colors.navy}
             />
           </View>
 
@@ -126,7 +130,7 @@ export default function HomeDashboard({
             <Ionicons
               name="arrow-up"
               size={21}
-              color={C.navy}
+              color={colors.navy}
             />
           </View>
         </View>
@@ -152,7 +156,7 @@ export default function HomeDashboard({
           <Ionicons
             name="arrow-forward"
             size={17}
-            color={C.goldLight}
+            color={colors.goldLight}
           />
         </View>
       </TouchableOpacity>
@@ -168,7 +172,7 @@ export default function HomeDashboard({
             <Ionicons
               name="scan-outline"
               size={19}
-              color={C.gold}
+              color={colors.gold}
             />
           </View>
 
@@ -186,7 +190,7 @@ export default function HomeDashboard({
             <Ionicons
               name="shield-checkmark-outline"
               size={19}
-              color={C.gold}
+              color={colors.gold}
             />
           </View>
 
@@ -204,7 +208,7 @@ export default function HomeDashboard({
             <Ionicons
               name="alert-circle-outline"
               size={19}
-              color={C.gold}
+              color={colors.gold}
             />
           </View>
 
@@ -243,7 +247,7 @@ export default function HomeDashboard({
               <MaterialCommunityIcons
                 name={item.icon as any}
                 size={23}
-                color={C.gold}
+                color={colors.gold}
               />
             </View>
 
@@ -259,7 +263,7 @@ export default function HomeDashboard({
               <Ionicons
                 name="arrow-forward"
                 size={16}
-                color={C.gold}
+                color={colors.gold}
               />
             </View>
           </TouchableOpacity>
@@ -289,7 +293,7 @@ export default function HomeDashboard({
           <Ionicons
             name="arrow-forward"
             size={15}
-            color={C.gold}
+            color={colors.gold}
           />
         </TouchableOpacity>
       </View>
@@ -318,7 +322,7 @@ export default function HomeDashboard({
               <MaterialCommunityIcons
                 name={item.icon as any}
                 size={21}
-                color={C.goldLight}
+                color={colors.goldLight}
               />
             </View>
 
@@ -358,7 +362,7 @@ export default function HomeDashboard({
           <Ionicons
             name="arrow-forward"
             size={15}
-            color={C.gold}
+            color={colors.gold}
           />
         </TouchableOpacity>
       </View>
@@ -367,7 +371,7 @@ export default function HomeDashboard({
         {historyLoading ? (
           <View style={styles.emptyState}>
             <ActivityIndicator
-              color={C.gold}
+              color={colors.gold}
               size="small"
             />
 
@@ -380,7 +384,7 @@ export default function HomeDashboard({
             <Ionicons
               name="cloud-offline-outline"
               size={25}
-              color={C.muted}
+              color={colors.muted}
             />
 
             <Text style={styles.emptyText}>
@@ -409,7 +413,7 @@ export default function HomeDashboard({
             <MaterialCommunityIcons
               name="shield-search-outline"
               size={31}
-              color={C.gold}
+              color={colors.gold}
             />
 
             <Text style={styles.emptyTitle}>
@@ -432,7 +436,7 @@ export default function HomeDashboard({
               <Ionicons
                 name="arrow-forward"
                 size={16}
-                color={C.navy}
+                color={colors.navy}
               />
             </TouchableOpacity>
           </View>
@@ -445,7 +449,7 @@ export default function HomeDashboard({
           <MaterialCommunityIcons
             name="shield-check-outline"
             size={27}
-            color={C.gold}
+            color={colors.gold}
           />
         </View>
 
@@ -471,7 +475,7 @@ export default function HomeDashboard({
         <MaterialCommunityIcons
           name="domain"
           size={24}
-          color={C.gold}
+          color={colors.gold}
         />
 
         <View style={{ flex: 1 }}>
@@ -487,7 +491,7 @@ export default function HomeDashboard({
         <Ionicons
           name="arrow-forward"
           size={18}
-          color={C.gold}
+          color={colors.gold}
         />
       </TouchableOpacity>
 
@@ -498,492 +502,499 @@ export default function HomeDashboard({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: C.bg,
-  },
+function createStyles(
+  colors: ReturnType<typeof useTheme>["colors"],
+  resolvedMode: "light" | "dark"
+) {
+  const dark = resolvedMode === "dark";
 
-  contentContainer: {
-    paddingTop: 12,
-    paddingBottom: 22,
-  },
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
 
-  topBar: {
-    paddingHorizontal: 21,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 31,
-  },
+    contentContainer: {
+      paddingTop: 12,
+      paddingBottom: 22,
+    },
 
-  brand: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 11,
-  },
+    topBar: {
+      paddingHorizontal: 21,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 31,
+    },
 
-  logo: {
-    width: 45,
-    height: 45,
-    borderRadius: 14,
-    backgroundColor: "#17232B",
-    borderWidth: 1,
-    borderColor: "#554832",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    brand: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 11,
+    },
 
-  brandName: {
-    color: C.white,
-    fontSize: 22,
-    fontWeight: "900",
-    letterSpacing: 4,
-  },
+    logo: {
+      width: 45,
+      height: 45,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.gold,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  brandCaption: {
-    color: C.gold,
-    fontSize: 8,
-    letterSpacing: 2,
-    fontWeight: "800",
-    marginTop: 3,
-  },
+    brandName: {
+      color: colors.text,
+      fontSize: 22,
+      fontWeight: "900",
+      letterSpacing: 4,
+    },
 
-  notification: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.line,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    brandCaption: {
+      color: colors.gold,
+      fontSize: 8,
+      letterSpacing: 2,
+      fontWeight: "800",
+      marginTop: 3,
+    },
 
-  welcome: {
-    paddingHorizontal: 23,
-    marginBottom: 25,
-  },
+    notification: {
+      width: 44,
+      height: 44,
+      borderRadius: 15,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  welcomeEyebrow: {
-    color: C.gold,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.7,
-    marginBottom: 13,
-  },
+    welcome: {
+      paddingHorizontal: 23,
+      marginBottom: 25,
+    },
 
-  welcomeTitle: {
-    color: C.white,
-    fontSize: 39,
-    lineHeight: 44,
-    fontWeight: "800",
-    letterSpacing: -1.5,
-  },
+    welcomeEyebrow: {
+      color: colors.gold,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 1.7,
+      marginBottom: 13,
+    },
 
-  welcomeGold: {
-    color: C.gold,
-    fontSize: 39,
-    lineHeight: 45,
-    fontWeight: "800",
-    letterSpacing: -1.5,
-  },
+    welcomeTitle: {
+      color: colors.text,
+      fontSize: 39,
+      lineHeight: 44,
+      fontWeight: "800",
+      letterSpacing: -1.5,
+    },
 
-  welcomeDescription: {
-    color: C.muted,
-    fontSize: 12,
-    lineHeight: 20,
-    marginTop: 13,
-    maxWidth: 310,
-  },
+    welcomeGold: {
+      color: colors.gold,
+      fontSize: 39,
+      lineHeight: 45,
+      fontWeight: "800",
+      letterSpacing: -1.5,
+    },
 
-  scanCard: {
-    marginHorizontal: 19,
-    padding: 19,
-    borderRadius: 22,
-    backgroundColor: "#14232D",
-    borderWidth: 1,
-    borderColor: "#46503F",
-    marginBottom: 14,
-  },
+    welcomeDescription: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 20,
+      marginTop: 13,
+      maxWidth: 310,
+    },
 
-  scanCardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 19,
-  },
+    scanCard: {
+      marginHorizontal: 19,
+      padding: 19,
+      borderRadius: 22,
+      backgroundColor: dark ? "#14232D" : "#10202A",
+      borderWidth: 1,
+      borderColor: dark ? "#46503F" : "#B18A4B",
+      marginBottom: 14,
+    },
 
-  scanIcon: {
-    width: 57,
-    height: 57,
-    borderRadius: 17,
-    backgroundColor: C.gold,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    scanCardTop: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 19,
+    },
 
-  scanArrow: {
-    width: 35,
-    height: 35,
-    borderRadius: 18,
-    backgroundColor: C.goldLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    scanIcon: {
+      width: 57,
+      height: 57,
+      borderRadius: 17,
+      backgroundColor: colors.gold,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  scanEyebrow: {
-    color: C.gold,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-    marginBottom: 7,
-  },
+    scanArrow: {
+      width: 35,
+      height: 35,
+      borderRadius: 18,
+      backgroundColor: colors.goldLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  scanTitle: {
-    color: C.white,
-    fontSize: 23,
-    fontWeight: "800",
-  },
+    scanEyebrow: {
+      color: colors.goldLight,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 1.5,
+      marginBottom: 7,
+    },
 
-  scanDescription: {
-    color: "#B5C0C6",
-    fontSize: 11,
-    lineHeight: 18,
-    marginTop: 7,
-    maxWidth: 280,
-  },
+    scanTitle: {
+      color: "#FFFFFF",
+      fontSize: 23,
+      fontWeight: "800",
+    },
 
-  scanFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-    marginTop: 19,
-    paddingTop: 13,
-    borderTopWidth: 1,
-    borderTopColor: "#35434B",
-  },
+    scanDescription: {
+      color: "#D0D7DA",
+      fontSize: 11,
+      lineHeight: 18,
+      marginTop: 7,
+      maxWidth: 280,
+    },
 
-  scanFooterText: {
-    color: C.goldLight,
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-  },
+    scanFooter: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 9,
+      marginTop: 19,
+      paddingTop: 13,
+      borderTopWidth: 1,
+      borderTopColor: "#52616A",
+    },
 
-  statsRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginHorizontal: 19,
-    marginBottom: 28,
-  },
+    scanFooterText: {
+      color: colors.goldLight,
+      fontSize: 9,
+      fontWeight: "900",
+      letterSpacing: 1.2,
+    },
 
-  statCard: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 112,
-    padding: 11,
-    borderRadius: 17,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.line,
-  },
+    statsRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginHorizontal: 19,
+      marginBottom: 28,
+    },
 
-  statIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: "#202B30",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
-  },
+    statCard: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 112,
+      padding: 11,
+      borderRadius: 17,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  statValue: {
-    color: C.white,
-    fontSize: 21,
-    fontWeight: "800",
-  },
+    statIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 8,
+    },
 
-  statLabel: {
-    color: C.muted,
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 0.7,
-    marginTop: 3,
-  },
+    statValue: {
+      color: colors.text,
+      fontSize: 21,
+      fontWeight: "800",
+    },
 
-  sectionHeader: {
-    paddingHorizontal: 21,
-    marginBottom: 13,
-    marginTop: 5,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-  },
+    statLabel: {
+      color: colors.textSecondary,
+      fontSize: 8,
+      fontWeight: "800",
+      letterSpacing: 0.7,
+      marginTop: 3,
+    },
 
-  sectionEyebrow: {
-    color: C.gold,
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-    marginBottom: 5,
-  },
+    sectionHeader: {
+      paddingHorizontal: 21,
+      marginBottom: 13,
+      marginTop: 5,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "flex-end",
+    },
 
-  sectionTitle: {
-    color: C.white,
-    fontSize: 18,
-    fontWeight: "800",
-  },
+    sectionEyebrow: {
+      color: colors.gold,
+      fontSize: 8,
+      fontWeight: "800",
+      letterSpacing: 1.5,
+      marginBottom: 5,
+    },
 
-  exploreGrid: {
-    paddingHorizontal: 19,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: 24,
-  },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: "800",
+    },
 
-  exploreCard: {
-    width: "48.5%",
-    minHeight: 145,
-    backgroundColor: C.card,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: C.line,
-    padding: 13,
-    marginBottom: 10,
-  },
+    exploreGrid: {
+      paddingHorizontal: 19,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      marginBottom: 24,
+    },
 
-  exploreIcon: {
-    width: 39,
-    height: 39,
-    borderRadius: 12,
-    backgroundColor: "#202B30",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 11,
-  },
+    exploreCard: {
+      width: "48.5%",
+      minHeight: 145,
+      backgroundColor: colors.card,
+      borderRadius: 17,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 13,
+      marginBottom: 10,
+    },
 
-  exploreTitle: {
-    color: C.white,
-    fontSize: 12,
-    fontWeight: "800",
-  },
+    exploreIcon: {
+      width: 39,
+      height: 39,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 11,
+    },
 
-  exploreDescription: {
-    color: C.muted,
-    fontSize: 9,
-    lineHeight: 14,
-    marginTop: 5,
-    paddingRight: 3,
-  },
+    exploreTitle: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "800",
+    },
 
-  exploreArrow: {
-    position: "absolute",
-    right: 12,
-    top: 16,
-  },
+    exploreDescription: {
+      color: colors.textSecondary,
+      fontSize: 9,
+      lineHeight: 14,
+      marginTop: 5,
+      paddingRight: 3,
+    },
 
-  viewAll: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingBottom: 2,
-  },
+    exploreArrow: {
+      position: "absolute",
+      right: 12,
+      top: 16,
+    },
 
-  viewAllText: {
-    color: C.gold,
-    fontSize: 10,
-    fontWeight: "700",
-  },
+    viewAll: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingBottom: 2,
+    },
 
-  categoryList: {
-    paddingLeft: 19,
-    paddingRight: 10,
-    gap: 11,
-    marginBottom: 25,
-  },
+    viewAllText: {
+      color: colors.gold,
+      fontSize: 10,
+      fontWeight: "700",
+    },
 
-  categoryCard: {
-    width: 145,
-    height: 175,
-    borderRadius: 17,
-    overflow: "hidden",
-    backgroundColor: C.card,
-  },
+    categoryList: {
+      paddingLeft: 19,
+      paddingRight: 10,
+      gap: 11,
+      marginBottom: 25,
+    },
 
-  categoryImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: undefined,
-    height: undefined,
-  },
+    categoryCard: {
+      width: 145,
+      height: 175,
+      borderRadius: 17,
+      overflow: "hidden",
+      backgroundColor: colors.card,
+    },
 
-  categoryOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(4, 11, 16, 0.62)",
-  },
+    categoryImage: {
+      ...StyleSheet.absoluteFillObject,
+      width: undefined,
+      height: undefined,
+    },
 
-  categoryIcon: {
-    position: "absolute",
-    top: 13,
-    left: 13,
-    width: 37,
-    height: 37,
-    borderRadius: 12,
-    backgroundColor: "rgba(12, 20, 25, 0.85)",
-    borderWidth: 1,
-    borderColor: "#77613D",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    categoryOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: "rgba(4, 11, 16, 0.65)",
+    },
 
-  categoryCopy: {
-    position: "absolute",
-    left: 13,
-    right: 9,
-    bottom: 13,
-  },
+    categoryIcon: {
+      position: "absolute",
+      top: 13,
+      left: 13,
+      width: 37,
+      height: 37,
+      borderRadius: 12,
+      backgroundColor: "rgba(12, 20, 25, 0.9)",
+      borderWidth: 1,
+      borderColor: "#B18A4B",
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  categoryName: {
-    color: C.white,
-    fontSize: 12,
-    fontWeight: "800",
-    marginBottom: 5,
-  },
+    categoryCopy: {
+      position: "absolute",
+      left: 13,
+      right: 9,
+      bottom: 13,
+    },
 
-  categorySubtitle: {
-    color: "#D0D7DA",
-    fontSize: 9,
-    lineHeight: 14,
-  },
+    categoryName: {
+      color: "#FFFFFF",
+      fontSize: 12,
+      fontWeight: "800",
+      marginBottom: 5,
+    },
 
-  historyCard: {
-    marginHorizontal: 19,
-    backgroundColor: C.card,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: C.line,
-    overflow: "hidden",
-    marginBottom: 22,
-  },
+    categorySubtitle: {
+      color: "#E1E5E7",
+      fontSize: 9,
+      lineHeight: 14,
+    },
 
-  emptyState: {
-    padding: 22,
-    alignItems: "center",
-  },
+    historyCard: {
+      marginHorizontal: 19,
+      backgroundColor: colors.card,
+      borderRadius: 17,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: "hidden",
+      marginBottom: 22,
+    },
 
-  emptyTitle: {
-    color: C.white,
-    fontSize: 14,
-    fontWeight: "800",
-    marginTop: 11,
-  },
+    emptyState: {
+      padding: 22,
+      alignItems: "center",
+    },
 
-  emptyText: {
-    color: C.muted,
-    fontSize: 10,
-    lineHeight: 16,
-    textAlign: "center",
-    marginTop: 9,
-  },
+    emptyTitle: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: "800",
+      marginTop: 11,
+    },
 
-  emptyAction: {
-    backgroundColor: C.gold,
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 15,
-  },
+    emptyText: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      lineHeight: 16,
+      textAlign: "center",
+      marginTop: 9,
+    },
 
-  emptyActionText: {
-    color: C.navy,
-    fontSize: 10,
-    fontWeight: "900",
-  },
+    emptyAction: {
+      backgroundColor: colors.gold,
+      borderRadius: 11,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginTop: 15,
+    },
 
-  retryButton: {
-    backgroundColor: C.gold,
-    borderRadius: 10,
-    paddingHorizontal: 15,
-    paddingVertical: 9,
-    marginTop: 12,
-  },
+    emptyActionText: {
+      color: colors.navy,
+      fontSize: 10,
+      fontWeight: "900",
+    },
 
-  retryText: {
-    color: C.navy,
-    fontSize: 10,
-    fontWeight: "800",
-  },
+    retryButton: {
+      backgroundColor: colors.gold,
+      borderRadius: 10,
+      paddingHorizontal: 15,
+      paddingVertical: 9,
+      marginTop: 12,
+    },
 
-  trustCard: {
-    marginHorizontal: 19,
-    padding: 16,
-    borderRadius: 17,
-    backgroundColor: "#101C22",
-    borderWidth: 1,
-    borderColor: "#35433F",
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 13,
-    marginBottom: 13,
-  },
+    retryText: {
+      color: colors.navy,
+      fontSize: 10,
+      fontWeight: "800",
+    },
 
-  trustIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 13,
-    backgroundColor: "#202B30",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    trustCard: {
+      marginHorizontal: 19,
+      padding: 16,
+      borderRadius: 17,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 13,
+      marginBottom: 13,
+    },
 
-  trustTitle: {
-    color: C.white,
-    fontSize: 13,
-    fontWeight: "800",
-    marginBottom: 6,
-  },
+    trustIcon: {
+      width: 43,
+      height: 43,
+      borderRadius: 13,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  trustDescription: {
-    color: C.muted,
-    fontSize: 10,
-    lineHeight: 16,
-  },
+    trustTitle: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "800",
+      marginBottom: 6,
+    },
 
-  companyCard: {
-    marginHorizontal: 19,
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.line,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
+    trustDescription: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      lineHeight: 16,
+    },
 
-  companyTitle: {
-    color: C.white,
-    fontSize: 12,
-    fontWeight: "800",
-  },
+    companyCard: {
+      marginHorizontal: 19,
+      padding: 16,
+      borderRadius: 16,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
 
-  companySubtitle: {
-    color: C.muted,
-    fontSize: 9,
-    marginTop: 4,
-  },
+    companyTitle: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "800",
+    },
 
-  footer: {
-    color: "#58666F",
-    fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 2,
-    textAlign: "center",
-    marginTop: 25,
-  },
-});
+    companySubtitle: {
+      color: colors.textSecondary,
+      fontSize: 9,
+      marginTop: 4,
+    },
+
+    footer: {
+      color: colors.muted,
+      fontSize: 8,
+      fontWeight: "700",
+      letterSpacing: 2,
+      textAlign: "center",
+      marginTop: 25,
+    },
+  });
+}
