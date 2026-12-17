@@ -62,8 +62,13 @@ export default function ResultsScreen({
     result?.verification || ""
   ).trim().toUpperCase();
 
-  const isVerified = rawStatus === "VERIFIED";
-  const isSuspicious = rawStatus === "SUSPICIOUS";
+  // The Edge Function returns REGISTERED on a successful match.
+  const isVerified =
+    rawStatus === "VERIFIED" ||
+    rawStatus === "REGISTERED";
+
+  const isSuspicious =
+    rawStatus === "SUSPICIOUS";
 
   const statusColor = isVerified
     ? C.blue
@@ -90,10 +95,14 @@ export default function ResultsScreen({
   return (
     <View style={styles.container}>
       <View style={styles.heading}>
-        <Text style={styles.eyebrow}>VERITY / PRODUCT INTELLIGENCE</Text>
+        <Text style={styles.eyebrow}>
+          VERITY / PRODUCT INTELLIGENCE
+        </Text>
+
         <Text style={styles.title}>
           {result ? "Verification result" : "Product details"}
         </Text>
+
         <Text style={styles.subtitle}>
           {result
             ? "Review the registry response and available risk indicators."
@@ -176,6 +185,7 @@ export default function ResultsScreen({
                 <Text style={styles.resultEyebrow}>
                   VERITY REGISTRY RESPONSE
                 </Text>
+
                 <Text
                   style={[
                     styles.statusText,
@@ -189,10 +199,10 @@ export default function ResultsScreen({
 
             <Text style={styles.resultExplanation}>
               {isVerified
-                ? "The verification service returned a VERIFIED status. Review the matching identifiers and risk indicators below."
+                ? "The QR credential and product barcode matched an active VERITY registry record. Review the registered identifiers and risk indicators below."
                 : isSuspicious
                   ? "The verification service returned a SUSPICIOUS status. Do not assume this product is genuine. Review the reasons below."
-                  : "The verification service did not return a VERIFIED status. Treat this result as inconclusive until the available details are reviewed."}
+                  : "The verification service did not confirm a successful registry match. Treat this result as inconclusive until the available details are reviewed."}
             </Text>
 
             <View style={styles.divider} />
@@ -283,6 +293,7 @@ export default function ResultsScreen({
                           size={17}
                           color={C.amber}
                         />
+
                         <Text style={styles.reasonText}>
                           {reason}
                         </Text>
@@ -337,6 +348,7 @@ export default function ResultsScreen({
               size={20}
               color={C.gold}
             />
+
             <Text style={styles.disclaimer}>
               This assessment reflects the response and
               available signals returned by VERITY. It is
@@ -355,6 +367,7 @@ export default function ResultsScreen({
               size={20}
               color={C.navy}
             />
+
             <Text style={styles.primaryButtonText}>
               Verify another product
             </Text>
@@ -369,6 +382,7 @@ export default function ResultsScreen({
                 size={20}
                 color={C.gold}
               />
+
               <Text style={styles.messageText}>
                 {message}
               </Text>
@@ -390,6 +404,7 @@ export default function ResultsScreen({
                   size={20}
                   color={C.navy}
                 />
+
                 <Text style={styles.primaryButtonText}>
                   Continue verification
                 </Text>
@@ -407,6 +422,7 @@ export default function ResultsScreen({
               size={19}
               color={C.gold}
             />
+
             <Text style={styles.secondaryButtonText}>
               Scan another product
             </Text>
