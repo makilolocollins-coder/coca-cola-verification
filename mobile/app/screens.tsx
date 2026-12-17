@@ -685,13 +685,7 @@ export default function Screens({
           </View>
         ) : null}
 
-        {product?.image_front_url ? (
-          <Image
-            source={{ uri: product.image_front_url }}
-            style={styles.productImage}
-            resizeMode="contain"
-          />
-        ) : null}
+      
 
         <ResultsScreen
           product={resultProduct}
