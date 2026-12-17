@@ -9,7 +9,10 @@ import {
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
-// VERITY DARK HIGH-TECH DESIGN SYSTEM
+import { useTheme } from "../theme-context";
+
+// Kept for compatibility with any files that still import C.
+// New components below use the active theme from ThemeProvider.
 export const C = {
   bg: "#070D12",
   background: "#070D12",
@@ -141,6 +144,9 @@ export function Heading({
   action?: string;
   onPress?: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   return (
     <View style={styles.heading}>
       <Text style={styles.headingText}>{title}</Text>
@@ -155,7 +161,7 @@ export function Heading({
           <Ionicons
             name="arrow-forward"
             size={16}
-            color={C.gold}
+            color={colors.gold}
           />
         </TouchableOpacity>
       ) : null}
@@ -168,17 +174,20 @@ export function StatusBadge({
 }: {
   status: ScanRecord["status"];
 }) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const config = {
     VERIFIED: {
-      color: C.blue,
+      color: colors.blue,
       icon: "shield-check-outline",
     },
     SUSPICIOUS: {
-      color: C.amber,
+      color: colors.amber,
       icon: "alert-outline",
     },
     UNVERIFIED: {
-      color: C.grey,
+      color: colors.grey,
       icon: "help-circle-outline",
     },
   }[status];
@@ -218,6 +227,9 @@ export function ActionCard({
   subtitle: string;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   return (
     <TouchableOpacity
       style={styles.actionCard}
@@ -228,7 +240,7 @@ export function ActionCard({
         <MaterialCommunityIcons
           name={icon as any}
           size={25}
-          color={C.gold}
+          color={colors.gold}
         />
       </View>
 
@@ -242,13 +254,12 @@ export function ActionCard({
       <Ionicons
         name="chevron-forward"
         size={19}
-        color={C.muted}
+        color={colors.muted}
       />
     </TouchableOpacity>
   );
 }
 
-// Supports both item and record props.
 export function ScanRow({
   item,
   record,
@@ -258,6 +269,9 @@ export function ScanRow({
   record?: ScanRecord;
   onPress?: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const scan = item || record;
 
   if (!scan) return null;
@@ -300,6 +314,9 @@ export function ScreenHeader({
   title: string;
   description: string;
 }) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   return (
     <View style={styles.screenHeader}>
       <Text style={styles.eyebrow}>{eyebrow}</Text>
@@ -320,12 +337,15 @@ export function InfoCard({
   title: string;
   text: string;
 }) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   return (
     <View style={styles.infoCard}>
       <MaterialCommunityIcons
         name={icon as any}
         size={25}
-        color={C.gold}
+        color={colors.gold}
       />
 
       <View style={{ flex: 1 }}>
@@ -336,170 +356,152 @@ export function InfoCard({
   );
 }
 
-export const styles = StyleSheet.create({
-  heading: {
-    marginHorizontal: 22,
-    marginTop: 8,
-    marginBottom: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-
-  headingText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: C.ink,
-    letterSpacing: 1.2,
-  },
-
-  seeAll: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-
-  seeAllText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: C.gold,
-  },
-
-  actionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 16,
-    padding: 14,
-    gap: 12,
-    marginBottom: 10,
-  },
-
-  actionIcon: {
-    width: 47,
-    height: 47,
-    borderRadius: 14,
-    backgroundColor: C.navy2,
-    borderWidth: 1,
-    borderColor: "#35434B",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  actionCopy: {
-    flex: 1,
-  },
-
-  actionTitle: {
-    color: C.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-
-  actionSubtitle: {
-    color: C.muted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 4,
-  },
-
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-
-  badgeText: {
-    fontSize: 8,
-    fontWeight: "800",
-  },
-
-  scanRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 12,
-    gap: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: C.line,
-  },
-
-  scanImage: {
-    width: 44,
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: C.navy2,
-  },
-
-  scanInfo: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  scanName: {
-    color: C.white,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  scanMeta: {
-    color: C.muted,
-    fontSize: 10,
-    marginTop: 5,
-    lineHeight: 15,
-  },
-
-  screenHeader: {
-    marginBottom: 23,
-  },
-
-  eyebrow: {
-    color: C.gold,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-    marginBottom: 10,
-  },
-
-  screenTitle: {
-    color: C.white,
-    fontSize: 34,
-    fontWeight: "700",
-    marginBottom: 10,
-  },
-
-  screenDescription: {
-    color: C.muted,
-    fontSize: 13,
-    lineHeight: 21,
-  },
-
-  infoCard: {
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "flex-start",
-    padding: 16,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 16,
-    marginTop: 14,
-  },
-
-  infoTitle: {
-    color: C.white,
-    fontSize: 13,
-    fontWeight: "700",
-    marginBottom: 5,
-  },
-
-  infoText: {
-    color: C.muted,
-    fontSize: 11,
-    lineHeight: 17,
-  },
-});
+function createStyles(
+  colors: ReturnType<typeof useTheme>["colors"]
+) {
+  return StyleSheet.create({
+    heading: {
+      marginHorizontal: 22,
+      marginTop: 8,
+      marginBottom: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    headingText: {
+      fontSize: 12,
+      fontWeight: "800",
+      color: colors.text,
+      letterSpacing: 1.2,
+    },
+    seeAll: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    seeAllText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.gold,
+    },
+    actionCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 16,
+      padding: 14,
+      gap: 12,
+      marginBottom: 10,
+    },
+    actionIcon: {
+      width: 47,
+      height: 47,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    actionCopy: {
+      flex: 1,
+    },
+    actionTitle: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    actionSubtitle: {
+      color: colors.muted,
+      fontSize: 11,
+      lineHeight: 16,
+      marginTop: 4,
+    },
+    badge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 7,
+      paddingVertical: 6,
+      borderRadius: 14,
+    },
+    badgeText: {
+      fontSize: 8,
+      fontWeight: "800",
+    },
+    scanRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 12,
+      gap: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    scanImage: {
+      width: 44,
+      height: 48,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+    },
+    scanInfo: {
+      flex: 1,
+      minWidth: 0,
+    },
+    scanName: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "600",
+    },
+    scanMeta: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 5,
+      lineHeight: 15,
+    },
+    screenHeader: {
+      marginBottom: 23,
+    },
+    eyebrow: {
+      color: colors.gold,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 1.5,
+      marginBottom: 10,
+    },
+    screenTitle: {
+      color: colors.text,
+      fontSize: 34,
+      fontWeight: "700",
+      marginBottom: 10,
+    },
+    screenDescription: {
+      color: colors.muted,
+      fontSize: 13,
+      lineHeight: 21,
+    },
+    infoCard: {
+      flexDirection: "row",
+      gap: 12,
+      alignItems: "flex-start",
+      padding: 16,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 16,
+      marginTop: 14,
+    },
+    infoTitle: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "700",
+      marginBottom: 5,
+    },
+    infoText: {
+      color: colors.muted,
+      fontSize: 11,
+      lineHeight: 17,
+    },
+  });
+}
