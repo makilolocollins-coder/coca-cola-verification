@@ -1,3 +1,4 @@
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -13,6 +14,7 @@ import {
 import * as Location from "expo-location";
 import { supabase } from "../supabase";
 import { useAuth } from "../auth-context";
+import { useTheme } from "../theme-context";
 import {
   startTripLocationTracking,
   stopTripLocationTracking,
@@ -102,15 +104,15 @@ type ManufacturerBrand = {
 const BRAND_LOGOS: Record<string, string> = {
   "coca-cola":
     "https://upload.wikimedia.org/wikipedia/commons/c/ce/Coca-Cola_logo.svg",
-  "dano":
+  dano:
     "https://images.seeklogo.com/logo-png/49/1/dano-milk-logo-png_seeklogo-492445.png",
   "golden penny":
     "https://cdn.brandfetch.io/idEudMyKF9/w/142/h/250/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1764816583310",
   "golden-penny":
     "https://cdn.brandfetch.io/idEudMyKF9/w/142/h/250/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1764816583310",
-  "indomie":
+  indomie:
     "https://upload.wikimedia.org/wikipedia/commons/f/fb/Indomie_Logo.png",
-  "peak":
+  peak:
     "https://www.peakmilk.com.ng/wp-content/themes/peakmilk/assets/images/logo.png",
 };
 
@@ -183,9 +185,11 @@ function getBrandAliases(
 function StatCard({
   number,
   label,
+  styles,
 }: {
   number: number;
   label: string;
+  styles: ReturnType<typeof createStyles>;
 }) {
   return (
     <View style={styles.statCard}>
@@ -196,6 +200,9 @@ function StatCard({
 }
 
 export default function FleetScreen() {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const { session, profile, signOut } = useAuth();
   const userId = session?.user?.id;
   const isManufacturer = profile?.role === "manufacturer";
@@ -567,7 +574,6 @@ export default function FleetScreen() {
     }
   };
 
-
   const updateTripStatus = async (
     tripId: string,
     newStatus: TripAction
@@ -598,6 +604,9 @@ export default function FleetScreen() {
         }
       );
 
+
+
+      
       if (error) throw error;
 
       if (newStatus === "in_progress") {
@@ -764,7 +773,7 @@ export default function FleetScreen() {
       {loading ? (
         <ActivityIndicator
           size="large"
-          color="#C5A66D"
+          color={colors.gold}
           style={{ marginTop: 35 }}
         />
       ) : isManufacturer ? (
@@ -843,16 +852,19 @@ export default function FleetScreen() {
               <StatCard
                 number={reportStats.total}
                 label="Total reports"
+                styles={styles}
               />
 
               <StatCard
                 number={reportStats.open}
                 label="Open reports"
+                styles={styles}
               />
 
               <StatCard
                 number={reportStats.resolved}
                 label="Resolved reports"
+                styles={styles}
               />
             </View>
 
@@ -939,16 +951,19 @@ export default function FleetScreen() {
               <StatCard
                 number={alertStats.total}
                 label="Total alerts"
+                styles={styles}
               />
 
               <StatCard
                 number={alertStats.open}
                 label="Open alerts"
+                styles={styles}
               />
 
               <StatCard
                 number={alertStats.reviewed}
                 label="Reviewed alerts"
+                styles={styles}
               />
             </View>
 
@@ -1141,6 +1156,7 @@ export default function FleetScreen() {
             )}
           </View>
 
+  
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Register a vehicle</Text>
 
@@ -1157,6 +1173,7 @@ export default function FleetScreen() {
               value={registration}
               onChangeText={setRegistration}
               placeholder="e.g. ABC-123XY"
+              placeholderTextColor={colors.placeholder}
               autoCapitalize="characters"
               maxLength={20}
               editable={!saving}
@@ -1171,6 +1188,7 @@ export default function FleetScreen() {
               value={vehicleName}
               onChangeText={setVehicleName}
               placeholder="e.g. Lagos delivery truck"
+              placeholderTextColor={colors.placeholder}
               maxLength={80}
               editable={!saving}
             />
@@ -1306,6 +1324,7 @@ export default function FleetScreen() {
               value={driverId}
               onChangeText={setDriverId}
               placeholder="Enter driver's account UUID"
+              placeholderTextColor={colors.placeholder}
               autoCapitalize="none"
               editable={!saving}
             />
@@ -1317,6 +1336,7 @@ export default function FleetScreen() {
               value={origin}
               onChangeText={setOrigin}
               placeholder="e.g. Lagos warehouse"
+              placeholderTextColor={colors.placeholder}
               maxLength={150}
               editable={!saving}
             />
@@ -1330,6 +1350,7 @@ export default function FleetScreen() {
               value={destination}
               onChangeText={setDestination}
               placeholder="e.g. Abuja distribution centre"
+              placeholderTextColor={colors.placeholder}
               maxLength={150}
               editable={!saving}
             />
@@ -1457,323 +1478,324 @@ export default function FleetScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-    backgroundColor: "#F7F5EF",
-  },
-  content: {
-    padding: 22,
-    paddingBottom: 45,
-  },
-  center: {
-    flex: 1,
-    backgroundColor: "#F7F5EF",
-    justifyContent: "center",
-    padding: 25,
-  },
+function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
+    page: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    content: {
+      padding: 22,
+      paddingBottom: 45,
+    },
+    center: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      justifyContent: "center",
+      padding: 25,
+    },
+    eyebrow: {
+      color: colors.gold,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 1.5,
+      marginBottom: 12,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 25,
+      fontWeight: "800",
+      marginBottom: 8,
+    },
+    muted: {
+      color: colors.muted,
+      fontSize: 13,
+      lineHeight: 20,
+    },
+    card: {
+      backgroundColor: colors.card,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 18,
+      marginTop: 23,
+      marginBottom: 25,
+    },
+    cardTitle: {
+      color: colors.text,
+      fontSize: 19,
+      fontWeight: "800",
+      marginBottom: 8,
+    },
+    label: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "700",
+      marginTop: 17,
+      marginBottom: 7,
+    },
+    input: {
+      minHeight: 49,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 13,
+      color: colors.text,
+      backgroundColor: colors.input,
+    },
+    choice: {
+      padding: 13,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginBottom: 8,
+    },
+    choiceActive: {
+      borderColor: colors.gold,
+      backgroundColor: colors.surface,
+    },
+    choiceText: {
+      color: colors.muted,
+      fontSize: 13,
+    },
+    choiceTextActive: {
+      color: colors.text,
+      fontWeight: "700",
+    },
+    button: {
+      minHeight: 51,
+      backgroundColor: colors.navy,
+      borderRadius: 13,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 20,
+      paddingHorizontal: 12,
+    },
+    buttonDisabled: {
+      opacity: 0.55,
+    },
+    buttonText: {
+      color: colors.white,
+      fontWeight: "800",
+      fontSize: 14,
+    },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: "800",
+      marginBottom: 12,
+    },
+    empty: {
+      padding: 20,
+      borderRadius: 15,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginTop: 14,
+    },
+    emptyTitle: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: "800",
+      marginBottom: 7,
+    },
+    listCard: {
+      padding: 16,
+      borderRadius: 15,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginBottom: 11,
+    },
+    vehicleName: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: "800",
+      marginBottom: 7,
+    },
+    status: {
+      color: colors.gold,
+      fontSize: 11,
+      fontWeight: "800",
+      marginTop: 9,
+    },
+    dashboardSection: {
+      marginTop: 23,
+      marginBottom: 8,
+    },
+    statsGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      marginTop: 13,
+    },
+    statCard: {
+      width: "48%",
+      minHeight: 91,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 15,
+      padding: 15,
+      marginBottom: 10,
+    },
+    statNumber: {
+      color: colors.text,
+      fontSize: 27,
+      fontWeight: "900",
+    },
+    statLabel: {
+      color: colors.muted,
+      fontSize: 11,
+      lineHeight: 16,
+      marginTop: 5,
+    },
+    recordDate: {
+      color: colors.gold,
+      fontSize: 11,
+      marginTop: 12,
+    },
+    reportCard: {
+      backgroundColor: colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      marginTop: 12,
+    },
+    reportStatus: {
+      color: colors.gold,
+      fontSize: 11,
+      fontWeight: "800",
+      marginBottom: 8,
+    },
+    reportImage: {
+      width: "100%",
+      height: 200,
+      borderRadius: 12,
+      marginTop: 8,
+      backgroundColor: colors.surface,
+    },
+    alertCard: {
+      backgroundColor: colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      marginTop: 12,
+    },
+    alertStatus: {
+      color: colors.gold,
+      fontSize: 11,
+      fontWeight: "800",
+      marginBottom: 8,
+    },
+    reviewedIndicator: {
+      alignSelf: "flex-start",
+      borderWidth: 1,
+      borderColor: colors.gold,
+      borderRadius: 9,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      marginTop: 14,
+    },
+    reviewedText: {
+      color: colors.text,
+      fontSize: 11,
+      fontWeight: "800",
+    },
+    evidenceSection: {
+      marginTop: 25,
+      marginBottom: 10,
+    },
+    evidenceCount: {
+      backgroundColor: colors.navy,
+      borderRadius: 15,
+      padding: 18,
+      marginTop: 16,
+      marginBottom: 14,
+    },
+    evidenceCountNumber: {
+      color: colors.goldLight,
+      fontSize: 30,
+      fontWeight: "900",
+    },
+    evidenceCountLabel: {
+      color: colors.white,
+      fontSize: 12,
+      marginTop: 4,
+    },
+    evidenceCard: {
+      backgroundColor: colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: "hidden",
+      marginBottom: 16,
+    },
+    evidenceImage: {
+      width: "100%",
+      height: 220,
+      backgroundColor: colors.surface,
+    },
+    photoUnavailable: {
+      width: "100%",
+      height: 150,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 15,
+    },
+    photoUnavailableText: {
+      color: colors.muted,
+      fontSize: 13,
+      textAlign: "center",
+    },
+    evidenceDetails: {
+      padding: 16,
+    },
+    evidenceTitle: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: "800",
+      marginBottom: 12,
+    },
+    detailLabel: {
+      color: colors.gold,
+      fontSize: 11,
+      fontWeight: "800",
+      marginTop: 11,
+      marginBottom: 3,
+    },
+    detailValue: {
+      color: colors.text,
+      fontSize: 13,
+      lineHeight: 19,
+    },
+    refreshButton: {
+      minHeight: 47,
+      borderWidth: 1,
+      borderColor: colors.gold,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 22,
+    },
+    refreshText: {
+      color: colors.text,
+      fontWeight: "700",
+    },
+    signOutButton: {
+      minHeight: 47,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 10,
+    },
+    signOutText: {
+      color: colors.red,
+      fontWeight: "700",
+    },
+  });
+}
 
-  eyebrow: {
-    color: "#99845D",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-    marginBottom: 12,
-  },
-  title: {
-    color: "#0D1920",
-    fontSize: 25,
-    fontWeight: "800",
-    marginBottom: 8,
-  },
-  muted: {
-    color: "#737772",
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    padding: 18,
-    marginTop: 23,
-    marginBottom: 25,
-  },
-  cardTitle: {
-    color: "#0D1920",
-    fontSize: 19,
-    fontWeight: "800",
-    marginBottom: 8,
-  },
-  label: {
-    color: "#0D1920",
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: 17,
-    marginBottom: 7,
-  },
-  input: {
-    minHeight: 49,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    color: "#0D1920",
-    backgroundColor: "#F7F5EF",
-  },
-  choice: {
-    padding: 13,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    marginBottom: 8,
-  },
-  choiceActive: {
-    borderColor: "#C5A66D",
-    backgroundColor: "#F4EFE4",
-  },
-  choiceText: {
-    color: "#737772",
-    fontSize: 13,
-  },
-  choiceTextActive: {
-    color: "#0D1920",
-    fontWeight: "700",
-  },
-  button: {
-    minHeight: 51,
-    backgroundColor: "#0D1920",
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 20,
-    paddingHorizontal: 12,
-  },
-  buttonDisabled: {
-    opacity: 0.55,
-  },
-  buttonText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  sectionTitle: {
-    color: "#0D1920",
-    fontSize: 18,
-    fontWeight: "800",
-    marginBottom: 12,
-  },
-  empty: {
-    padding: 20,
-    borderRadius: 15,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    marginTop: 14,
-  },
-  emptyTitle: {
-    color: "#0D1920",
-    fontSize: 15,
-    fontWeight: "800",
-    marginBottom: 7,
-  },
-  listCard: {
-    padding: 16,
-    borderRadius: 15,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    marginBottom: 11,
-  },
-  vehicleName: {
-    color: "#0D1920",
-    fontSize: 15,
-    fontWeight: "800",
-    marginBottom: 7,
-  },
-  status: {
-    color: "#99845D",
-    fontSize: 11,
-    fontWeight: "800",
-    marginTop: 9,
-  },
-  dashboardSection: {
-    marginTop: 23,
-    marginBottom: 8,
-  },
-  statsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginTop: 13,
-  },
-  statCard: {
-    width: "48%",
-    minHeight: 91,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    borderRadius: 15,
-    padding: 15,
-    marginBottom: 10,
-  },
-  statNumber: {
-    color: "#0D1920",
-    fontSize: 27,
-    fontWeight: "900",
-  },
-  statLabel: {
-    color: "#737772",
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 5,
-  },
-  recordDate: {
-    color: "#99845D",
-    fontSize: 11,
-    marginTop: 12,
-  },
-  reportCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    padding: 16,
-    marginTop: 12,
-  },
-  reportStatus: {
-    color: "#99845D",
-    fontSize: 11,
-    fontWeight: "800",
-    marginBottom: 8,
-  },
-  reportImage: {
-    width: "100%",
-    height: 200,
-    borderRadius: 12,
-    marginTop: 8,
-    backgroundColor: "#E9E5DC",
-  },
-  alertCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    padding: 16,
-    marginTop: 12,
-  },
-  alertStatus: {
-    color: "#99845D",
-    fontSize: 11,
-    fontWeight: "800",
-    marginBottom: 8,
-  },
-  reviewedIndicator: {
-    alignSelf: "flex-start",
-    borderWidth: 1,
-    borderColor: "#C5A66D",
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginTop: 14,
-  },
-  reviewedText: {
-    color: "#0D1920",
-    fontSize: 11,
-    fontWeight: "800",
-  },
-  evidenceSection: {
-    marginTop: 25,
-    marginBottom: 10,
-  },
-  evidenceCount: {
-    backgroundColor: "#0D1920",
-    borderRadius: 15,
-    padding: 18,
-    marginTop: 16,
-    marginBottom: 14,
-  },
-  evidenceCountNumber: {
-    color: "#E0C58E",
-    fontSize: 30,
-    fontWeight: "900",
-  },
-  evidenceCountLabel: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    marginTop: 4,
-  },
-  evidenceCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E9E5DC",
-    overflow: "hidden",
-    marginBottom: 16,
-  },
-  evidenceImage: {
-    width: "100%",
-    height: 220,
-    backgroundColor: "#E9E5DC",
-  },
-  photoUnavailable: {
-    width: "100%",
-    height: 150,
-    backgroundColor: "#ECE9E1",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 15,
-  },
-  photoUnavailableText: {
-    color: "#737772",
-    fontSize: 13,
-    textAlign: "center",
-  },
-  evidenceDetails: {
-    padding: 16,
-  },
-  evidenceTitle: {
-    color: "#0D1920",
-    fontSize: 16,
-    fontWeight: "800",
-    marginBottom: 12,
-  },
-  detailLabel: {
-    color: "#99845D",
-    fontSize: 11,
-    fontWeight: "800",
-    marginTop: 11,
-    marginBottom: 3,
-  },
-  detailValue: {
-    color: "#0D1920",
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  refreshButton: {
-    minHeight: 47,
-    borderWidth: 1,
-    borderColor: "#C5A66D",
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 22,
-  },
-  refreshText: {
-    color: "#0D1920",
-    fontWeight: "700",
-  },
-  signOutButton: {
-    minHeight: 47,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
-  },
-  signOutText: {
-    color: "#A34E45",
-    fontWeight: "700",
-  },
-});
-
-
+    
