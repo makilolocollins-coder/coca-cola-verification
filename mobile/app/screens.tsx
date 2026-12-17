@@ -27,6 +27,7 @@ import ResultsScreen, { ProductInfo } from "./results-screen";
 import HistoryDetailScreen from "./history-detail-screen";
 
 import { detectLocation, ScanLocation } from "./location-service";
+
 import {
   verifyBottle,
   VerificationResponse,
@@ -120,29 +121,37 @@ export default function Screens({
 
   const locationAttemptedForVerify = useRef(false);
 
+  // RESET CURRENT VERIFICATION
   const reset = () => {
     setScannerOpen(false);
     setLoading(false);
     setVerifying(false);
     setLocationLoading(false);
+
     setProduct(null);
     setBarcode("");
     setQrToken("");
+
     setMessage("");
     setVerificationMessage("");
     setLocationError("");
+
     setVerificationResult(null);
+
     setScanLocation(null);
     setLocationConfirmed(false);
+
     setLocationPhoto(null);
     setLocationLabel("");
     setPhotoEvidencePath(null);
     setPhotoLoading(false);
+
     locationAttemptedForVerify.current = false;
   };
 
-  // Load the public product catalogue. Individual bottle credentials
-  // and serial numbers are deliberately excluded from this query.
+  // LOAD PUBLIC PRODUCT CATALOGUE
+  // Individual bottle credentials and serial numbers
+  // are deliberately excluded from this query.
   const loadRegistry = async () => {
     setRegistryLoading(true);
     setRegistryError("");
@@ -163,11 +172,13 @@ export default function Screens({
       setRegistryProducts((data || []) as RegistryProduct[]);
     } catch (error) {
       console.error("VERITY registry loading failed:", error);
+
       setRegistryError(
         error instanceof Error
           ? error.message
           : "Unable to load the product catalogue."
       );
+
       setRegistryProducts([]);
     } finally {
       setRegistryLoading(false);
@@ -195,7 +206,7 @@ export default function Screens({
     );
   });
 
-  // STEP 1: Detect the user's location.
+  // STEP 1: DETECT USER LOCATION
   const prepareLocation = async () => {
     if (locationLoading) return;
 
@@ -221,7 +232,7 @@ export default function Screens({
     }
   };
 
-  // Automatically detect location whenever the Verify screen opens.
+  // AUTOMATICALLY DETECT LOCATION WHEN VERIFY SCREEN OPENS
   useEffect(() => {
     if (screen !== "Verify") {
       locationAttemptedForVerify.current = false;
@@ -234,7 +245,7 @@ export default function Screens({
     }
   }, [screen]);
 
-  // STEP 2: Capture a photograph of the surroundings.
+  // STEP 2: CAPTURE SURROUNDINGS PHOTOGRAPH
   const takeLocationPhoto = async () => {
     if (!scanLocation) {
       Alert.alert(
@@ -250,6 +261,7 @@ export default function Screens({
 
     try {
       const photoUri = await captureLocationPhoto();
+
       setLocationPhoto(photoUri);
       setPhotoEvidencePath(null);
     } catch (error) {
@@ -267,7 +279,7 @@ export default function Screens({
     }
   };
 
-  // STEP 3: Confirm location and photograph before scanning.
+  // STEP 3: CONFIRM LOCATION AND PHOTOGRAPH
   const confirmLocationAndScan = () => {
     if (!scanLocation) {
       Alert.alert(
@@ -302,9 +314,16 @@ export default function Screens({
     setScannerOpen(true);
   };
 
+  // OPEN VERIFY SCREEN
   const openVerifyScreen = () => {
     reset();
     onNavigate("Verify");
+  };
+
+  // START A FRESH VERIFICATION
+  const startNewScan = () => {
+    reset();
+    void prepareLocation();
   };
 
   const locationPhotoPreview = () => {
@@ -319,7 +338,7 @@ export default function Screens({
     );
   };
 
-  // STEP 4: Handle barcode and QR scans separately.
+  // STEP 4: HANDLE BARCODE AND QR SCANS SEPARATELY
   const handleScan = (code: string) => {
     const scannedValue = code.trim();
 
@@ -329,7 +348,7 @@ export default function Screens({
       return;
     }
 
-    // QR credentials are accepted only after barcode identification.
+    // QR CREDENTIAL
     if (scannedValue.startsWith(QR_MARKER)) {
       const capturedQr = scannedValue
         .slice(QR_MARKER.length)
@@ -351,16 +370,18 @@ export default function Screens({
 
       setQrToken(capturedQr);
       setMessage("QR captured. Checking the VERITY registry...");
+
       void submitVerification(capturedQr);
       return;
     }
 
-    // A normal barcode starts product identification.
+    // NORMAL BARCODE
     void lookupProduct(scannedValue);
   };
 
-  // STEP 5: Retrieve general product information.
-  // OpenFoodFacts is informational only. It does not prove authenticity.
+  // STEP 5: RETRIEVE GENERAL PRODUCT INFORMATION
+  // OpenFoodFacts is informational only.
+  // It does not prove product authenticity.
   const lookupProduct = async (code: string) => {
     const cleanCode = code.trim();
 
@@ -371,6 +392,7 @@ export default function Screens({
     setVerificationResult(null);
     setVerificationMessage("");
     setScannerOpen(false);
+
     setLoading(true);
     setProduct(null);
     setMessage("");
@@ -393,7 +415,9 @@ export default function Screens({
         )}.json?fields=${fields}`,
         {
           method: "GET",
-          headers: { Accept: "application/json" },
+          headers: {
+            Accept: "application/json",
+          },
         }
       );
 
@@ -423,7 +447,7 @@ export default function Screens({
     }
   };
 
-  // STEP 6: Save photograph evidence and verify the product.
+  // STEP 6: SAVE PHOTOGRAPH EVIDENCE AND VERIFY PRODUCT
   const submitVerification = async (token: string) => {
     if (!token.trim() || !barcode.trim()) {
       setVerificationMessage(
@@ -504,6 +528,7 @@ export default function Screens({
     }
   };
 
+  // HANDLE CONTINUE VERIFICATION
   const handleVerify = () => {
     if (!barcode) {
       Alert.alert(
@@ -517,6 +542,7 @@ export default function Screens({
       setMessage(
         "Product identified. Scan the QR credential on the individual bottle to continue."
       );
+
       openScanner();
       return;
     }
@@ -524,6 +550,7 @@ export default function Screens({
     void submitVerification(qrToken);
   };
 
+  // LOCATION CARD
   const locationCard = () => (
     <View style={styles.locationCard}>
       <Ionicons
@@ -555,7 +582,8 @@ export default function Screens({
 
         {scanLocation ? (
           <Text style={styles.accuracyText}>
-            GPS accuracy: approximately {Math.round(scanLocation.accuracy)} metres
+            GPS accuracy: approximately{" "}
+            {Math.round(scanLocation.accuracy)} metres
           </Text>
         ) : null}
 
@@ -568,6 +596,7 @@ export default function Screens({
     </View>
   );
 
+  // OPEN HISTORY RECORD
   const openHistoryRecord = (recordId: string) => {
     const record = historyRecords.find(
       (item) => item.id === recordId
@@ -611,7 +640,15 @@ export default function Screens({
   // PRODUCT AND VERIFICATION RESULTS
   if (
     screen === "Verify" &&
-    (loading || barcode || message || qrToken)
+    (
+      loading ||
+      verifying ||
+      barcode ||
+      message ||
+      qrToken ||
+      verificationResult ||
+      verificationMessage
+    )
   ) {
     const resultProduct: ProductInfo | null = product
       ? {
@@ -637,7 +674,11 @@ export default function Screens({
 
         {loading ? (
           <View style={styles.loading}>
-            <ActivityIndicator size="large" color={C.gold} />
+            <ActivityIndicator
+              size="large"
+              color={C.gold}
+            />
+
             <Text style={styles.description}>
               Retrieving product information...
             </Text>
@@ -655,205 +696,13 @@ export default function Screens({
         <ResultsScreen
           product={resultProduct}
           barcode={barcode}
-          loading={verifying}
+          loading={loading || verifying}
           message={message}
-          onScanAgain={openScanner}
+          verificationResult={verificationResult}
+          verificationMessage={verificationMessage}
+          onScanAgain={startNewScan}
           onVerify={handleVerify}
         />
-
-        <View style={styles.verificationForm}>
-          <Text style={styles.formTitle}>
-            Individual bottle verification
-          </Text>
-
-          <Text style={styles.formDescription}>
-            The barcode identifies the product type. The QR credential
-            identifies the individual bottle in the VERITY registry.
-            Scan the QR code to retrieve its registered serial number.
-          </Text>
-
-          <View style={styles.stepRow}>
-            <Ionicons
-              name="barcode-outline"
-              size={22}
-              color={C.gold}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>Product barcode</Text>
-              <Text style={styles.stepValue}>
-                {barcode || "Not scanned"}
-              </Text>
-            </View>
-            <Ionicons
-              name="checkmark-circle"
-              size={20}
-              color={C.gold}
-            />
-          </View>
-
-          <View style={styles.stepRow}>
-            <Ionicons
-              name="qr-code-outline"
-              size={22}
-              color={C.gold}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>
-                Individual bottle QR
-              </Text>
-              <Text style={styles.stepValue}>
-                {verificationResult
-                  ? "QR credential processed"
-                  : qrToken
-                    ? "QR captured"
-                    : "Awaiting QR scan"}
-              </Text>
-            </View>
-            {verificationResult ? (
-              <Ionicons
-                name="checkmark-circle"
-                size={20}
-                color={C.gold}
-              />
-            ) : null}
-          </View>
-
-          {!verificationResult ? (
-            <TouchableOpacity
-              style={styles.verifyButton}
-              onPress={openScanner}
-              disabled={verifying || loading}
-            >
-              {verifying ? (
-                <ActivityIndicator color={C.background} />
-              ) : (
-                <>
-                  <Ionicons
-                    name="qr-code-outline"
-                    size={20}
-                    color={C.white}
-                  />
-                  <Text style={styles.verifyButtonText}>
-                    {qrToken ? "Scan QR again" : "Scan bottle QR code"}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        {verificationResult ? (
-          <View style={styles.verificationCard}>
-            <Text style={styles.cardTitle}>
-              VERITY registry response
-            </Text>
-
-            <Text style={styles.resultStatus}>
-              {verificationResult.verification}
-            </Text>
-
-            {verificationResult.product?.brand ? (
-              <Text style={styles.resultLine}>
-                Brand: {verificationResult.product.brand}
-              </Text>
-            ) : null}
-
-            {verificationResult.product?.product_name ? (
-              <Text style={styles.resultLine}>
-                Product: {verificationResult.product.product_name}
-              </Text>
-            ) : null}
-
-            {verificationResult.product?.serial_number ? (
-              <View style={styles.serialPanel}>
-                <Text style={styles.serialLabel}>
-                  REGISTERED SERIAL NUMBER
-                </Text>
-                <Text style={styles.serialNumber}>
-                  {verificationResult.product.serial_number}
-                </Text>
-              </View>
-            ) : null}
-
-            {verificationResult.product?.packaging ? (
-              <Text style={styles.resultLine}>
-                Packaging: {verificationResult.product.packaging}
-              </Text>
-            ) : null}
-
-            {verificationResult.product?.batch_number ? (
-              <Text style={styles.resultLine}>
-                Batch: {verificationResult.product.batch_number}
-              </Text>
-            ) : null}
-
-            <View style={styles.riskPanel}>
-              <Text style={styles.riskTitle}>
-                RISK ASSESSMENT
-              </Text>
-
-              <Text style={styles.riskScore}>
-                {verificationResult.risk_level || "NOT AVAILABLE"}
-                {typeof verificationResult.risk_score === "number"
-                  ? ` · ${verificationResult.risk_score}/100`
-                  : ""}
-              </Text>
-
-              {verificationResult.risk_reasons?.length ? (
-                verificationResult.risk_reasons.map((reason, index) => (
-                  <Text key={index} style={styles.resultLine}>
-                    • {reason}
-                  </Text>
-                ))
-              ) : (
-                <Text style={styles.resultLine}>
-                  No risk reasons were reported by the current assessment.
-                </Text>
-              )}
-            </View>
-
-            {typeof verificationResult.previous_scans_24h === "number" ? (
-              <Text style={styles.resultLine}>
-                Previous scans in 24 hours: {verificationResult.previous_scans_24h}
-              </Text>
-            ) : null}
-
-            <Text style={styles.description}>
-              {verificationMessage}
-            </Text>
-
-            {photoEvidencePath ? (
-              <Text style={styles.photoSuccess}>
-                Photograph evidence has been saved.
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {!verificationResult && verificationMessage ? (
-          <View style={styles.verificationCard}>
-            <Text style={styles.cardTitle}>
-              Verification message
-            </Text>
-            <Text style={styles.description}>
-              {verificationMessage}
-            </Text>
-          </View>
-        ) : null}
-
-        <Text style={styles.disclaimer}>
-          Review the registry response, identifier match and risk assessment
-          alongside the product packaging and the recorded scan location.
-        </Text>
-
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={reset}
-        >
-          <Text style={styles.secondaryText}>
-            Start a new scan
-          </Text>
-        </TouchableOpacity>
       </ScrollView>
     );
   }
@@ -898,7 +747,11 @@ export default function Screens({
 
           {locationLoading ? (
             <View style={styles.loading}>
-              <ActivityIndicator size="large" color={C.gold} />
+              <ActivityIndicator
+                size="large"
+                color={C.gold}
+              />
+
               <Text style={styles.description}>
                 Detecting your location...
               </Text>
@@ -922,11 +775,15 @@ export default function Screens({
               </Text>
 
               <Text style={styles.accuracyText}>
-                GPS accuracy: approximately {Math.round(scanLocation.accuracy)} metres
+                GPS accuracy: approximately{" "}
+                {Math.round(scanLocation.accuracy)} metres
               </Text>
 
               <Text style={styles.locationDetails}>
-                Captured: {new Date(scanLocation.capturedAt).toLocaleTimeString()}
+                Captured:{" "}
+                {new Date(
+                  scanLocation.capturedAt
+                ).toLocaleTimeString()}
               </Text>
             </View>
           ) : null}
@@ -940,7 +797,9 @@ export default function Screens({
             disabled={locationLoading}
           >
             <Text style={styles.secondaryText}>
-              {scanLocation ? "Detect location again" : "Detect my location"}
+              {scanLocation
+                ? "Detect location again"
+                : "Detect my location"}
             </Text>
           </TouchableOpacity>
 
@@ -968,6 +827,7 @@ export default function Screens({
                     size={38}
                     color={C.gold}
                   />
+
                   <Text style={styles.photoPlaceholderText}>
                     No surroundings photograph captured yet.
                   </Text>
@@ -1057,7 +917,9 @@ export default function Screens({
           <TouchableOpacity
             style={[
               styles.primaryButton,
-              (!locationConfirmed || !locationPhoto) && { opacity: 0.45 },
+              (!locationConfirmed || !locationPhoto) && {
+                opacity: 0.45,
+              },
             ]}
             onPress={openScanner}
             disabled={!locationConfirmed || !locationPhoto}
@@ -1084,8 +946,13 @@ export default function Screens({
         style={styles.page}
         contentContainerStyle={styles.content}
       >
-        <Text style={styles.eyebrow}>YOUR ACTIVITY</Text>
-        <Text style={styles.title}>Scan history</Text>
+        <Text style={styles.eyebrow}>
+          YOUR ACTIVITY
+        </Text>
+
+        <Text style={styles.title}>
+          Scan history
+        </Text>
 
         {records.length > 0 ? (
           records.map((record, index) => (
@@ -1112,7 +979,10 @@ export default function Screens({
           ))
         ) : (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>No scans yet</Text>
+            <Text style={styles.cardTitle}>
+              No scans yet
+            </Text>
+
             <Text style={styles.description}>
               Start scanning products to review their available details.
             </Text>
@@ -1129,8 +999,13 @@ export default function Screens({
         style={styles.page}
         contentContainerStyle={styles.content}
       >
-        <Text style={styles.eyebrow}>YOUR ACCOUNT</Text>
-        <Text style={styles.title}>Profile</Text>
+        <Text style={styles.eyebrow}>
+          YOUR ACCOUNT
+        </Text>
+
+        <Text style={styles.title}>
+          Profile
+        </Text>
 
         <InfoCard
           icon="shield-checkmark-outline"
@@ -1148,8 +1023,13 @@ export default function Screens({
         style={styles.page}
         contentContainerStyle={styles.content}
       >
-        <Text style={styles.eyebrow}>PRODUCT SAFETY</Text>
-        <Text style={styles.title}>Alerts</Text>
+        <Text style={styles.eyebrow}>
+          PRODUCT SAFETY
+        </Text>
+
+        <Text style={styles.title}>
+          Alerts
+        </Text>
 
         <InfoCard
           icon="notifications-outline"
@@ -1188,6 +1068,7 @@ export default function Screens({
             size={20}
             color={C.muted}
           />
+
           <TextInput
             value={registrySearch}
             onChangeText={setRegistrySearch}
@@ -1197,8 +1078,11 @@ export default function Screens({
             autoCapitalize="none"
             autoCorrect={false}
           />
+
           {registrySearch.length > 0 ? (
-            <TouchableOpacity onPress={() => setRegistrySearch("")}>
+            <TouchableOpacity
+              onPress={() => setRegistrySearch("")}
+            >
               <Ionicons
                 name="close-circle"
                 size={19}
@@ -1210,7 +1094,11 @@ export default function Screens({
 
         {registryLoading ? (
           <View style={styles.loading}>
-            <ActivityIndicator size="large" color={C.gold} />
+            <ActivityIndicator
+              size="large"
+              color={C.gold}
+            />
+
             <Text style={styles.description}>
               Loading registered products...
             </Text>
@@ -1222,12 +1110,15 @@ export default function Screens({
               size={32}
               color={C.gold}
             />
+
             <Text style={styles.cardTitle}>
               Registry unavailable
             </Text>
+
             <Text style={styles.description}>
               {registryError}
             </Text>
+
             <TouchableOpacity
               style={styles.primaryButton}
               onPress={() => void loadRegistry()}
@@ -1257,10 +1148,12 @@ export default function Screens({
                       color={C.gold}
                     />
                   </View>
+
                   <View style={{ flex: 1 }}>
                     <Text style={styles.registryBrand}>
                       {item.brand || "Brand unavailable"}
                     </Text>
+
                     <Text style={styles.registryName}>
                       {item.product_name || "Product name unavailable"}
                     </Text>
@@ -1293,6 +1186,7 @@ export default function Screens({
                 ? "No matching products"
                 : "No catalogue records"}
             </Text>
+
             <Text style={styles.description}>
               {registrySearch.trim()
                 ? "Try another brand, product name or barcode."
@@ -1307,14 +1201,17 @@ export default function Screens({
             size={35}
             color={C.gold}
           />
+
           <Text style={styles.cardTitle}>
             Verify an individual product
           </Text>
+
           <Text style={styles.description}>
             Product catalogue information is different from individual
             package verification. Use the scanner to check a barcode
             and its matching QR credential.
           </Text>
+
           <TouchableOpacity
             style={styles.primaryButton}
             onPress={openVerifyScreen}
@@ -1680,15 +1577,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
-  verificationForm: {
-    padding: 20,
-    borderRadius: 20,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginTop: 18,
-  },
-
   formTitle: {
     fontSize: 19,
     fontWeight: "800",
@@ -1702,119 +1590,6 @@ const styles = StyleSheet.create({
     color: C.muted,
     marginTop: 8,
     marginBottom: 18,
-  },
-
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 13,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-  },
-
-  stepTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: C.text,
-  },
-
-  stepValue: {
-    fontSize: 12,
-    color: C.muted,
-    marginTop: 4,
-  },
-
-  verifyButton: {
-    minHeight: 52,
-    borderRadius: 14,
-    backgroundColor: C.navy,
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 20,
-  },
-
-  verifyButtonText: {
-    color: C.white,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-
-  verificationCard: {
-    padding: 18,
-    borderRadius: 18,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginTop: 18,
-  },
-
-  resultStatus: {
-    fontSize: 21,
-    fontWeight: "800",
-    color: C.gold,
-    marginTop: 12,
-    marginBottom: 14,
-  },
-
-  resultLine: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: C.text,
-    marginTop: 7,
-  },
-
-  serialPanel: {
-    padding: 15,
-    borderRadius: 13,
-    backgroundColor: C.background,
-    marginTop: 15,
-    marginBottom: 12,
-  },
-
-  serialLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-    color: C.muted,
-  },
-
-  serialNumber: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: C.text,
-    marginTop: 8,
-  },
-
-  riskPanel: {
-    padding: 15,
-    borderRadius: 13,
-    backgroundColor: C.background,
-    marginTop: 18,
-  },
-
-  riskTitle: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-    color: C.muted,
-  },
-
-  riskScore: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: C.gold,
-    marginTop: 8,
-  },
-
-  disclaimer: {
-    color: C.muted,
-    fontSize: 12,
-    lineHeight: 19,
-    textAlign: "center",
-    marginTop: 18,
   },
 
   historyTouchable: {
