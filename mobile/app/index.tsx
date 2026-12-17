@@ -28,10 +28,11 @@ import {
 } from "../consumer-data";
 
 import {
-  C,
   ScanRecord,
   ScreenName,
 } from "./components";
+
+import { useTheme } from "../theme-context";
 
 const tabs: {
   name: ScreenName;
@@ -106,6 +107,9 @@ function mapHistoryRecord(
 }
 
 export default function App() {
+  const { colors, resolvedMode } = useTheme();
+  const styles = createStyles(colors);
+
   const [navigation, setNavigation] = useState<ScreenName[]>([
     "Home",
   ]);
@@ -376,14 +380,18 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <StatusBar
-          barStyle="light-content"
-          backgroundColor={C.bg}
+          barStyle={
+            resolvedMode === "dark"
+              ? "light-content"
+              : "dark-content"
+          }
+          backgroundColor={colors.bg}
         />
 
         <View style={styles.center}>
           <ActivityIndicator
             size="large"
-            color={C.gold}
+            color={colors.gold}
           />
 
           <Text style={styles.loadingText}>
@@ -407,15 +415,19 @@ export default function App() {
     return (
       <SafeAreaView style={styles.safe}>
         <StatusBar
-          barStyle="light-content"
-          backgroundColor={C.bg}
+          barStyle={
+            resolvedMode === "dark"
+              ? "light-content"
+              : "dark-content"
+          }
+          backgroundColor={colors.bg}
         />
 
         <View style={styles.accountError}>
           <Ionicons
             name="person-circle-outline"
             size={55}
-            color={C.gold}
+            color={colors.gold}
           />
 
           <Text style={styles.errorTitle}>
@@ -467,8 +479,12 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar
-        barStyle="light-content"
-        backgroundColor={C.bg}
+        barStyle={
+          resolvedMode === "dark"
+            ? "light-content"
+            : "dark-content"
+        }
+        backgroundColor={colors.bg}
       />
 
       {/* Header for every non-home screen. */}
@@ -482,7 +498,7 @@ export default function App() {
             <Ionicons
               name="arrow-back"
               size={22}
-              color={C.gold}
+              color={colors.gold}
             />
           </TouchableOpacity>
 
@@ -504,7 +520,7 @@ export default function App() {
             <Ionicons
               name="notifications-outline"
               size={21}
-              color={C.gold}
+              color={colors.gold}
             />
           </TouchableOpacity>
         </View>
@@ -584,10 +600,10 @@ export default function App() {
                   size={isScan ? 27 : 22}
                   color={
                     isScan
-                      ? C.navy
+                      ? colors.navy
                       : active
-                        ? C.goldLight
-                        : "#AEB9BE"
+                        ? colors.goldLight
+                        : colors.muted
                   }
                 />
               </View>
@@ -612,188 +628,190 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: C.bg,
-  },
+function createStyles(
+  colors: ReturnType<typeof useTheme>["colors"]
+) {
+  return StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
 
-  screenBody: {
-    flex: 1,
-    backgroundColor: C.bg,
-  },
+    screenBody: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
 
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 25,
-  },
+    center: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 25,
+      backgroundColor: colors.bg,
+    },
 
-  loadingText: {
-    color: C.white,
-    fontSize: 13,
-    marginTop: 15,
-  },
+    loadingText: {
+      color: colors.text,
+      fontSize: 13,
+      marginTop: 15,
+    },
 
-  // Dark screen header.
-  screenHeader: {
-    minHeight: 70,
-    paddingHorizontal: 17,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: C.bg,
-    borderBottomWidth: 1,
-    borderBottomColor: C.line,
-  },
+    screenHeader: {
+      minHeight: 70,
+      paddingHorizontal: 17,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.bg,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
 
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: C.card,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: C.line,
-  },
+    backButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: colors.card,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  headerEyebrow: {
-    color: C.gold,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 2,
-    marginBottom: 3,
-  },
+    headerEyebrow: {
+      color: colors.gold,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 2,
+      marginBottom: 3,
+    },
 
-  headerTitle: {
-    color: C.white,
-    fontSize: 18,
-    fontWeight: "800",
-  },
+    headerTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: "800",
+    },
 
-  headerBell: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: C.card,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: C.line,
-  },
+    headerBell: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: colors.card,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  // Profile loading and account error states.
-  accountError: {
-    flex: 1,
-    padding: 28,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: C.bg,
-  },
+    accountError: {
+      flex: 1,
+      padding: 28,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.bg,
+    },
 
-  errorTitle: {
-    color: C.white,
-    fontSize: 21,
-    fontWeight: "800",
-    textAlign: "center",
-    marginTop: 20,
-  },
+    errorTitle: {
+      color: colors.text,
+      fontSize: 21,
+      fontWeight: "800",
+      textAlign: "center",
+      marginTop: 20,
+    },
 
-  errorDescription: {
-    color: C.muted,
-    fontSize: 13,
-    lineHeight: 21,
-    textAlign: "center",
-    marginTop: 10,
-  },
+    errorDescription: {
+      color: colors.muted,
+      fontSize: 13,
+      lineHeight: 21,
+      textAlign: "center",
+      marginTop: 10,
+    },
 
-  primaryButton: {
-    width: "100%",
-    minHeight: 52,
-    backgroundColor: C.gold,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 25,
-  },
+    primaryButton: {
+      width: "100%",
+      minHeight: 52,
+      backgroundColor: colors.gold,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 25,
+    },
 
-  primaryButtonText: {
-    color: C.navy,
-    fontWeight: "900",
-    fontSize: 13,
-  },
+    primaryButtonText: {
+      color: colors.navy,
+      fontWeight: "900",
+      fontSize: 13,
+    },
 
-  errorSignOut: {
-    padding: 15,
-    marginTop: 8,
-  },
+    errorSignOut: {
+      padding: 15,
+      marginTop: 8,
+    },
 
-  errorSignOutText: {
-    color: C.goldLight,
-    fontWeight: "700",
-  },
+    errorSignOutText: {
+      color: colors.goldLight,
+      fontWeight: "700",
+    },
 
-  // Persistent bottom navigation.
-  bottomNav: {
-    minHeight: 70,
-    backgroundColor: C.navy,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: 8,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderTopWidth: 1,
-    borderTopColor: "#34434B",
-  },
+    bottomNav: {
+      minHeight: 70,
+      backgroundColor: colors.tabBar,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-around",
+      paddingHorizontal: 8,
+      paddingTop: 5,
+      paddingBottom: 5,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
 
-  navItem: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 59,
-  },
+    navItem: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 59,
+    },
 
-  navIconWrap: {
-    width: 42,
-    height: 34,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 13,
-  },
+    navIconWrap: {
+      width: 42,
+      height: 34,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 13,
+    },
 
-  activeNavIcon: {
-    backgroundColor: "#263842",
-  },
+    activeNavIcon: {
+      backgroundColor: colors.surface,
+    },
 
-  scanTabIcon: {
-    width: 51,
-    height: 51,
-    borderRadius: 27,
-    backgroundColor: C.gold,
-    marginTop: -22,
-    borderWidth: 4,
-    borderColor: C.bg,
-  },
+    scanTabIcon: {
+      width: 51,
+      height: 51,
+      borderRadius: 27,
+      backgroundColor: colors.gold,
+      marginTop: -22,
+      borderWidth: 4,
+      borderColor: colors.bg,
+    },
 
-  navLabel: {
-    color: "#AEB9BE",
-    fontSize: 10,
-    marginTop: 3,
-  },
+    navLabel: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 3,
+    },
 
-  navLabelActive: {
-    color: C.goldLight,
-    fontWeight: "800",
-  },
+    navLabelActive: {
+      color: colors.goldLight,
+      fontWeight: "800",
+    },
 
-  activeIndicator: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: C.gold,
-    marginTop: 3,
-  },
-});
+    activeIndicator: {
+      width: 5,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.gold,
+      marginTop: 3,
+    },
+  });
+}
