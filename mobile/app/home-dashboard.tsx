@@ -1,3 +1,4 @@
+
 import React from "react";
 import {
   View,
@@ -36,6 +37,16 @@ export default function HomeDashboard({
   onHistoryRetry,
   onHistoryRecord,
 }: Props) {
+  const verifiedCount = scans.filter(
+    (item) => item.status === "VERIFIED"
+  ).length;
+
+  const checkNeededCount = scans.filter(
+    (item) =>
+      item.status === "SUSPICIOUS" ||
+      item.status === "UNVERIFIED"
+  ).length;
+
   return (
     <ScrollView
       style={styles.container}
@@ -43,7 +54,7 @@ export default function HomeDashboard({
       showsVerticalScrollIndicator={false}
       nestedScrollEnabled
     >
-      {/* TOP BRAND HEADER */}
+      {/* BRAND HEADER */}
       <View style={styles.topBar}>
         <View style={styles.brand}>
           <View style={styles.logo}>
@@ -72,7 +83,6 @@ export default function HomeDashboard({
             size={22}
             color={C.white}
           />
-          <View style={styles.notificationDot} />
         </TouchableOpacity>
       </View>
 
@@ -85,6 +95,7 @@ export default function HomeDashboard({
         <Text style={styles.welcomeTitle}>
           Know what
         </Text>
+
         <Text style={styles.welcomeGold}>
           you're buying.
         </Text>
@@ -137,6 +148,7 @@ export default function HomeDashboard({
           <Text style={styles.scanFooterText}>
             START IDENTIFICATION
           </Text>
+
           <Ionicons
             name="arrow-forward"
             size={17}
@@ -145,25 +157,8 @@ export default function HomeDashboard({
         </View>
       </TouchableOpacity>
 
-      {/* ACTIVITY SUMMARY */}
+      {/* LIVE ACTIVITY SUMMARY */}
       <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <View style={styles.statIcon}>
-            <MaterialCommunityIcons
-              name="shield-search-outline"
-              size={20}
-              color={C.gold}
-            />
-          </View>
-
-          <Text style={styles.statValue}>
-            {scans.length}
-          </Text>
-          <Text style={styles.statLabel}>
-            MY VERIFICATIONS
-          </Text>
-        </View>
-
         <TouchableOpacity
           style={styles.statCard}
           onPress={() => onNavigate("History")}
@@ -171,23 +166,56 @@ export default function HomeDashboard({
         >
           <View style={styles.statIcon}>
             <Ionicons
-              name="time-outline"
-              size={20}
+              name="scan-outline"
+              size={19}
               color={C.gold}
             />
           </View>
 
           <Text style={styles.statValue}>
-            <Ionicons
-              name="arrow-forward"
-              size={19}
-              color={C.white}
-            />
+            {scans.length}
           </Text>
+
           <Text style={styles.statLabel}>
-            VIEW HISTORY
+            TOTAL CHECKS
           </Text>
         </TouchableOpacity>
+
+        <View style={styles.statCard}>
+          <View style={styles.statIcon}>
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={19}
+              color={C.gold}
+            />
+          </View>
+
+          <Text style={styles.statValue}>
+            {verifiedCount}
+          </Text>
+
+          <Text style={styles.statLabel}>
+            VERIFIED
+          </Text>
+        </View>
+
+        <View style={styles.statCard}>
+          <View style={styles.statIcon}>
+            <Ionicons
+              name="alert-circle-outline"
+              size={19}
+              color={C.gold}
+            />
+          </View>
+
+          <Text style={styles.statValue}>
+            {checkNeededCount}
+          </Text>
+
+          <Text style={styles.statLabel}>
+            CHECK NEEDED
+          </Text>
+        </View>
       </View>
 
       {/* EXPLORE */}
@@ -196,6 +224,7 @@ export default function HomeDashboard({
           <Text style={styles.sectionEyebrow}>
             DISCOVER
           </Text>
+
           <Text style={styles.sectionTitle}>
             Explore VERITY
           </Text>
@@ -243,6 +272,7 @@ export default function HomeDashboard({
           <Text style={styles.sectionEyebrow}>
             PRODUCT DISCOVERY
           </Text>
+
           <Text style={styles.sectionTitle}>
             Browse categories
           </Text>
@@ -252,7 +282,10 @@ export default function HomeDashboard({
           onPress={() => onNavigate("Registry")}
           style={styles.viewAll}
         >
-          <Text style={styles.viewAllText}>View registry</Text>
+          <Text style={styles.viewAllText}>
+            View registry
+          </Text>
+
           <Ionicons
             name="arrow-forward"
             size={15}
@@ -293,6 +326,7 @@ export default function HomeDashboard({
               <Text style={styles.categoryName}>
                 {item.name}
               </Text>
+
               <Text style={styles.categorySubtitle}>
                 {item.sub}
               </Text>
@@ -307,6 +341,7 @@ export default function HomeDashboard({
           <Text style={styles.sectionEyebrow}>
             YOUR ACTIVITY
           </Text>
+
           <Text style={styles.sectionTitle}>
             Recent verifications
           </Text>
@@ -316,7 +351,10 @@ export default function HomeDashboard({
           onPress={() => onNavigate("History")}
           style={styles.viewAll}
         >
-          <Text style={styles.viewAllText}>See all</Text>
+          <Text style={styles.viewAllText}>
+            See all
+          </Text>
+
           <Ionicons
             name="arrow-forward"
             size={15}
@@ -332,6 +370,7 @@ export default function HomeDashboard({
               color={C.gold}
               size="small"
             />
+
             <Text style={styles.emptyText}>
               Loading your verification history...
             </Text>
@@ -343,9 +382,11 @@ export default function HomeDashboard({
               size={25}
               color={C.muted}
             />
+
             <Text style={styles.emptyText}>
               {historyError}
             </Text>
+
             <TouchableOpacity
               style={styles.retryButton}
               onPress={onHistoryRetry}
@@ -370,13 +411,16 @@ export default function HomeDashboard({
               size={31}
               color={C.gold}
             />
+
             <Text style={styles.emptyTitle}>
               Your activity starts here
             </Text>
+
             <Text style={styles.emptyText}>
               Completed product verifications will appear
               here when they have been saved to your account.
             </Text>
+
             <TouchableOpacity
               style={styles.emptyAction}
               onPress={() => onNavigate("Verify")}
@@ -384,6 +428,7 @@ export default function HomeDashboard({
               <Text style={styles.emptyActionText}>
                 Identify your first product
               </Text>
+
               <Ionicons
                 name="arrow-forward"
                 size={16}
@@ -408,6 +453,7 @@ export default function HomeDashboard({
           <Text style={styles.trustTitle}>
             Evidence matters.
           </Text>
+
           <Text style={styles.trustDescription}>
             VERITY checks product credentials against
             available records. A public product listing
@@ -432,6 +478,7 @@ export default function HomeDashboard({
           <Text style={styles.companyTitle}>
             Industry access
           </Text>
+
           <Text style={styles.companySubtitle}>
             Food manufacturers and FMCG companies
           </Text>
@@ -511,16 +558,6 @@ const styles = StyleSheet.create({
     borderColor: C.line,
     alignItems: "center",
     justifyContent: "center",
-  },
-
-  notificationDot: {
-    position: "absolute",
-    top: 10,
-    right: 11,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: C.gold,
   },
 
   welcome: {
@@ -636,15 +673,16 @@ const styles = StyleSheet.create({
 
   statsRow: {
     flexDirection: "row",
-    gap: 11,
+    gap: 8,
     marginHorizontal: 19,
     marginBottom: 28,
   },
 
   statCard: {
     flex: 1,
-    minHeight: 105,
-    padding: 13,
+    minWidth: 0,
+    minHeight: 112,
+    padding: 11,
     borderRadius: 17,
     backgroundColor: C.card,
     borderWidth: 1,
@@ -671,7 +709,7 @@ const styles = StyleSheet.create({
     color: C.muted,
     fontSize: 8,
     fontWeight: "800",
-    letterSpacing: 1,
+    letterSpacing: 0.7,
     marginTop: 3,
   },
 
