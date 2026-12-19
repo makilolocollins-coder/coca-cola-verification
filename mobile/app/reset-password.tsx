@@ -14,10 +14,12 @@ import {
 import { useRouter } from "expo-router";
 
 import { supabase } from "../supabase";
-import { C } from "./components";
+import { useTheme } from "../theme-context";
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -25,17 +27,26 @@ export default function ResetPasswordScreen() {
 
   const updatePassword = async () => {
     if (!password || !confirmPassword) {
-      Alert.alert("Missing information", "Enter and confirm your new password.");
+      Alert.alert(
+        "Missing information",
+        "Enter and confirm your new password."
+      );
       return;
     }
 
     if (password.length < 8) {
-      Alert.alert("Password too short", "Your password must contain at least 8 characters.");
+      Alert.alert(
+        "Password too short",
+        "Your password must contain at least 8 characters."
+      );
       return;
     }
 
     if (password !== confirmPassword) {
-      Alert.alert("Passwords do not match", "Enter the same password in both fields.");
+      Alert.alert(
+        "Passwords do not match",
+        "Enter the same password in both fields."
+      );
       return;
     }
 
@@ -61,7 +72,9 @@ export default function ResetPasswordScreen() {
     } catch (error) {
       Alert.alert(
         "Password update failed",
-        error instanceof Error ? error.message : "Please try again."
+        error instanceof Error
+          ? error.message
+          : "Please try again."
       );
     } finally {
       setLoading(false);
@@ -82,7 +95,9 @@ export default function ResetPasswordScreen() {
         <Text style={styles.tagline}>PASSWORD RECOVERY</Text>
 
         <View style={styles.card}>
-          <Text style={styles.heading}>Create a new password</Text>
+          <Text style={styles.heading}>
+            Create a new password
+          </Text>
 
           <Text style={styles.description}>
             Enter a new password for your VERITY account.
@@ -91,133 +106,159 @@ export default function ResetPasswordScreen() {
           <TextInput
             style={styles.input}
             placeholder="New password"
-            placeholderTextColor={C.muted}
+            placeholderTextColor={colors.placeholder}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
             autoCapitalize="none"
+            autoCorrect={false}
             editable={!loading}
           />
 
           <TextInput
             style={styles.input}
             placeholder="Confirm new password"
-            placeholderTextColor={C.muted}
+            placeholderTextColor={colors.placeholder}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
             autoCapitalize="none"
+            autoCorrect={false}
             editable={!loading}
           />
 
           <TouchableOpacity
-            style={styles.button}
+            style={[
+              styles.button,
+              loading && styles.buttonDisabled,
+            ]}
             onPress={updatePassword}
             disabled={loading}
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color={C.white} />
+              <ActivityIndicator color={colors.white} />
             ) : (
-              <Text style={styles.buttonText}>UPDATE PASSWORD</Text>
+              <Text style={styles.buttonText}>
+                UPDATE PASSWORD
+              </Text>
             )}
           </TouchableOpacity>
         </View>
 
         <Text style={styles.footer}>
-          Keep your account secure. Do not share your password with anyone.
+          Keep your account secure. Do not share your password
+          with anyone.
         </Text>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (
+  colors: ReturnType<typeof useTheme>["colors"]
+) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: C.bg,
+    backgroundColor: colors.background,
     justifyContent: "center",
   },
+
   content: {
     paddingHorizontal: 25,
     alignItems: "center",
   },
+
   logo: {
     width: 66,
     height: 66,
     borderRadius: 20,
-    backgroundColor: C.navy,
+    backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 13,
   },
+
   logoMark: {
-    color: C.goldLight,
+    color: colors.goldLight,
     fontSize: 37,
     fontWeight: "700",
     fontFamily: "Georgia",
   },
+
   brand: {
-    color: C.navy,
+    color: colors.text,
     fontSize: 27,
     fontWeight: "800",
     letterSpacing: 4,
   },
+
   tagline: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 9,
     letterSpacing: 2,
     marginTop: 5,
     marginBottom: 32,
   },
+
   card: {
     width: "100%",
-    backgroundColor: C.white,
+    backgroundColor: colors.card,
     borderRadius: 20,
     padding: 22,
     borderWidth: 1,
-    borderColor: C.line,
+    borderColor: colors.border,
   },
+
   heading: {
-    color: C.navy,
+    color: colors.text,
     fontSize: 23,
     fontWeight: "700",
     fontFamily: "Georgia",
   },
+
   description: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 19,
     marginTop: 7,
     marginBottom: 22,
   },
+
   input: {
     height: 53,
     borderWidth: 1,
-    borderColor: C.line,
+    borderColor: colors.border,
     borderRadius: 11,
     paddingHorizontal: 14,
-    color: C.navy,
+    color: colors.text,
     fontSize: 13,
     marginBottom: 13,
-    backgroundColor: C.bg,
+    backgroundColor: colors.input,
   },
+
   button: {
     height: 53,
-    backgroundColor: C.navy,
+    backgroundColor: colors.navy,
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 7,
   },
+
+  buttonDisabled: {
+    opacity: 0.65,
+  },
+
   buttonText: {
-    color: C.white,
+    color: colors.white,
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 1.3,
   },
+
   footer: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 10,
     lineHeight: 17,
     textAlign: "center",
