@@ -11,7 +11,6 @@ import {
 import {
   Camera,
   GeoJSONSource,
-  Images,
   Layer,
   Map,
 } from "@maplibre/maplibre-react-native";
@@ -44,15 +43,12 @@ type Props = {
 
 type TrackingState = "live" | "delayed" | "offline";
 
-const VAN_IMAGE = require("../assets/verity-van-marker.png");
-
 function getTrackingState(vehicle: FleetMapVehicle): TrackingState {
   if (!vehicle.latestLocation || !vehicle.recordedAt) {
     return "offline";
   }
 
-  const age =
-    Date.now() - new Date(vehicle.recordedAt).getTime();
+  const age = Date.now() - new Date(vehicle.recordedAt).getTime();
 
   if (!Number.isFinite(age) || age > 15 * 60 * 1000) {
     return "offline";
@@ -147,8 +143,9 @@ export default function VehicleMap({ vehicles }: Props) {
       "in_progress",
       "in progress",
       "started",
+      "ongoing",
     ].includes(
-      (vehicle.tripStatus || "").toLowerCase()
+      (vehicle.tripStatus || "").trim().toLowerCase()
     )
   ).length;
 
@@ -163,10 +160,8 @@ export default function VehicleMap({ vehicles }: Props) {
 
         properties: {
           vehicle_id: vehicle.id,
-          registration_number:
-            vehicle.registration_number,
-          heading:
-            vehicle.latestLocation?.heading ?? 0,
+          registration_number: vehicle.registration_number,
+          heading: vehicle.latestLocation?.heading ?? 0,
         },
 
         geometry: {
@@ -221,9 +216,7 @@ export default function VehicleMap({ vehicles }: Props) {
     });
   }, [selectedVehicle?.id]);
 
-  const selectVehicle = (
-    vehicle: FleetMapVehicle
-  ) => {
+  const selectVehicle = (vehicle: FleetMapVehicle) => {
     setSelectedVehicleId(vehicle.id);
     setShowVehicleList(false);
     setShowDetails(true);
@@ -241,11 +234,9 @@ export default function VehicleMap({ vehicles }: Props) {
   };
 
   const handleMarkerPress = (event: any) => {
-    const feature =
-      event.nativeEvent?.features?.[0];
+    const feature = event.nativeEvent?.features?.[0];
 
-    const vehicleId =
-      feature?.properties?.vehicle_id;
+    const vehicleId = feature?.properties?.vehicle_id;
 
     if (typeof vehicleId === "string") {
       setSelectedVehicleId(vehicleId);
@@ -260,14 +251,10 @@ export default function VehicleMap({ vehicles }: Props) {
       locatedVehicles.length === 1 &&
       locatedVehicles[0].latestLocation
     ) {
-      const point =
-        locatedVehicles[0].latestLocation;
+      const point = locatedVehicles[0].latestLocation;
 
       cameraRef.current?.flyTo({
-        center: [
-          point.longitude,
-          point.latitude,
-        ],
+        center: [point.longitude, point.latitude],
         zoom: 12,
         duration: 800,
       });
@@ -276,14 +263,10 @@ export default function VehicleMap({ vehicles }: Props) {
     }
 
     if (selectedVehicle?.latestLocation) {
-      const point =
-        selectedVehicle.latestLocation;
+      const point = selectedVehicle.latestLocation;
 
       cameraRef.current?.flyTo({
-        center: [
-          point.longitude,
-          point.latitude,
-        ],
+        center: [point.longitude, point.latitude],
         zoom: 12,
         duration: 800,
       });
@@ -428,12 +411,6 @@ export default function VehicleMap({ vehicles }: Props) {
             }}
           />
 
-          <Images
-            images={{
-              "verity-delivery-van": VAN_IMAGE,
-            }}
-          />
-
           {selectedRoute.length >= 2 ? (
             <GeoJSONSource
               id="verity-selected-route"
@@ -482,15 +459,16 @@ export default function VehicleMap({ vehicles }: Props) {
           >
             <Layer
               id="verity-vehicle-markers"
-              type="symbol"
-              layout={{
-                "icon-image": "verity-delivery-van",
-                "icon-size": 0.52,
-                "icon-allow-overlap": true,
-                "icon-ignore-placement": true,
-                "icon-rotation-alignment": "map",
-                "icon-rotate": ["get", "heading"],
-                "icon-anchor": "center",
+              type="circle"
+              paint={{
+                "circle-radius": 10,
+                "circle-color": colors.gold,
+                "circle-stroke-color":
+                  resolvedMode === "dark"
+                    ? "#071522"
+                    : "#FFFFFF",
+                "circle-stroke-width": 3,
+                "circle-opacity": 0.98,
               }}
             />
 
@@ -611,21 +589,17 @@ export default function VehicleMap({ vehicles }: Props) {
                 nestedScrollEnabled
               >
                 {vehicles.map((vehicle) => {
-                  const state =
-                    getTrackingState(vehicle);
+                  const state = getTrackingState(vehicle);
 
                   return (
                     <TouchableOpacity
                       key={vehicle.id}
                       style={[
                         styles.popupVehicle,
-                        selectedVehicle?.id ===
-                          vehicle.id &&
+                        selectedVehicle?.id === vehicle.id &&
                           styles.selectedPopupVehicle,
                       ]}
-                      onPress={() =>
-                        selectVehicle(vehicle)
-                      }
+                      onPress={() => selectVehicle(vehicle)}
                     >
                       <View style={styles.vehicleIcon}>
                         <Text style={styles.vehicleEmoji}>
@@ -633,18 +607,12 @@ export default function VehicleMap({ vehicles }: Props) {
                         </Text>
                       </View>
 
-                      <View
-                        style={styles.popupVehicleDetails}
-                      >
-                        <Text
-                          style={styles.popupRegistration}
-                        >
+                      <View style={styles.popupVehicleDetails}>
+                        <Text style={styles.popupRegistration}>
                           {vehicle.registration_number}
                         </Text>
 
-                        <Text
-                          style={styles.popupCoordinates}
-                        >
+                        <Text style={styles.popupCoordinates}>
                           {vehicle.vehicle_name ||
                             "Delivery vehicle"}{" "}
                           · {getAge(vehicle.recordedAt)}
