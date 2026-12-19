@@ -162,6 +162,7 @@ export default function VehicleMap({ vehicles }: Props) {
           vehicle_id: vehicle.id,
           registration_number: vehicle.registration_number,
           heading: vehicle.latestLocation?.heading ?? 0,
+          tracking_state: getTrackingState(vehicle),
         },
 
         geometry: {
@@ -462,7 +463,14 @@ export default function VehicleMap({ vehicles }: Props) {
               type="circle"
               paint={{
                 "circle-radius": 10,
-                "circle-color": colors.gold,
+                "circle-color": [
+                  "match",
+                  ["get", "tracking_state"],
+                  "live", "#39C982",
+                  "delayed", "#E9B84F",
+                  "offline", "#E36C6C",
+                  colors.gold,
+                ],
                 "circle-stroke-color":
                   resolvedMode === "dark"
                     ? "#071522"
