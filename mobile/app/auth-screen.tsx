@@ -13,7 +13,7 @@ import {
 } from "react-native";
 
 import { supabase } from "../supabase";
-import { C } from "./components";
+import { useTheme } from "../theme-context";
 
 type LoginType = "consumer" | "manufacturer";
 type AuthMode = "login" | "signup";
@@ -36,6 +36,9 @@ function getManufacturerEmail(brandName: string): string | null {
 }
 
 export default function AuthScreen() {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const [mode, setMode] = useState<AuthMode>("login");
   const [loginType, setLoginType] = useState<LoginType>("consumer");
 
@@ -298,7 +301,7 @@ export default function AuthScreen() {
             <TextInput
               style={styles.input}
               placeholder="Full name"
-              placeholderTextColor={C.muted}
+              placeholderTextColor={colors.placeholder}
               value={fullName}
               onChangeText={setFullName}
               autoCapitalize="words"
@@ -310,7 +313,7 @@ export default function AuthScreen() {
             <TextInput
               style={styles.input}
               placeholder="Brand name (e.g. Coca-Cola)"
-              placeholderTextColor={C.muted}
+              placeholderTextColor={colors.placeholder}
               value={brandName}
               onChangeText={setBrandName}
               autoCapitalize="words"
@@ -321,7 +324,7 @@ export default function AuthScreen() {
             <TextInput
               style={styles.input}
               placeholder="Email address"
-              placeholderTextColor={C.muted}
+              placeholderTextColor={colors.placeholder}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -334,11 +337,12 @@ export default function AuthScreen() {
           <TextInput
             style={styles.input}
             placeholder="Password"
-            placeholderTextColor={C.muted}
+            placeholderTextColor={colors.placeholder}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
             autoCapitalize="none"
+            autoCorrect={false}
             editable={!loading}
           />
 
@@ -352,7 +356,7 @@ export default function AuthScreen() {
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color={C.white} />
+              <ActivityIndicator color={colors.white} />
             ) : (
               <Text style={styles.buttonText}>
                 {mode === "signup"
@@ -402,72 +406,84 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (
+  colors: ReturnType<typeof useTheme>["colors"]
+) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: C.bg,
+    backgroundColor: colors.background,
     justifyContent: "center",
   },
+
   content: {
     paddingHorizontal: 25,
     alignItems: "center",
   },
+
   logo: {
     width: 66,
     height: 66,
     borderRadius: 20,
-    backgroundColor: C.navy,
+    backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 13,
   },
+
   logoMark: {
-    color: C.goldLight,
+    color: colors.goldLight,
     fontSize: 37,
     fontWeight: "700",
     fontFamily: "Georgia",
   },
+
   brand: {
-    color: C.navy,
+    color: colors.text,
     fontSize: 27,
     fontWeight: "800",
     letterSpacing: 4,
   },
+
   tagline: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 9,
     letterSpacing: 2,
     marginTop: 5,
     marginBottom: 32,
   },
+
   card: {
     width: "100%",
-    backgroundColor: C.white,
+    backgroundColor: colors.card,
     borderRadius: 20,
     padding: 22,
     borderWidth: 1,
-    borderColor: C.line,
+    borderColor: colors.border,
   },
+
   heading: {
-    color: C.navy,
+    color: colors.text,
     fontSize: 24,
     fontWeight: "700",
     fontFamily: "Georgia",
   },
+
   description: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 19,
     marginTop: 7,
     marginBottom: 22,
   },
+
   loginTypeRow: {
     flexDirection: "row",
-    backgroundColor: C.bg,
+    backgroundColor: colors.background,
     borderRadius: 11,
     padding: 4,
     marginBottom: 17,
   },
+
   loginTypeButton: {
     flex: 1,
     minHeight: 42,
@@ -476,59 +492,69 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 5,
   },
+
   loginTypeActive: {
-    backgroundColor: C.navy,
+    backgroundColor: colors.navy,
   },
+
   loginTypeText: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 11,
     fontWeight: "700",
     textAlign: "center",
   },
+
   loginTypeTextActive: {
-    color: C.white,
+    color: colors.white,
   },
+
   input: {
     height: 53,
     borderWidth: 1,
-    borderColor: C.line,
+    borderColor: colors.border,
     borderRadius: 11,
     paddingHorizontal: 14,
-    color: C.navy,
+    color: colors.text,
     fontSize: 13,
     marginBottom: 13,
-    backgroundColor: C.bg,
+    backgroundColor: colors.input,
   },
+
   button: {
     height: 53,
-    backgroundColor: C.navy,
+    backgroundColor: colors.navy,
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 7,
   },
+
   buttonDisabled: {
     opacity: 0.55,
   },
+
   buttonText: {
-    color: C.white,
+    color: colors.white,
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 1.3,
   },
+
   switchButton: {
     alignItems: "center",
     paddingTop: 21,
     paddingBottom: 5,
   },
+
   switchText: {
-    color: "#947B50",
+    color: colors.goldText,
     fontSize: 12,
     fontWeight: "600",
     textAlign: "center",
   },
+
   footer: {
-    color: C.muted,
+    color: colors.muted,
     fontSize: 10,
     lineHeight: 17,
     textAlign: "center",
