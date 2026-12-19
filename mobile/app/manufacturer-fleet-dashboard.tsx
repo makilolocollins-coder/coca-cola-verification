@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from "react-native";
+
 import { useTheme } from "../theme-context";
 import ManufacturerLiveMap from "./manufacturer-live-map";
 
@@ -19,19 +20,23 @@ type Props = {
   otherScans: number;
 };
 
-function Metric({
+function ScanMetric({
   value,
   label,
+  accent,
   styles,
 }: {
   value: number;
   label: string;
+  accent: string;
   styles: ReturnType<typeof createStyles>;
 }) {
   return (
-    <View style={styles.metric}>
-      <Text style={styles.metricValue}>{value}</Text>
-      <Text style={styles.metricLabel}>{label}</Text>
+    <View style={styles.scanMetric}>
+      <Text style={[styles.scanValue, { color: accent }]}>
+        {value.toLocaleString()}
+      </Text>
+      <Text style={styles.scanLabel}>{label}</Text>
     </View>
   );
 }
@@ -52,95 +57,105 @@ export default function ManufacturerFleetDashboard({
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>
-            VERITY / MANUFACTURER PORTAL
-          </Text>
+      {/* Manufacturer identity */}
+      <View style={styles.brandBar}>
+        <View style={styles.brandIdentity}>
+          {logoUrl && !logoFailed ? (
+            <View style={styles.logoFrame}>
+              <Image
+                source={{ uri: logoUrl }}
+                style={styles.logo}
+                resizeMode="contain"
+                onError={() => setLogoFailed(true)}
+              />
+            </View>
+          ) : (
+            <View style={styles.logoFallback}>
+              <Text style={styles.logoInitial}>
+                {(manufacturerName || "M")
+                  .trim()
+                  .charAt(0)
+                  .toUpperCase()}
+              </Text>
+            </View>
+          )}
 
-          <Text style={styles.title}>
-            {manufacturerName}
-          </Text>
+          <View style={styles.brandCopy}>
+            <Text style={styles.brandEyebrow}>
+              VERITY / MANUFACTURER OPERATIONS
+            </Text>
 
-          <Text style={styles.subtitle}>
-            Fleet and distribution intelligence
-          </Text>
-
-          <View style={styles.accent} />
-        </View>
-
-        {logoUrl && !logoFailed ? (
-          <View style={styles.logoFrame}>
-            <Image
-              source={{ uri: logoUrl }}
-              style={styles.logo}
-              resizeMode="contain"
-              onError={() => setLogoFailed(true)}
-            />
-          </View>
-        ) : (
-          <View style={styles.logoFallback}>
-            <Text style={styles.logoInitial}>
-              {(manufacturerName || "M")
-                .trim()
-                .charAt(0)
-                .toUpperCase()}
+            <Text style={styles.brandName} numberOfLines={1}>
+              {manufacturerName}
             </Text>
           </View>
-        )}
-      </View>
-
-      <View style={styles.overview}>
-        <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>
-            Brand scan overview
-          </Text>
-
-          <Text style={styles.sectionNote}>
-            Recorded scans linked to your manufacturer account.
-            Counts do not confirm product authenticity.
-          </Text>
         </View>
 
-        <View style={styles.metrics}>
-          <Metric
-            value={totalScans}
-            label="Total scans"
-            styles={styles}
-          />
-
-          <Metric
-            value={liveScans}
-            label="Live scans"
-            styles={styles}
-          />
-
-          <Metric
-            value={simulationScans}
-            label="Simulation scans"
-            styles={styles}
-          />
-
-          <Metric
-            value={otherScans}
-            label="Other / unclassified"
-            styles={styles}
-          />
+        <View style={styles.secureIndicator}>
+          <View style={styles.secureDot} />
+          <Text style={styles.secureText}>SECURE</Text>
         </View>
       </View>
 
-      <View style={styles.mapHeading}>
-        <Text style={styles.sectionTitle}>
-          Live fleet tracking
-        </Text>
-
-        <Text style={styles.sectionNote}>
-          Vehicle positions and delivery routes appear when
-          driver GPS updates are available.
-        </Text>
-      </View>
-
+      {/* Main live fleet command */}
       <ManufacturerLiveMap manufacturerId={manufacturerId} />
+
+      {/* Product intelligence kept below the fleet map */}
+      <View style={styles.analyticsSection}>
+        <View style={styles.analyticsHeading}>
+          <View>
+            <Text style={styles.analyticsEyebrow}>
+              VERITY / PRODUCT INTELLIGENCE
+            </Text>
+
+            <Text style={styles.analyticsTitle}>
+              Brand scan overview
+            </Text>
+          </View>
+
+          <View style={styles.analyticsTag}>
+            <Text style={styles.analyticsTagText}>
+              SCAN DATA
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.analyticsDescription}>
+          Recorded scans associated with your manufacturer
+          account. Scan counts alone do not confirm product
+          authenticity.
+        </Text>
+
+        <View style={styles.scanGrid}>
+          <ScanMetric
+            value={totalScans}
+            label="TOTAL SCANS"
+            accent={colors.text}
+            styles={styles}
+          />
+
+          <ScanMetric
+            value={liveScans}
+            label="LIVE SCANS"
+            accent="#39C982"
+            styles={styles}
+          />
+
+          <ScanMetric
+            value={simulationScans}
+            label="SIMULATION"
+            accent={colors.gold}
+            styles={styles}
+          />
+
+          <ScanMetric
+            value={otherScans}
+            label="OTHER"
+            accent={colors.muted}
+            styles={styles}
+          />
+        </View>
+      </View>
     </View>
   );
 }
@@ -151,125 +166,186 @@ function createStyles(
   return StyleSheet.create({
     container: {
       width: "100%",
+      paddingBottom: 18,
     },
-    header: {
-      minHeight: 160,
-      width: "100%",
-      backgroundColor: colors.navy,
-      borderRadius: 20,
-      padding: 18,
-      marginBottom: 22,
+
+    brandBar: {
+      minHeight: 65,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: 12,
+      marginBottom: 7,
+      paddingHorizontal: 2,
     },
-    headerCopy: {
+
+    brandIdentity: {
+      flexDirection: "row",
+      alignItems: "center",
       flex: 1,
+      minWidth: 0,
     },
-    eyebrow: {
-      color: colors.goldLight,
-      fontSize: 10,
-      fontWeight: "800",
-      letterSpacing: 1.5,
-      marginBottom: 9,
-    },
-    title: {
-      color: colors.white,
-      fontSize: 25,
-      fontWeight: "900",
-      marginBottom: 6,
-    },
-    subtitle: {
-      color: colors.white,
-      fontSize: 12,
-      lineHeight: 18,
-      opacity: 0.85,
-    },
-    accent: {
-      width: 42,
-      height: 3,
-      backgroundColor: colors.gold,
-      borderRadius: 3,
-      marginTop: 13,
-    },
+
     logoFrame: {
-      width: 94,
-      height: 76,
-      borderRadius: 12,
+      width: 43,
+      height: 43,
+      borderRadius: 11,
       backgroundColor: "#FFFFFF",
-      padding: 8,
+      padding: 5,
       alignItems: "center",
       justifyContent: "center",
+      marginRight: 10,
     },
+
     logo: {
       width: "100%",
       height: "100%",
     },
+
     logoFallback: {
-      width: 68,
-      height: 68,
-      borderRadius: 34,
+      width: 43,
+      height: 43,
+      borderRadius: 11,
+      backgroundColor: colors.navy,
       borderWidth: 1,
       borderColor: colors.gold,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: "rgba(255,255,255,0.08)",
+      marginRight: 10,
     },
+
     logoInitial: {
-      color: colors.goldLight,
-      fontSize: 26,
+      color: colors.gold,
+      fontSize: 20,
       fontWeight: "900",
     },
-    overview: {
-      backgroundColor: colors.surface,
-      borderRadius: 18,
-      padding: 15,
-      marginBottom: 24,
+
+    brandCopy: {
+      flex: 1,
+      minWidth: 0,
     },
-    sectionHeading: {
-      marginBottom: 12,
+
+    brandEyebrow: {
+      color: colors.gold,
+      fontSize: 8,
+      fontWeight: "900",
+      letterSpacing: 1,
+      marginBottom: 4,
     },
-    sectionTitle: {
+
+    brandName: {
       color: colors.text,
-      fontSize: 18,
+      fontSize: 16,
       fontWeight: "900",
-      marginBottom: 6,
     },
-    sectionNote: {
-      color: colors.muted,
-      fontSize: 12,
-      lineHeight: 18,
-    },
-    metrics: {
+
+    secureIndicator: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      justifyContent: "space-between",
-    },
-    metric: {
-      width: "48.5%",
-      minHeight: 88,
-      backgroundColor: colors.card,
-      borderRadius: 14,
+      alignItems: "center",
       borderWidth: 1,
       borderColor: colors.border,
-      padding: 13,
-      marginBottom: 9,
-      justifyContent: "center",
+      borderRadius: 20,
+      paddingHorizontal: 9,
+      paddingVertical: 7,
+      marginLeft: 7,
     },
-    metricValue: {
+
+    secureDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: "#39C982",
+      marginRight: 6,
+    },
+
+    secureText: {
+      color: colors.muted,
+      fontSize: 8,
+      fontWeight: "900",
+      letterSpacing: 0.6,
+    },
+
+    analyticsSection: {
+      marginTop: 22,
+      padding: 15,
+      borderRadius: 16,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+
+    analyticsHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+
+    analyticsEyebrow: {
+      color: colors.gold,
+      fontSize: 8,
+      fontWeight: "900",
+      letterSpacing: 1,
+      marginBottom: 5,
+    },
+
+    analyticsTitle: {
       color: colors.text,
-      fontSize: 25,
+      fontSize: 17,
       fontWeight: "900",
     },
-    metricLabel: {
-      color: colors.muted,
-      fontSize: 11,
-      lineHeight: 16,
-      marginTop: 5,
+
+    analyticsTag: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 7,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
     },
-    mapHeading: {
-      marginBottom: 12,
+
+    analyticsTagText: {
+      color: colors.muted,
+      fontSize: 7,
+      fontWeight: "900",
+      letterSpacing: 0.6,
+    },
+
+    analyticsDescription: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 15,
+      marginTop: 8,
+      marginBottom: 13,
+    },
+
+    scanGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+
+    scanMetric: {
+      width: "48%",
+      flexGrow: 1,
+      minHeight: 73,
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 11,
+      paddingHorizontal: 11,
+      paddingVertical: 10,
+    },
+
+    scanValue: {
+      fontSize: 21,
+      fontWeight: "900",
+    },
+
+    scanLabel: {
+      color: colors.muted,
+      fontSize: 8,
+      fontWeight: "900",
+      letterSpacing: 0.5,
+      marginTop: 4,
     },
   });
 }
