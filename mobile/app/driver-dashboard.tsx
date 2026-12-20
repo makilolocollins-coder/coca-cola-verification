@@ -24,13 +24,16 @@ type Trip = {
 type TripAction = "in_progress" | "completed";
 
 type TabName = "Home" | "Trips" | "Vehicle" | "Activity" | "Profile";
-
 type DriverDashboardProps = {
   fullName: string | null | undefined;
   trips: Trip[];
   updatingTripId: string | null;
   onUpdateTripStatus: (tripId: string, newStatus: TripAction) => void;
+  onRefresh: () => void;
+  onSignOut: () => void;
 };
+
+
 
 const TABS: {
   name: TabName;
@@ -82,6 +85,15 @@ function formatStatus(status: Trip["trip_status"]) {
       return "Assigned";
   }
 }
+
+export default function DriverDashboard({
+  fullName,
+  trips,
+  updatingTripId,
+  onUpdateTripStatus,
+  onRefresh,
+  onSignOut,
+}: DriverDashboardProps) {
 
 export default function DriverDashboard({
   fullName,
@@ -683,6 +695,23 @@ export default function DriverDashboard({
               color={colors.gold}
             />
           </View>
+                <TouchableOpacity
+        style={styles.profileActionButton}
+        onPress={onRefresh}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="refresh-outline" size={18} color={colors.gold} />
+        <Text style={styles.profileActionText}>Refresh account data</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.signOutButton}
+        onPress={onSignOut}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="log-out-outline" size={18} color={colors.gold} />
+        <Text style={styles.profileActionText}>Sign out</Text>
+      </TouchableOpacity>
           <View style={styles.settingsCopy}>
             <Text style={styles.settingsTitle}>VERITY protection</Text>
             <Text style={styles.settingsDescription}>
@@ -1341,6 +1370,35 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       fontSize: 9,
       fontWeight: "900",
       letterSpacing: 1,
+    },
+        profileActionButton: {
+      minHeight: 52,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      marginTop: 14,
+      backgroundColor: colors.card,
+    },
+    signOutButton: {
+      minHeight: 52,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      marginTop: 10,
+      backgroundColor: colors.card,
+    },
+    profileActionText: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "800",
     },
     settingsGroup: {
       backgroundColor: colors.card,
