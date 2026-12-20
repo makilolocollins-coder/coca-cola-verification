@@ -1,11 +1,15 @@
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../theme-context";
 
 type Trip = {
@@ -19,25 +23,46 @@ type Trip = {
 
 type TripAction = "in_progress" | "completed";
 
+type TabName = "Home" | "Trips" | "Vehicle" | "Activity" | "Profile";
+
 type DriverDashboardProps = {
   fullName: string | null | undefined;
   trips: Trip[];
   updatingTripId: string | null;
-  onUpdateTripStatus: (
-    tripId: string,
-    newStatus: TripAction
-  ) => void;
+  onUpdateTripStatus: (tripId: string, newStatus: TripAction) => void;
 };
 
-function formatDate(value: string | null | undefined) {
-  if (!value) return "Date unavailable";
+const TABS: {
+  name: TabName;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { name: "Home", icon: "home-outline", activeIcon: "home" },
+  { name: "Trips", icon: "navigate-outline", activeIcon: "navigate" },
+  { name: "Vehicle", icon: "car-outline", activeIcon: "car" },
+  { name: "Activity", icon: "time-outline", activeIcon: "time" },
+  { name: "Profile", icon: "person-outline", activeIcon: "person" },
+];
 
+function firstName(value: string | null | undefined) {
+  const name = (value || "").trim();
+  return name ? name.split(/\s+/)[0] : "Driver";
+}
+
+function initials(value: string | null | undefined) {
+  const name = (value || "").trim();
+  if (!name) return "D";
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+function formatDate(value: string) {
   const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Date unavailable";
-  }
-
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
   return date.toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
@@ -45,10 +70,17 @@ function formatDate(value: string | null | undefined) {
   });
 }
 
-function getFirstName(fullName: string | null | undefined) {
-  const name = (fullName || "").trim();
-
-  return name ? name.split(/\s+/)[0] : "Driver";
+function formatStatus(status: Trip["trip_status"]) {
+  switch (status) {
+    case "in_progress":
+      return "In progress";
+    case "completed":
+      return "Completed";
+    case "cancelled":
+      return "Cancelled";
+    default:
+      return "Assigned";
+  }
 }
 
 export default function DriverDashboard({
@@ -59,444 +91,836 @@ export default function DriverDashboard({
 }: DriverDashboardProps) {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+  const [activeTab, setActiveTab] = useState<TabName>("Home");
 
-  const firstName = getFirstName(fullName);
-
-  const stats = useMemo(() => {
-    return {
-      assigned: trips.filter(
-        (trip) => trip.trip_status === "assigned"
-      ).length,
-      active: trips.filter(
-        (trip) => trip.trip_status === "in_progress"
-      ).length,
-      completed: trips.filter(
-        (trip) => trip.trip_status === "completed"
-      ).length,
-    };
-  }, [trips]);
+  const name = firstName(fullName);
 
   const activeTrip = useMemo(
-    () =>
-      trips.find(
-        (trip) => trip.trip_status === "in_progress"
-      ) || null,
+    () => trips.find((trip) => trip.trip_status === "in_progress") || null,
     [trips]
   );
 
-  const initials = firstName.charAt(0).toUpperCase();
+  const assignedTrips = useMemo(
+    () => trips.filter((trip) => trip.trip_status === "assigned"),
+    [trips]
+  );
 
-  return (
-    <View style={styles.container}>
-      {/* DRIVER WELCOME HEADER */}
-      <View style={styles.hero}>
-        <View style={styles.heroTop}>
-          <View style={styles.heroText}>
-            <Text style={styles.eyebrow}>
-              VERITY / DRIVER OPERATIONS
-            </Text>
+  const completedTrips = useMemo(
+    () => trips.filter((trip) => trip.trip_status === "completed"),
+    [trips]
+  );
 
-            <Text style={styles.greeting}>
-              Welcome back, {firstName}
-            </Text>
+  const cancelledTrips = useMemo(
+    () => trips.filter((trip) => trip.trip_status === "cancelled"),
+    [trips]
+  );
 
-            <Text style={styles.heroDescription}>
-              Your delivery workspace. Everything you need
-              to manage today's assignments.
-            </Text>
-          </View>
+  const showStartConfirmation = (trip: Trip) => {
+    Alert.alert(
+      "Start this delivery?",
+      `Your delivery from ${trip.origin || "the pickup point"} to ${
+        trip.destination || "the destination"
+      } will be marked as active. VERITY will request location permission for trip tracking.`,
+      [
+        { text: "Not now", style: "cancel" },
+        {
+          text: "Start delivery",
+          onPress: () => onUpdateTripStatus(trip.id, "in_progress"),
+        },
+      ]
+    );
+  };
 
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials}</Text>
-          </View>
-        </View>
+  const showCompleteConfirmation = (trip: Trip) => {
+    Alert.alert(
+      "Complete this delivery?",
+      "Only confirm when the delivery has reached its destination.",
+      [
+        { text: "Keep active", style: "cancel" },
+        {
+          text: "Complete delivery",
+          onPress: () => onUpdateTripStatus(trip.id, "completed"),
+        },
+      ]
+    );
+  };
 
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>
-              {stats.assigned}
-            </Text>
-            <Text style={styles.statLabel}>Assigned</Text>
-          </View>
+  const renderStatus = (status: Trip["trip_status"]) => (
+    <View
+      style={[
+        styles.statusPill,
+        status === "in_progress" && styles.statusActive,
+        status === "completed" && styles.statusCompleted,
+        status === "cancelled" && styles.statusCancelled,
+      ]}
+    >
+      <View
+        style={[
+          styles.statusDot,
+          status === "in_progress" && styles.statusDotActive,
+          status === "completed" && styles.statusDotCompleted,
+        ]}
+      />
+      <Text style={styles.statusText}>{formatStatus(status)}</Text>
+    </View>
+  );
 
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>
-              {stats.active}
-            </Text>
-            <Text style={styles.statLabel}>Active</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>
-              {stats.completed}
-            </Text>
-            <Text style={styles.statLabel}>Completed</Text>
-          </View>
-        </View>
+  const renderRoute = (trip: Trip, compact = false) => (
+    <View style={[styles.route, compact && styles.routeCompact]}>
+      <View style={styles.routeRail}>
+        <View style={styles.routeStart} />
+        <View style={styles.routeConnector} />
+        <View style={styles.routeEnd} />
       </View>
 
-      {/* ACTIVE DELIVERY */}
-      <View style={styles.sectionHeader}>
-        <View>
-          <Text style={styles.sectionTitle}>
-            Current delivery
-          </Text>
-          <Text style={styles.sectionSubtitle}>
-            Your active assignment
+      <View style={styles.routeCopy}>
+        <View style={styles.routePoint}>
+          <Text style={styles.routeLabel}>PICKUP</Text>
+          <Text style={styles.routeValue}>
+            {trip.origin || "Pickup location not provided"}
           </Text>
         </View>
 
-        {activeTrip ? (
-          <View style={styles.liveBadge}>
-            <View style={styles.liveDot} />
-            <Text style={styles.liveBadgeText}>ACTIVE</Text>
-          </View>
-        ) : null}
+        <View style={styles.routePoint}>
+          <Text style={styles.routeLabel}>DESTINATION</Text>
+          <Text style={styles.routeValue}>
+            {trip.destination || "Destination not provided"}
+          </Text>
+        </View>
       </View>
+    </View>
+  );
 
-      {activeTrip ? (
-        <View style={styles.activeCard}>
-          <Text style={styles.cardEyebrow}>
-            DELIVERY IN PROGRESS
-          </Text>
+  const renderTripCard = (trip: Trip) => {
+    const isAssigned = trip.trip_status === "assigned";
+    const isActive = trip.trip_status === "in_progress";
+    const isUpdating = updatingTripId === trip.id;
 
-          <Text style={styles.activeTitle}>
-            You're on an active assignment
-          </Text>
-
-          <View style={styles.route}>
-            <View style={styles.routeIndicators}>
-              <View style={styles.originDot} />
-              <View style={styles.routeLine} />
-              <View style={styles.destinationDot} />
-            </View>
-
-            <View style={styles.routeDetails}>
-              <View style={styles.routeLocation}>
-                <Text style={styles.locationLabel}>
-                  PICKUP
-                </Text>
-                <Text style={styles.locationValue}>
-                  {activeTrip.origin || "Origin not specified"}
-                </Text>
-              </View>
-
-              <View style={styles.routeLocation}>
-                <Text style={styles.locationLabel}>
-                  DESTINATION
-                </Text>
-                <Text style={styles.locationValue}>
-                  {activeTrip.destination ||
-                    "Destination not specified"}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.gpsPanel}>
-            <View style={styles.gpsHeader}>
-              <Text style={styles.gpsTitle}>
-                Location tracking
-              </Text>
-              <Text style={styles.gpsLabel}>
-                FOREGROUND GPS
-              </Text>
-            </View>
-
-            <Text style={styles.gpsDescription}>
-              VERITY uses your phone's foreground location
-              while this delivery is active. Keep the app
-              open for continued tracking.
+    return (
+      <View key={trip.id} style={styles.tripCard}>
+        <View style={styles.tripCardTop}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tripReference}>DELIVERY ASSIGNMENT</Text>
+            <Text style={styles.tripDate}>
+              {formatDate(trip.created_at)}
             </Text>
           </View>
+          {renderStatus(trip.trip_status)}
+        </View>
 
+        {renderRoute(trip, true)}
+
+        <View style={styles.tripFooter}>
+          <Ionicons
+            name="car-outline"
+            size={17}
+            color={colors.muted}
+          />
+          <Text style={styles.vehicleReference}>
+            Vehicle assigned
+          </Text>
+        </View>
+
+        {isAssigned ? (
           <TouchableOpacity
             style={[
               styles.primaryButton,
               updatingTripId !== null && styles.disabledButton,
             ]}
             disabled={updatingTripId !== null}
-            onPress={() =>
-              onUpdateTripStatus(activeTrip.id, "completed")
-            }
-            activeOpacity={0.85}
+            onPress={() => showStartConfirmation(trip)}
+            activeOpacity={0.8}
           >
-            <Text style={styles.primaryButtonText}>
-              {updatingTripId === activeTrip.id
-                ? "Updating delivery..."
-                : "Complete delivery"}
-            </Text>
+            {isUpdating ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <>
+                <Text style={styles.primaryButtonText}>
+                  Start delivery
+                </Text>
+                <Ionicons
+                  name="arrow-forward"
+                  size={17}
+                  color={colors.white}
+                />
+              </>
+            )}
+          </TouchableOpacity>
+        ) : null}
+
+        {isActive ? (
+          <TouchableOpacity
+            style={[
+              styles.completeButton,
+              updatingTripId !== null && styles.disabledButton,
+            ]}
+            disabled={updatingTripId !== null}
+            onPress={() => showCompleteConfirmation(trip)}
+            activeOpacity={0.8}
+          >
+            {isUpdating ? (
+              <ActivityIndicator color={colors.navy} />
+            ) : (
+              <>
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={18}
+                  color={colors.navy}
+                />
+                <Text style={styles.completeButtonText}>
+                  Complete delivery
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
+  };
+
+  const renderHome = () => (
+    <>
+      <View style={styles.welcomeRow}>
+        <View>
+          <Text style={styles.eyebrow}>DRIVER WORKSPACE</Text>
+          <Text style={styles.pageTitle}>Good day, {name}</Text>
+          <Text style={styles.pageSubtitle}>
+            Here's your delivery overview.
+          </Text>
+        </View>
+
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initials(fullName)}</Text>
+        </View>
+      </View>
+
+      <View style={styles.statsGrid}>
+        <View style={styles.statCard}>
+          <Text style={styles.statNumber}>{assignedTrips.length}</Text>
+          <Text style={styles.statLabel}>Assigned</Text>
+        </View>
+        <View style={styles.statCard}>
+          <Text style={styles.statNumber}>{activeTrip ? 1 : 0}</Text>
+          <Text style={styles.statLabel}>Active</Text>
+        </View>
+        <View style={styles.statCard}>
+          <Text style={styles.statNumber}>{completedTrips.length}</Text>
+          <Text style={styles.statLabel}>Completed</Text>
+        </View>
+      </View>
+
+      <View style={styles.sectionHeading}>
+        <View>
+          <Text style={styles.sectionTitle}>Current delivery</Text>
+          <Text style={styles.sectionSubtitle}>
+            Your live assignment status
+          </Text>
+        </View>
+        {activeTrip ? renderStatus("in_progress") : null}
+      </View>
+
+      {activeTrip ? (
+        <View style={styles.featureCard}>
+          <View style={styles.featureTop}>
+            <View style={styles.liveIndicator}>
+              <View style={styles.liveDot} />
+              <Text style={styles.liveText}>DELIVERY IN PROGRESS</Text>
+            </View>
+            <Ionicons
+              name="navigate-circle-outline"
+              size={27}
+              color={colors.gold}
+            />
+          </View>
+
+          <Text style={styles.featureTitle}>You're on the move.</Text>
+          <Text style={styles.featureDescription}>
+            Your delivery is active. Keep VERITY open while location tracking
+            is running.
+          </Text>
+
+          {renderRoute(activeTrip)}
+
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={() => setActiveTab("Trips")}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.primaryButtonText}>View active trip</Text>
+            <Ionicons name="arrow-forward" size={17} color={colors.white} />
           </TouchableOpacity>
         </View>
       ) : (
-        <View style={styles.emptyActiveCard}>
+        <View style={styles.emptyCard}>
           <View style={styles.emptyIcon}>
-            <Text style={styles.emptyIconText}>V</Text>
+            <Ionicons
+              name="navigate-outline"
+              size={25}
+              color={colors.gold}
+            />
           </View>
-
-          <Text style={styles.emptyTitle}>
-            No active delivery
-          </Text>
-
+          <Text style={styles.emptyTitle}>No active delivery</Text>
           <Text style={styles.emptyDescription}>
-            You're currently off route. When you start an
-            assigned delivery, its details will appear here.
+            When you start an assigned delivery, its live status will appear
+            here.
+          </Text>
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            onPress={() => setActiveTab("Trips")}
+          >
+            <Text style={styles.secondaryButtonText}>
+              View assignments
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <View style={styles.sectionHeading}>
+        <View>
+          <Text style={styles.sectionTitle}>Next assignment</Text>
+          <Text style={styles.sectionSubtitle}>
+            Your upcoming delivery
+          </Text>
+        </View>
+        <TouchableOpacity onPress={() => setActiveTab("Trips")}>
+          <Text style={styles.textAction}>See all</Text>
+        </TouchableOpacity>
+      </View>
+
+      {assignedTrips.length > 0 ? (
+        renderTripCard(assignedTrips[0])
+      ) : (
+        <View style={styles.simpleCard}>
+          <Ionicons
+            name="calendar-outline"
+            size={22}
+            color={colors.muted}
+          />
+          <Text style={styles.simpleCardText}>
+            No upcoming assignments at the moment.
           </Text>
         </View>
       )}
 
-      {/* ASSIGNMENT LIST */}
-      <View style={styles.sectionHeader}>
-        <View>
-          <Text style={styles.sectionTitle}>
-            My deliveries
-          </Text>
-          <Text style={styles.sectionSubtitle}>
-            Your delivery assignment history
-          </Text>
-        </View>
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>Quick access</Text>
+      </View>
 
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>
-            {trips.length}
-          </Text>
+      <View style={styles.quickActions}>
+        <TouchableOpacity
+          style={styles.quickAction}
+          onPress={() => setActiveTab("Trips")}
+        >
+          <Ionicons name="list-outline" size={23} color={colors.gold} />
+          <Text style={styles.quickActionText}>My trips</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.quickAction}
+          onPress={() => setActiveTab("Vehicle")}
+        >
+          <Ionicons name="car-outline" size={23} color={colors.gold} />
+          <Text style={styles.quickActionText}>Vehicle</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.quickAction}
+          onPress={() => setActiveTab("Activity")}
+        >
+          <Ionicons name="time-outline" size={23} color={colors.gold} />
+          <Text style={styles.quickActionText}>Activity</Text>
+        </TouchableOpacity>
+      </View>
+    </>
+  );
+
+  const renderTrips = () => (
+    <>
+      <Text style={styles.eyebrow}>DELIVERY MANAGEMENT</Text>
+      <Text style={styles.pageTitle}>My trips</Text>
+      <Text style={styles.pageSubtitle}>
+        All deliveries assigned to your driver account.
+      </Text>
+
+      <View style={styles.tripSummary}>
+        <View>
+          <Text style={styles.tripSummaryNumber}>{trips.length}</Text>
+          <Text style={styles.tripSummaryLabel}>Total assignments</Text>
+        </View>
+        <View style={styles.tripSummaryDivider} />
+        <View>
+          <Text style={styles.tripSummaryNumber}>{assignedTrips.length}</Text>
+          <Text style={styles.tripSummaryLabel}>Awaiting start</Text>
+        </View>
+        <View style={styles.tripSummaryDivider} />
+        <View>
+          <Text style={styles.tripSummaryNumber}>{completedTrips.length}</Text>
+          <Text style={styles.tripSummaryLabel}>Completed</Text>
         </View>
       </View>
 
       {trips.length === 0 ? (
-        <View style={styles.emptyListCard}>
-          <Text style={styles.emptyListTitle}>
-            No assignments yet
-          </Text>
-
+        <View style={styles.emptyCard}>
+          <View style={styles.emptyIcon}>
+            <Ionicons
+              name="file-tray-outline"
+              size={25}
+              color={colors.gold}
+            />
+          </View>
+          <Text style={styles.emptyTitle}>No trips assigned</Text>
           <Text style={styles.emptyDescription}>
-            New delivery assignments from your manufacturer
-            will appear here.
+            New delivery assignments from your manufacturer will appear here.
           </Text>
         </View>
       ) : (
-        trips.map((trip) => {
-          const isAssigned = trip.trip_status === "assigned";
-          const isActive = trip.trip_status === "in_progress";
-          const isCompleted = trip.trip_status === "completed";
-          const isCancelled = trip.trip_status === "cancelled";
+        trips.map(renderTripCard)
+      )}
+    </>
+  );
 
-          const status = isAssigned
-            ? "ASSIGNED"
-            : isActive
-              ? "IN PROGRESS"
-              : isCompleted
-                ? "COMPLETED"
-                : "CANCELLED";
+  const renderVehicle = () => {
+    const currentVehicleTrip = activeTrip || assignedTrips[0] || null;
+
+    return (
+      <>
+        <Text style={styles.eyebrow}>FLEET INFORMATION</Text>
+        <Text style={styles.pageTitle}>My vehicle</Text>
+        <Text style={styles.pageSubtitle}>
+          Vehicle assignment information linked to your deliveries.
+        </Text>
+
+        {currentVehicleTrip ? (
+          <View style={styles.vehicleCard}>
+            <View style={styles.vehicleIllustration}>
+              <Ionicons
+                name="car-sport-outline"
+                size={54}
+                color={colors.gold}
+              />
+            </View>
+            <Text style={styles.vehicleEyebrow}>ASSIGNED VEHICLE</Text>
+            <Text style={styles.vehicleTitle}>Delivery vehicle</Text>
+            <Text style={styles.vehicleDescription}>
+              Your manufacturer has linked a vehicle to this delivery.
+            </Text>
+
+            <View style={styles.vehicleInfoRow}>
+              <Text style={styles.vehicleInfoLabel}>Vehicle record</Text>
+              <Text style={styles.vehicleInfoValue}>
+                {currentVehicleTrip.vehicle_id.slice(0, 8).toUpperCase()}
+              </Text>
+            </View>
+            <View style={styles.vehicleInfoRow}>
+              <Text style={styles.vehicleInfoLabel}>Trip status</Text>
+              <Text style={styles.vehicleInfoValue}>
+                {formatStatus(currentVehicleTrip.trip_status)}
+              </Text>
+            </View>
+            <View style={styles.vehicleInfoRow}>
+              <Text style={styles.vehicleInfoLabel}>Assignment date</Text>
+              <Text style={styles.vehicleInfoValue}>
+                {formatDate(currentVehicleTrip.created_at)}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="car-outline" size={25} color={colors.gold} />
+            </View>
+            <Text style={styles.emptyTitle}>No vehicle assigned</Text>
+            <Text style={styles.emptyDescription}>
+              Vehicle details will appear here when a delivery is assigned to
+              you.
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.noticeCard}>
+          <Ionicons
+            name="information-circle-outline"
+            size={21}
+            color={colors.gold}
+          />
+          <Text style={styles.noticeText}>
+            Vehicle registration, inspection and maintenance information will
+            be displayed here once those details are available to your driver
+            account.
+          </Text>
+        </View>
+      </>
+    );
+  };
+
+  const renderActivity = () => (
+    <>
+      <Text style={styles.eyebrow}>YOUR RECORD</Text>
+      <Text style={styles.pageTitle}>Activity</Text>
+      <Text style={styles.pageSubtitle}>
+        A history of your delivery operations.
+      </Text>
+
+      <View style={styles.activityStats}>
+        <View style={styles.activityStat}>
+          <Text style={styles.activityNumber}>{completedTrips.length}</Text>
+          <Text style={styles.activityLabel}>Completed</Text>
+        </View>
+        <View style={styles.activityStat}>
+          <Text style={styles.activityNumber}>{cancelledTrips.length}</Text>
+          <Text style={styles.activityLabel}>Cancelled</Text>
+        </View>
+        <View style={styles.activityStat}>
+          <Text style={styles.activityNumber}>{trips.length}</Text>
+          <Text style={styles.activityLabel}>Total trips</Text>
+        </View>
+      </View>
+
+      {trips.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Ionicons
+            name="time-outline"
+            size={28}
+            color={colors.gold}
+          />
+          <Text style={styles.emptyTitle}>No activity yet</Text>
+          <Text style={styles.emptyDescription}>
+            Your completed and previous deliveries will be recorded here.
+          </Text>
+        </View>
+      ) : (
+        trips.map((trip) => (
+          <View key={trip.id} style={styles.activityCard}>
+            <View style={styles.activityIcon}>
+              <Ionicons
+                name={
+                  trip.trip_status === "completed"
+                    ? "checkmark"
+                    : trip.trip_status === "in_progress"
+                      ? "navigate"
+                      : trip.trip_status === "cancelled"
+                        ? "close"
+                        : "calendar-outline"
+                }
+                size={19}
+                color={colors.gold}
+              />
+            </View>
+            <View style={styles.activityCopy}>
+              <Text style={styles.activityTitle}>
+                {formatStatus(trip.trip_status)}
+              </Text>
+              <Text style={styles.activityRoute} numberOfLines={2}>
+                {(trip.origin || "Pickup not specified") +
+                  " → " +
+                  (trip.destination || "Destination not specified")}
+              </Text>
+              <Text style={styles.activityDate}>
+                {formatDate(trip.created_at)}
+              </Text>
+            </View>
+            {renderStatus(trip.trip_status)}
+          </View>
+        ))
+      )}
+    </>
+  );
+
+  const renderProfile = () => (
+    <>
+      <Text style={styles.eyebrow}>ACCOUNT</Text>
+      <Text style={styles.pageTitle}>Profile</Text>
+      <Text style={styles.pageSubtitle}>
+        Your VERITY driver account.
+      </Text>
+
+      <View style={styles.profileCard}>
+        <View style={styles.profileAvatar}>
+          <Text style={styles.profileAvatarText}>{initials(fullName)}</Text>
+        </View>
+        <Text style={styles.profileName}>{fullName || "Driver"}</Text>
+        <View style={styles.rolePill}>
+          <Text style={styles.roleText}>VERITY DRIVER</Text>
+        </View>
+      </View>
+
+      <View style={styles.settingsGroup}>
+        <View style={styles.settingsRow}>
+          <View style={styles.settingsIcon}>
+            <Ionicons
+              name="person-outline"
+              size={19}
+              color={colors.gold}
+            />
+          </View>
+          <View style={styles.settingsCopy}>
+            <Text style={styles.settingsTitle}>Account type</Text>
+            <Text style={styles.settingsDescription}>
+              Authorised delivery driver
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.settingsRow}>
+          <View style={styles.settingsIcon}>
+            <Ionicons
+              name="navigate-outline"
+              size={19}
+              color={colors.gold}
+            />
+          </View>
+          <View style={styles.settingsCopy}>
+            <Text style={styles.settingsTitle}>Location tracking</Text>
+            <Text style={styles.settingsDescription}>
+              Used while an active delivery is running
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.settingsRow}>
+          <View style={styles.settingsIcon}>
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={19}
+              color={colors.gold}
+            />
+          </View>
+          <View style={styles.settingsCopy}>
+            <Text style={styles.settingsTitle}>VERITY protection</Text>
+            <Text style={styles.settingsDescription}>
+              Your delivery activity is linked to your account
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.profileFooter}>
+        <Text style={styles.profileFooterTitle}>VERITY</Text>
+        <Text style={styles.profileFooterText}>
+          Driver operations platform
+        </Text>
+      </View>
+    </>
+  );
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case "Trips":
+        return renderTrips();
+      case "Vehicle":
+        return renderVehicle();
+      case "Activity":
+        return renderActivity();
+      case "Profile":
+        return renderProfile();
+      default:
+        return renderHome();
+    }
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderContent()}
+      </ScrollView>
+
+      <View style={styles.tabBar}>
+        {TABS.map((tab) => {
+          const selected = activeTab === tab.name;
 
           return (
-            <View key={trip.id} style={styles.tripCard}>
-              <View style={styles.tripCardHeader}>
-                <View style={styles.tripHeaderText}>
-                  <Text style={styles.tripEyebrow}>
-                    DELIVERY ASSIGNMENT
-                  </Text>
-
-                  <Text style={styles.tripDate}>
-                    {formatDate(trip.created_at)}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.statusBadge,
-                    isActive && styles.activeStatusBadge,
-                    isCompleted && styles.completedStatusBadge,
-                    isCancelled && styles.cancelledStatusBadge,
-                  ]}
-                >
-                  <Text style={styles.statusText}>
-                    {status}
-                  </Text>
-                </View>
+            <TouchableOpacity
+              key={tab.name}
+              style={styles.tab}
+              onPress={() => setActiveTab(tab.name)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`${tab.name} tab`}
+              accessibilityState={{ selected }}
+            >
+              <View
+                style={[
+                  styles.tabIconWrap,
+                  selected && styles.tabIconWrapActive,
+                ]}
+              >
+                <Ionicons
+                  name={selected ? tab.activeIcon : tab.icon}
+                  size={21}
+                  color={selected ? colors.gold : colors.muted}
+                />
               </View>
-
-              <View style={styles.tripRoute}>
-                <View style={styles.tripRouteIndicators}>
-                  <View style={styles.originDot} />
-                  <View style={styles.tripRouteLine} />
-                  <View style={styles.destinationDot} />
-                </View>
-
-                <View style={styles.tripRouteDetails}>
-                  <View style={styles.tripLocation}>
-                    <Text style={styles.locationLabel}>
-                      FROM
-                    </Text>
-                    <Text style={styles.tripLocationValue}>
-                      {trip.origin || "Not specified"}
-                    </Text>
-                  </View>
-
-                  <View style={styles.tripLocation}>
-                    <Text style={styles.locationLabel}>
-                      TO
-                    </Text>
-                    <Text style={styles.tripLocationValue}>
-                      {trip.destination || "Not specified"}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              {isAssigned ? (
-                <TouchableOpacity
-                  style={[
-                    styles.primaryButton,
-                    updatingTripId !== null &&
-                      styles.disabledButton,
-                  ]}
-                  disabled={updatingTripId !== null}
-                  onPress={() =>
-                    onUpdateTripStatus(trip.id, "in_progress")
-                  }
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.primaryButtonText}>
-                    {updatingTripId === trip.id
-                      ? "Starting delivery..."
-                      : "Start delivery"}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-
-              {isActive ? (
-                <Text style={styles.activeTripNote}>
-                  This is your current active delivery.
-                </Text>
-              ) : null}
-
-              {isCompleted ? (
-                <Text style={styles.completedNote}>
-                  This delivery has been completed.
-                </Text>
-              ) : null}
-
-              {isCancelled ? (
-                <Text style={styles.completedNote}>
-                  This delivery has been cancelled.
-                </Text>
-              ) : null}
-            </View>
+              <Text
+                style={[
+                  styles.tabLabel,
+                  selected && styles.tabLabelActive,
+                ]}
+              >
+                {tab.name}
+              </Text>
+            </TouchableOpacity>
           );
-        })
-      )}
+        })}
+      </View>
     </View>
   );
 }
 
-function createStyles(
-  colors: ReturnType<typeof useTheme>["colors"]
-) {
+function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-    container: {
-      width: "100%",
-    },
-    hero: {
-      backgroundColor: colors.navy,
-      borderRadius: 23,
-      padding: 19,
-      marginTop: 8,
-      marginBottom: 27,
-    },
-    heroTop: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      justifyContent: "space-between",
-    },
-    heroText: {
+    screen: {
       flex: 1,
-      paddingRight: 12,
+      backgroundColor: colors.bg,
+    },
+    scroll: {
+      flex: 1,
+    },
+    content: {
+      paddingHorizontal: 20,
+      paddingTop: 22,
+      paddingBottom: 28,
+    },
+    welcomeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 23,
     },
     eyebrow: {
-      color: colors.goldLight,
-      fontSize: 9,
-      fontWeight: "900",
+      color: colors.gold,
+      fontSize: 10,
+      fontWeight: "800",
       letterSpacing: 1.5,
-      marginBottom: 12,
+      marginBottom: 9,
     },
-    greeting: {
-      color: colors.white,
-      fontSize: 25,
-      fontWeight: "900",
-      lineHeight: 31,
-      marginBottom: 8,
+    pageTitle: {
+      color: colors.text,
+      fontSize: 29,
+      fontWeight: "800",
+      letterSpacing: -0.7,
     },
-    heroDescription: {
-      color: colors.white,
-      opacity: 0.78,
-      fontSize: 11,
-      lineHeight: 18,
+    pageSubtitle: {
+      color: colors.muted,
+      fontSize: 13,
+      lineHeight: 19,
+      marginTop: 6,
+      marginBottom: 23,
     },
     avatar: {
-      width: 43,
-      height: 43,
-      borderRadius: 22,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       backgroundColor: colors.gold,
       alignItems: "center",
       justifyContent: "center",
     },
     avatarText: {
       color: colors.navy,
-      fontSize: 18,
+      fontSize: 17,
       fontWeight: "900",
     },
-    statsRow: {
+    statsGrid: {
       flexDirection: "row",
-      gap: 8,
-      marginTop: 23,
+      gap: 10,
+      marginBottom: 28,
     },
     statCard: {
       flex: 1,
-      minHeight: 75,
-      padding: 10,
-      borderRadius: 13,
-      backgroundColor: "rgba(255,255,255,0.09)",
+      minHeight: 91,
+      padding: 13,
+      borderRadius: 17,
+      backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: "rgba(255,255,255,0.13)",
+      borderColor: colors.border,
+      justifyContent: "center",
     },
     statNumber: {
-      color: colors.goldLight,
+      color: colors.text,
       fontSize: 25,
-      fontWeight: "900",
+      fontWeight: "800",
     },
     statLabel: {
-      color: colors.white,
+      color: colors.muted,
       fontSize: 10,
+      fontWeight: "600",
       marginTop: 5,
-      fontWeight: "700",
     },
-    sectionHeader: {
+    sectionHeading: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginTop: 5,
       marginBottom: 13,
+      marginTop: 5,
     },
     sectionTitle: {
       color: colors.text,
-      fontSize: 19,
-      fontWeight: "900",
+      fontSize: 17,
+      fontWeight: "800",
     },
     sectionSubtitle: {
       color: colors.muted,
       fontSize: 11,
       marginTop: 4,
     },
-    liveBadge: {
+    textAction: {
+      color: colors.gold,
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    statusPill: {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      borderWidth: 1,
-      borderColor: colors.gold,
-      borderRadius: 20,
       paddingHorizontal: 10,
       paddingVertical: 7,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statusActive: {
+      borderColor: colors.gold,
+    },
+    statusCompleted: {
+      borderColor: colors.gold,
+    },
+    statusCancelled: {
+      borderColor: colors.border,
+    },
+    statusDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.muted,
+    },
+    statusDotActive: {
+      backgroundColor: colors.gold,
+    },
+    statusDotCompleted: {
+      backgroundColor: colors.gold,
+    },
+    statusText: {
+      color: colors.text,
+      fontSize: 9,
+      fontWeight: "800",
+    },
+    featureCard: {
+      backgroundColor: colors.navy,
+      borderRadius: 21,
+      padding: 19,
+      marginBottom: 27,
+    },
+    featureTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    liveIndicator: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 7,
     },
     liveDot: {
       width: 7,
@@ -504,288 +928,528 @@ function createStyles(
       borderRadius: 4,
       backgroundColor: colors.gold,
     },
-    liveBadgeText: {
-      color: colors.text,
+    liveText: {
+      color: colors.goldLight,
       fontSize: 9,
-      fontWeight: "900",
+      fontWeight: "800",
+      letterSpacing: 1,
     },
-    activeCard: {
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.gold,
-      borderRadius: 19,
-      padding: 17,
-      marginBottom: 27,
+    featureTitle: {
+      color: colors.white,
+      fontSize: 23,
+      fontWeight: "800",
+      marginTop: 19,
     },
-    cardEyebrow: {
-      color: colors.gold,
-      fontSize: 9,
-      fontWeight: "900",
-      letterSpacing: 1.2,
-    },
-    activeTitle: {
-      color: colors.text,
-      fontSize: 19,
-      fontWeight: "900",
-      marginTop: 12,
-      marginBottom: 20,
+    featureDescription: {
+      color: colors.white,
+      opacity: 0.72,
+      fontSize: 12,
+      lineHeight: 19,
+      marginTop: 7,
     },
     route: {
       flexDirection: "row",
-      minHeight: 120,
+      minHeight: 112,
+      marginTop: 21,
+      marginBottom: 9,
     },
-    routeIndicators: {
+    routeCompact: {
+      marginTop: 20,
+      minHeight: 100,
+    },
+    routeRail: {
       width: 22,
       alignItems: "center",
       paddingTop: 5,
     },
-    originDot: {
-      width: 11,
-      height: 11,
-      borderRadius: 6,
+    routeStart: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
       backgroundColor: colors.gold,
-      borderWidth: 2,
-      borderColor: colors.card,
     },
-    routeLine: {
+    routeConnector: {
       width: 2,
       flex: 1,
-      minHeight: 35,
+      minHeight: 30,
       backgroundColor: colors.border,
-      marginVertical: 3,
+      marginVertical: 4,
     },
-    destinationDot: {
-      width: 11,
-      height: 11,
-      borderRadius: 6,
-      backgroundColor: colors.navy,
+    routeEnd: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
       borderWidth: 2,
       borderColor: colors.gold,
+      backgroundColor: colors.navy,
     },
-    routeDetails: {
+    routeCopy: {
       flex: 1,
-      paddingLeft: 9,
+      paddingLeft: 10,
       justifyContent: "space-between",
     },
-    routeLocation: {
-      marginBottom: 17,
+    routePoint: {
+      marginBottom: 13,
     },
-    locationLabel: {
+    routeLabel: {
       color: colors.gold,
       fontSize: 9,
-      fontWeight: "900",
+      fontWeight: "800",
       letterSpacing: 1,
       marginBottom: 5,
     },
-    locationValue: {
+    routeValue: {
       color: colors.text,
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: "700",
-      lineHeight: 20,
-    },
-    gpsPanel: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      padding: 13,
-      marginTop: 7,
-    },
-    gpsHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 8,
-      marginBottom: 7,
-    },
-    gpsTitle: {
-      color: colors.text,
-      fontSize: 11,
-      fontWeight: "900",
-    },
-    gpsLabel: {
-      color: colors.gold,
-      fontSize: 8,
-      fontWeight: "900",
-      letterSpacing: 0.7,
-    },
-    gpsDescription: {
-      color: colors.muted,
-      fontSize: 10,
-      lineHeight: 17,
+      lineHeight: 19,
     },
     primaryButton: {
       minHeight: 49,
-      backgroundColor: colors.navy,
-      borderRadius: 12,
+      borderRadius: 13,
+      backgroundColor: colors.gold,
+      paddingHorizontal: 16,
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 12,
-      marginTop: 16,
+      gap: 9,
+      marginTop: 14,
     },
     primaryButtonText: {
-      color: colors.white,
+      color: colors.navy,
+      fontSize: 12,
+      fontWeight: "900",
+    },
+    completeButton: {
+      minHeight: 49,
+      borderRadius: 13,
+      backgroundColor: colors.gold,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 9,
+      marginTop: 15,
+    },
+    completeButtonText: {
+      color: colors.navy,
       fontSize: 12,
       fontWeight: "900",
     },
     disabledButton: {
-      opacity: 0.55,
+      opacity: 0.5,
     },
-    emptyActiveCard: {
+    emptyCard: {
+      alignItems: "flex-start",
       backgroundColor: colors.card,
+      borderRadius: 19,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 18,
       padding: 19,
       marginBottom: 27,
     },
     emptyIcon: {
-      width: 38,
-      height: 38,
-      borderRadius: 12,
+      width: 48,
+      height: 48,
+      borderRadius: 15,
       backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.gold,
+      borderColor: colors.border,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 13,
-    },
-    emptyIconText: {
-      color: colors.gold,
-      fontWeight: "900",
-      fontSize: 17,
+      marginBottom: 15,
     },
     emptyTitle: {
       color: colors.text,
-      fontSize: 18,
-      fontWeight: "900",
+      fontSize: 17,
+      fontWeight: "800",
       marginBottom: 7,
     },
     emptyDescription: {
       color: colors.muted,
-      fontSize: 11,
-      lineHeight: 18,
+      fontSize: 12,
+      lineHeight: 19,
     },
-    countBadge: {
-      minWidth: 32,
-      height: 32,
-      paddingHorizontal: 8,
-      borderRadius: 16,
-      backgroundColor: colors.surface,
+    secondaryButton: {
+      minHeight: 42,
+      paddingHorizontal: 15,
+      borderRadius: 11,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.gold,
       alignItems: "center",
       justifyContent: "center",
+      marginTop: 15,
     },
-    countText: {
-      color: colors.text,
-      fontSize: 12,
-      fontWeight: "900",
-    },
-    emptyListCard: {
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 16,
-      padding: 17,
-      marginBottom: 15,
-    },
-    emptyListTitle: {
-      color: colors.text,
-      fontSize: 15,
-      fontWeight: "900",
-      marginBottom: 7,
+    secondaryButtonText: {
+      color: colors.gold,
+      fontSize: 11,
+      fontWeight: "800",
     },
     tripCard: {
       backgroundColor: colors.card,
+      borderRadius: 18,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 17,
-      padding: 15,
-      marginBottom: 12,
+      padding: 16,
+      marginBottom: 13,
     },
-    tripCardHeader: {
+    tripCardTop: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 8,
     },
-    tripHeaderText: {
-      flex: 1,
-    },
-    tripEyebrow: {
+    tripReference: {
       color: colors.gold,
       fontSize: 9,
-      fontWeight: "900",
-      letterSpacing: 0.8,
+      fontWeight: "800",
+      letterSpacing: 0.9,
     },
     tripDate: {
       color: colors.muted,
       fontSize: 10,
       marginTop: 5,
     },
-    statusBadge: {
-      borderRadius: 20,
-      paddingHorizontal: 9,
-      paddingVertical: 7,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    activeStatusBadge: {
-      borderColor: colors.gold,
-    },
-    completedStatusBadge: {
-      borderColor: colors.gold,
-    },
-    cancelledStatusBadge: {
-      borderColor: colors.border,
-    },
-    statusText: {
-      color: colors.text,
-      fontSize: 8,
-      fontWeight: "900",
-    },
-    tripRoute: {
+    tripFooter: {
       flexDirection: "row",
-      marginTop: 19,
-      minHeight: 100,
-    },
-    tripRouteIndicators: {
-      width: 20,
       alignItems: "center",
-      paddingTop: 5,
+      gap: 8,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: 12,
+      marginTop: 7,
     },
-    tripRouteLine: {
-      width: 2,
-      flex: 1,
-      minHeight: 25,
-      backgroundColor: colors.border,
-      marginVertical: 3,
-    },
-    tripRouteDetails: {
-      flex: 1,
-      paddingLeft: 9,
-      justifyContent: "space-between",
-    },
-    tripLocation: {
-      marginBottom: 13,
-    },
-    tripLocationValue: {
-      color: colors.text,
-      fontSize: 13,
-      fontWeight: "700",
-      lineHeight: 19,
-    },
-    activeTripNote: {
-      color: colors.gold,
-      fontSize: 10,
-      fontWeight: "700",
-      marginTop: 13,
-    },
-    completedNote: {
+    vehicleReference: {
       color: colors.muted,
       fontSize: 10,
       fontWeight: "600",
-      marginTop: 13,
+    },
+    tripSummary: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-around",
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 17,
+      paddingVertical: 17,
+      marginBottom: 20,
+    },
+    tripSummaryNumber: {
+      color: colors.text,
+      fontSize: 22,
+      fontWeight: "800",
+      textAlign: "center",
+    },
+    tripSummaryLabel: {
+      color: colors.muted,
+      fontSize: 9,
+      marginTop: 4,
+      textAlign: "center",
+    },
+    tripSummaryDivider: {
+      width: 1,
+      height: 34,
+      backgroundColor: colors.border,
+    },
+    simpleCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: colors.card,
+      borderRadius: 15,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      marginBottom: 20,
+    },
+    simpleCardText: {
+      flex: 1,
+      color: colors.muted,
+      fontSize: 12,
+      lineHeight: 18,
+    },
+    vehicleCard: {
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 21,
+      padding: 19,
+    },
+    vehicleIllustration: {
+      height: 125,
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 19,
+    },
+    vehicleEyebrow: {
+      color: colors.gold,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 1.2,
+    },
+    vehicleTitle: {
+      color: colors.text,
+      fontSize: 21,
+      fontWeight: "800",
+      marginTop: 8,
+    },
+    vehicleDescription: {
+      color: colors.muted,
+      fontSize: 12,
+      lineHeight: 19,
+      marginTop: 7,
+      marginBottom: 17,
+    },
+    vehicleInfoRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      gap: 10,
+      paddingVertical: 13,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    vehicleInfoLabel: {
+      color: colors.muted,
+      fontSize: 11,
+    },
+    vehicleInfoValue: {
+      color: colors.text,
+      fontSize: 11,
+      fontWeight: "800",
+      flexShrink: 1,
+      textAlign: "right",
+    },
+    noticeCard: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 14,
+      marginTop: 15,
+    },
+    noticeText: {
+      flex: 1,
+      color: colors.muted,
+      fontSize: 11,
+      lineHeight: 17,
+    },
+    activityStats: {
+      flexDirection: "row",
+      gap: 9,
+      marginBottom: 19,
+    },
+    activityStat: {
+      flex: 1,
+      padding: 14,
+      borderRadius: 15,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    activityNumber: {
+      color: colors.text,
+      fontSize: 23,
+      fontWeight: "800",
+    },
+    activityLabel: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 5,
+    },
+    activityCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 11,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 15,
+      padding: 13,
+      marginBottom: 10,
+    },
+    activityIcon: {
+      width: 39,
+      height: 39,
+      borderRadius: 13,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    activityCopy: {
+      flex: 1,
+      minWidth: 0,
+    },
+    activityTitle: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    activityRoute: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 15,
+      marginTop: 4,
+    },
+    activityDate: {
+      color: colors.muted,
+      fontSize: 9,
+      marginTop: 5,
+    },
+    profileCard: {
+      alignItems: "center",
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 20,
+      padding: 24,
+      marginBottom: 18,
+    },
+    profileAvatar: {
+      width: 75,
+      height: 75,
+      borderRadius: 38,
+      backgroundColor: colors.gold,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 13,
+    },
+    profileAvatarText: {
+      color: colors.navy,
+      fontSize: 25,
+      fontWeight: "900",
+    },
+    profileName: {
+      color: colors.text,
+      fontSize: 19,
+      fontWeight: "800",
+      textAlign: "center",
+    },
+    rolePill: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.gold,
+      borderRadius: 20,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      marginTop: 10,
+    },
+    roleText: {
+      color: colors.gold,
+      fontSize: 9,
+      fontWeight: "900",
+      letterSpacing: 1,
+    },
+    settingsGroup: {
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 17,
+      paddingHorizontal: 14,
+    },
+    settingsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 15,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    settingsIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    settingsCopy: {
+      flex: 1,
+    },
+    settingsTitle: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    settingsDescription: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 15,
+      marginTop: 4,
+    },
+    profileFooter: {
+      alignItems: "center",
+      paddingVertical: 28,
+    },
+    profileFooterTitle: {
+      color: colors.gold,
+      fontSize: 12,
+      fontWeight: "900",
+      letterSpacing: 2,
+    },
+    profileFooterText: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 5,
+    },
+    quickActions: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    quickAction: {
+      flex: 1,
+      minHeight: 88,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 15,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+    },
+    quickActionText: {
+      color: colors.text,
+      fontSize: 10,
+      fontWeight: "700",
+    },
+    tabBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-around",
+      backgroundColor: colors.card,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: 8,
+      paddingBottom: 8,
+      paddingHorizontal: 5,
+    },
+    tab: {
+      flex: 1,
+      minHeight: 52,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 3,
+    },
+    tabIconWrap: {
+      minWidth: 45,
+      height: 28,
+      borderRadius: 15,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tabIconWrapActive: {
+      backgroundColor: colors.surface,
+    },
+    tabLabel: {
+      color: colors.muted,
+      fontSize: 9,
+      fontWeight: "600",
+    },
+    tabLabelActive: {
+      color: colors.gold,
+      fontWeight: "900",
     },
   });
 }
