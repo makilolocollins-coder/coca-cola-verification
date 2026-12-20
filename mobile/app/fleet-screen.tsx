@@ -1372,57 +1372,8 @@ export default function FleetScreen() {
     onUpdateTripStatus={updateTripStatus}
   />
 )}
+
       
-
-            <Text style={styles.muted}>
-              Deliveries assigned to your driver account appear here.
-            </Text>
-          </View>
-
-          {trips.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.muted}>
-                No delivery trips have been assigned to you.
-              </Text>
-            </View>
-          ) : (
-            trips.map((trip) => (
-              <View key={trip.id} style={styles.listCard}>
-                <Text style={styles.vehicleName}>
-                  Delivery trip
-                </Text>
-
-                <Text style={styles.muted}>
-                  From: {trip.origin || "Not specified"}
-                </Text>
-
-                <Text style={styles.muted}>
-                  To: {trip.destination || "Not specified"}
-                </Text>
-
-                <Text style={styles.status}>
-                  {trip.trip_status.toUpperCase()}
-                </Text>
-
-                {trip.trip_status === "assigned" && (
-                  <TouchableOpacity
-                    style={[
-                      styles.button,
-                      updatingTripId !== null &&
-                        styles.buttonDisabled,
-                    ]}
-                    disabled={updatingTripId !== null}
-                    onPress={() =>
-                      updateTripStatus(trip.id, "in_progress")
-                    }
-                  >
-                    <Text style={styles.buttonText}>
-                      {updatingTripId === trip.id
-                        ? "Updating..."
-                        : "Start Delivery"}
-                    </Text>
-                  </TouchableOpacity>
-                )}
 
                 {trip.trip_status === "in_progress" && (
                   <TouchableOpacity
