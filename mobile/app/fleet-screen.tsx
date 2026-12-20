@@ -785,6 +785,30 @@ export default function FleetScreen() {
     );
   }
 
+    if (isDriver) {
+    if (loading) {
+      return (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.gold} />
+          <Text style={[styles.muted, { marginTop: 14 }]}>
+            Preparing your driver workspace...
+          </Text>
+        </View>
+      );
+    }
+
+    return (
+      <DriverDashboard
+        fullName={profile.full_name}
+        trips={trips}
+        updatingTripId={updatingTripId}
+        onUpdateTripStatus={updateTripStatus}
+        onRefresh={loadDashboard}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
   return (
     <ScrollView
       style={styles.page}
