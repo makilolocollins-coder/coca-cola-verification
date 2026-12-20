@@ -1386,14 +1386,7 @@ export default function FleetScreen() {
         </Text>
       </TouchableOpacity>
  
-                )}
-              </View>
-            ))
-          )}
-        </>
-      )}
-
-      
+                
 
       <TouchableOpacity
         style={styles.signOutButton}
