@@ -1393,19 +1393,7 @@ export default function FleetScreen() {
         </>
       )}
 
-      <TouchableOpacity
-        style={styles.refreshButton}
-        onPress={loadDashboard}
-        disabled={
-          loading ||
-          saving ||
-          updatingTripId !== null
-        }
-      >
-        <Text style={styles.refreshText}>
-          {loading ? "Refreshing..." : "Refresh dashboard"}
-        </Text>
-      </TouchableOpacity>
+      
 
       <TouchableOpacity
         style={styles.signOutButton}
