@@ -533,7 +533,9 @@ export default function FleetScreen() {
         verification_provider: "OCTAMILE_NIID",
         verification_status: "INSURANCE_RECORD_FOUND",
         verification_environment: "PUBLIC_ENDPOINT_TEST",
-        verification_response_code: Number(check.provider_http_status) || null,
+        verification_response_code: check.provider_http_status != null
+  ? String(check.provider_http_status)
+  : null,
         verified_at: new Date().toISOString(),
       });
 
