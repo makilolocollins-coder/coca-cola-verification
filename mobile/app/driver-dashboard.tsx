@@ -632,6 +632,7 @@ export default function DriverDashboard({
     </>
   );
 
+  
   const renderProfile = () => (
     <>
       <Text style={styles.eyebrow}>ACCOUNT</Text>
@@ -644,42 +645,18 @@ export default function DriverDashboard({
         <View style={styles.profileAvatar}>
           <Text style={styles.profileAvatarText}>{initials(fullName)}</Text>
         </View>
+
         <Text style={styles.profileName}>{fullName || "Driver"}</Text>
+
         <View style={styles.rolePill}>
           <Text style={styles.roleText}>VERITY DRIVER</Text>
         </View>
       </View>
 
       <View style={styles.settingsGroup}>
-
-      </View>
-
-      <TouchableOpacity
-        style={styles.profileActionButton}
-        onPress={onRefresh}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="refresh-outline" size={18} color={colors.gold} />
-        <Text style={styles.profileActionText}>Refresh account data</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.signOutButton}
-        onPress={onSignOut}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="log-out-outline" size={18} color={colors.gold} />
-        <Text style={styles.profileActionText}>Sign out</Text>
-      </TouchableOpacity>
-
-      <View style={styles.profileFooter}>
         <View style={styles.settingsRow}>
           <View style={styles.settingsIcon}>
-            <Ionicons
-              name="person-outline"
-              size={19}
-              color={colors.gold}
-            />
+            <Ionicons name="person-outline" size={19} color={colors.gold} />
           </View>
           <View style={styles.settingsCopy}>
             <Text style={styles.settingsTitle}>Account type</Text>
@@ -691,11 +668,7 @@ export default function DriverDashboard({
 
         <View style={styles.settingsRow}>
           <View style={styles.settingsIcon}>
-            <Ionicons
-              name="navigate-outline"
-              size={19}
-              color={colors.gold}
-            />
+            <Ionicons name="navigate-outline" size={19} color={colors.gold} />
           </View>
           <View style={styles.settingsCopy}>
             <Text style={styles.settingsTitle}>Location tracking</Text>
@@ -705,7 +678,7 @@ export default function DriverDashboard({
           </View>
         </View>
 
-        <View style={styles.settingsRow}>
+        <View style={[styles.settingsRow, { borderBottomWidth: 0 }]}>
           <View style={styles.settingsIcon}>
             <Ionicons
               name="shield-checkmark-outline"
@@ -713,7 +686,16 @@ export default function DriverDashboard({
               color={colors.gold}
             />
           </View>
-                <TouchableOpacity
+          <View style={styles.settingsCopy}>
+            <Text style={styles.settingsTitle}>VERITY protection</Text>
+            <Text style={styles.settingsDescription}>
+              Your delivery activity is linked to your account
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <TouchableOpacity
         style={styles.profileActionButton}
         onPress={onRefresh}
         activeOpacity={0.8}
@@ -730,14 +712,6 @@ export default function DriverDashboard({
         <Ionicons name="log-out-outline" size={18} color={colors.gold} />
         <Text style={styles.profileActionText}>Sign out</Text>
       </TouchableOpacity>
-          <View style={styles.settingsCopy}>
-            <Text style={styles.settingsTitle}>VERITY protection</Text>
-            <Text style={styles.settingsDescription}>
-              Your delivery activity is linked to your account
-            </Text>
-          </View>
-        </View>
-      </View>
 
       <View style={styles.profileFooter}>
         <Text style={styles.profileFooterTitle}>VERITY</Text>
@@ -747,6 +721,7 @@ export default function DriverDashboard({
       </View>
     </>
   );
+
 
   const renderContent = () => {
     switch (activeTab) {
