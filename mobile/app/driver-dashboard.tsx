@@ -92,7 +92,11 @@ export default function DriverDashboard({
   trips,
   updatingTripId,
   onUpdateTripStatus,
+  onRefresh,
+  onSignOut,
 }: DriverDashboardProps) {
+
+  
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [activeTab, setActiveTab] = useState<TabName>("Home");
@@ -647,6 +651,28 @@ export default function DriverDashboard({
       </View>
 
       <View style={styles.settingsGroup}>
+
+      </View>
+
+      <TouchableOpacity
+        style={styles.profileActionButton}
+        onPress={onRefresh}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="refresh-outline" size={18} color={colors.gold} />
+        <Text style={styles.profileActionText}>Refresh account data</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.signOutButton}
+        onPress={onSignOut}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="log-out-outline" size={18} color={colors.gold} />
+        <Text style={styles.profileActionText}>Sign out</Text>
+      </TouchableOpacity>
+
+      <View style={styles.profileFooter}>
         <View style={styles.settingsRow}>
           <View style={styles.settingsIcon}>
             <Ionicons
