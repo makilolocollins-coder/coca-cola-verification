@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -28,6 +27,11 @@ type Vehicle = {
   vehicle_name: string | null;
   tracking_source: "smartphone" | "dedicated_tracker" | "both";
   active: boolean;
+  verification_provider?: string | null;
+  verification_status?: string | null;
+  verification_environment?: string | null;
+  verification_response_code?: number | null;
+  verified_at?: string | null;
 };
 
 type Trip = {
@@ -289,7 +293,7 @@ export default function FleetScreen() {
           supabase
             .from("verity_vehicles")
             .select(
-              "id, registration_number, vehicle_name, tracking_source, active"
+              "id, registration_number, vehicle_name, tracking_source, active, verification_provider, verification_status, verification_environment, verification_response_code, verified_at"
             )
             .eq("manufacturer_id", userId)
             .order("created_at", { ascending: false }),
@@ -484,11 +488,10 @@ export default function FleetScreen() {
   }, [productAlerts]);
 
   const registerVehicle = async () => {
-    if (!registration.trim()) {
-      Alert.alert(
-        "Registration required",
-        "Enter the vehicle registration number."
-      );
+    const plate = registration.trim().toUpperCase().replace(/\s+/g, "");
+
+    if (!plate) {
+      Alert.alert("Registration required", "Enter the vehicle registration number.");
       return;
     }
 
@@ -497,27 +500,59 @@ export default function FleetScreen() {
     setSaving(true);
 
     try {
-      const { error } = await supabase.from("verity_vehicles").insert({
+      const { data: check, error: checkError } =
+        await supabase.functions.invoke("octamile-niid-test", {
+          body: { registration_number: plate },
+        });
+
+      if (checkError) {
+        throw new Error(checkError.message || "Octamile check failed.");
+      }
+
+      if (!check || check.success !== true) {
+        throw new Error(
+          check?.error || check?.message ||
+            "Octamile could not complete the NIID check. The vehicle has not been registered."
+        );
+      }
+
+      if (String(check.result).toLowerCase() !== "found") {
+        Alert.alert(
+          "No NIID insurance match",
+          "Octamile did not find an insurance record for this plate. VERITY has not registered the vehicle."
+        );
+        return;
+      }
+
+      const { error: insertError } = await supabase.from("verity_vehicles").insert({
         manufacturer_id: userId,
-        registration_number: registration.trim().toUpperCase(),
+        registration_number: plate,
         vehicle_name: vehicleName.trim() || null,
         tracking_source: trackingSource,
         active: true,
+        verification_provider: "OCTAMILE_NIID",
+        verification_status: "INSURANCE_RECORD_FOUND",
+        verification_environment: "PUBLIC_ENDPOINT_TEST",
+        verification_response_code: Number(check.provider_http_status) || null,
+        verified_at: new Date().toISOString(),
       });
 
-      if (error) throw error;
+      if (insertError) throw insertError;
 
       setRegistration("");
       setVehicleName("");
 
-      Alert.alert("Vehicle registered", "The vehicle has been added.");
+      Alert.alert(
+        "Vehicle added",
+        "Octamile found a matching NIID insurance record. This does not prove FRSC registration, vehicle ownership or roadworthiness."
+      );
       await loadDashboard();
     } catch (error: unknown) {
       Alert.alert(
-        "Registration failed",
+        "Vehicle check failed",
         error instanceof Error
           ? error.message
-          : "Unable to register this vehicle."
+          : "Unable to verify and register this vehicle."
       );
     } finally {
       setSaving(false);
@@ -538,7 +573,7 @@ export default function FleetScreen() {
       return;
     }
 
-    if (!userId || !isManufacturer || saving) return;
+        if (!userId || !isManufacturer || saving) return;
 
     setSaving(true);
 
@@ -605,9 +640,6 @@ export default function FleetScreen() {
         }
       );
 
-
-
-      
       if (error) throw error;
 
       if (newStatus === "in_progress") {
@@ -757,8 +789,6 @@ export default function FleetScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      
-
       {loading ? (
         <ActivityIndicator
           size="large"
@@ -1111,7 +1141,7 @@ export default function FleetScreen() {
                       {item.barcode}
                     </Text>
 
-                    <Text style={styles.detailLabel}>
+                      <Text style={styles.detailLabel}>
                       Location label
                     </Text>
                     <Text style={styles.detailValue}>
@@ -1145,7 +1175,7 @@ export default function FleetScreen() {
             )}
           </View>
 
-  
+
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Register a vehicle</Text>
 
@@ -1251,6 +1281,17 @@ export default function FleetScreen() {
                 <Text style={styles.muted}>
                   Tracking: {vehicle.tracking_source}
                 </Text>
+
+                <Text style={styles.muted}>
+                  NIID check: {vehicle.verification_status === "INSURANCE_RECORD_FOUND"
+                    ? "Insurance record found"
+                    : "Not checked"}
+                </Text>
+                {vehicle.verification_provider ? (
+                  <Text style={styles.muted}>
+                    Provider: {vehicle.verification_provider.replace(/_/g, " ")}
+                  </Text>
+                ) : null}
 
                 <Text style={styles.status}>
                   {vehicle.active ? "ACTIVE" : "INACTIVE"}
@@ -1361,8 +1402,6 @@ export default function FleetScreen() {
             </TouchableOpacity>
           </View>
         </>
-
-
       ) : (
         <DriverDashboard
           fullName={profile.full_name}
@@ -1385,8 +1424,7 @@ export default function FleetScreen() {
           {loading ? "Refreshing..." : "Refresh dashboard"}
         </Text>
       </TouchableOpacity>
- 
-                
+
 
       <TouchableOpacity
         style={styles.signOutButton}
@@ -1717,5 +1755,3 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
   });
 }
-
-    
