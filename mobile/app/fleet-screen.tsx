@@ -14,6 +14,7 @@ import {
 import * as Location from "expo-location";
 import { supabase } from "../supabase";
 import { useAuth } from "../auth-context";
+import DriverDashboard from "./driver-dashboard";
 import { useTheme } from "../theme-context";
 import {
   startTripLocationTracking,
@@ -756,19 +757,7 @@ export default function FleetScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      {isManufacturer ? null : (
-        <>
-          <Text style={styles.eyebrow}>
-            VERITY / FLEET MANAGEMENT
-          </Text>
-
-          <Text style={styles.title}>Driver dashboard</Text>
-
-          <Text style={styles.muted}>
-            Signed in as {profile.full_name || "VERITY user"}
-          </Text>
-        </>
-      )}
+      
 
       {loading ? (
         <ActivityIndicator
@@ -1372,12 +1361,18 @@ export default function FleetScreen() {
             </TouchableOpacity>
           </View>
         </>
+
+
+
       ) : (
-        <>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              Assigned deliveries
-            </Text>
+  <DriverDashboard
+    fullName={profile.full_name}
+    trips={trips}
+    updatingTripId={updatingTripId}
+    onUpdateTripStatus={updateTripStatus}
+  />
+)}
+      
 
             <Text style={styles.muted}>
               Deliveries assigned to your driver account appear here.
