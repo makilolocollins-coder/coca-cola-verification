@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -39,6 +40,69 @@ export type FleetMapVehicle = {
 
 type Props = {
   vehicles: FleetMapVehicle[];
+};
+
+const SATELLITE_MAP_STYLE = {
+  version: 8 as const,
+  glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+  sources: {
+    veritySatellite: {
+      type: "raster" as const,
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Imagery © Esri and its contributors",
+      maxzoom: 19,
+    },
+    verityPlaceLabels: {
+      type: "raster" as const,
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Place labels © Esri",
+      maxzoom: 19,
+    },
+    verityRoadLabels: {
+      type: "raster" as const,
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      attribution: "Road overlays © Esri",
+      maxzoom: 19,
+    },
+  },
+  layers: [
+    {
+      id: "verity-satellite-base",
+      type: "raster" as const,
+      source: "veritySatellite",
+      paint: {
+        "raster-saturation": -0.18,
+        "raster-contrast": 0.12,
+        "raster-brightness-min": 0.02,
+        "raster-brightness-max": 0.82,
+      },
+    },
+    {
+      id: "verity-satellite-roads",
+      type: "raster" as const,
+      source: "verityRoadLabels",
+      paint: {
+        "raster-opacity": 0.82,
+      },
+    },
+    {
+      id: "verity-satellite-place-labels",
+      type: "raster" as const,
+      source: "verityPlaceLabels",
+      paint: {
+        "raster-opacity": 0.95,
+      },
+    },
+  ],
 };
 
 type TrackingState = "live" | "delayed" | "offline";
@@ -109,7 +173,15 @@ export default function VehicleMap({ vehicles }: Props) {
   const [showVehicleList, setShowVehicleList] =
     useState(false);
 
+  const [vehicleSearch, setVehicleSearch] = useState("");
+
   const [showDetails, setShowDetails] = useState(true);
+
+  const filteredVehicles = vehicles.filter((vehicle) =>
+    `${vehicle.registration_number} ${vehicle.vehicle_name || ""}`
+      .toLowerCase()
+      .includes(vehicleSearch.trim().toLowerCase())
+  );
 
   const selectedVehicle =
     vehicles.find(
@@ -392,7 +464,7 @@ export default function VehicleMap({ vehicles }: Props) {
           style={styles.map}
           mapStyle={
             resolvedMode === "dark"
-              ? "https://tiles.openfreemap.org/styles/dark"
+              ? SATELLITE_MAP_STYLE
               : "https://tiles.openfreemap.org/styles/liberty"
           }
         >
@@ -462,7 +534,7 @@ export default function VehicleMap({ vehicles }: Props) {
               id="verity-vehicle-markers"
               type="circle"
               paint={{
-                "circle-radius": 10,
+                "circle-radius": 11,
                 "circle-color": [
                   "match",
                   ["get", "tracking_state"],
@@ -471,12 +543,9 @@ export default function VehicleMap({ vehicles }: Props) {
                   "offline", "#E36C6C",
                   colors.gold,
                 ],
-                "circle-stroke-color":
-                  resolvedMode === "dark"
-                    ? "#071522"
-                    : "#FFFFFF",
-                "circle-stroke-width": 3,
-                "circle-opacity": 0.98,
+                "circle-stroke-color": "#071522",
+                "circle-stroke-width": 4,
+                "circle-opacity": 1,
               }}
             />
 
@@ -488,23 +557,15 @@ export default function VehicleMap({ vehicles }: Props) {
                   "get",
                   "registration_number",
                 ],
-                "text-size": 10,
+                "text-size": 11,
                 "text-offset": [0, 2],
                 "text-anchor": "top",
                 "text-allow-overlap": true,
               }}
               paint={{
-                "text-color":
-                  resolvedMode === "dark"
-                    ? "#FFFFFF"
-                    : "#102238",
-
-                "text-halo-color":
-                  resolvedMode === "dark"
-                    ? "#101B2A"
-                    : "#FFFFFF",
-
-                "text-halo-width": 2,
+                "text-color": "#FFFFFF",
+                "text-halo-color": "#071522",
+                "text-halo-width": 2.5,
               }}
             />
           </GeoJSONSource>
@@ -512,9 +573,10 @@ export default function VehicleMap({ vehicles }: Props) {
 
         <TouchableOpacity
           style={styles.vehicleSelector}
-          onPress={() =>
-            setShowVehicleList(!showVehicleList)
-          }
+          onPress={() => {
+            setShowVehicleList(!showVehicleList);
+            setVehicleSearch("");
+          }}
           activeOpacity={0.85}
         >
           <Text style={styles.selectorIcon}>
@@ -573,7 +635,7 @@ export default function VehicleMap({ vehicles }: Props) {
           <View style={styles.vehiclePopup}>
             <View style={styles.popupHeader}>
               <Text style={styles.popupTitle}>
-                FLEET REGISTER
+                ALL VEHICLES
               </Text>
 
               <TouchableOpacity
@@ -587,6 +649,16 @@ export default function VehicleMap({ vehicles }: Props) {
               </TouchableOpacity>
             </View>
 
+            <TextInput
+              value={vehicleSearch}
+              onChangeText={setVehicleSearch}
+              placeholder="Search vehicles..."
+              placeholderTextColor={colors.muted}
+              style={styles.vehicleSearchInput}
+              autoCapitalize="characters"
+              returnKeyType="search"
+            />
+
             {vehicles.length === 0 ? (
               <Text style={styles.popupEmpty}>
                 No vehicles registered yet.
@@ -596,7 +668,7 @@ export default function VehicleMap({ vehicles }: Props) {
                 style={styles.popupScroll}
                 nestedScrollEnabled
               >
-                {vehicles.map((vehicle) => {
+                {filteredVehicles.map((vehicle) => {
                   const state = getTrackingState(vehicle);
 
                   return (
@@ -642,6 +714,12 @@ export default function VehicleMap({ vehicles }: Props) {
                 })}
               </ScrollView>
             )}
+
+            {vehicles.length > 0 && filteredVehicles.length === 0 ? (
+              <Text style={styles.popupEmpty}>
+                No vehicles match that search.
+              </Text>
+            ) : null}
           </View>
         ) : null}
 
@@ -689,6 +767,8 @@ export default function VehicleMap({ vehicles }: Props) {
 
       {selectedVehicle ? (
         <View style={styles.detailsPanel}>
+          <View style={styles.detailsHandle} />
+
           <TouchableOpacity
             style={styles.detailsTop}
             onPress={() =>
@@ -777,13 +857,9 @@ export default function VehicleMap({ vehicles }: Props) {
                   </Text>
 
                   <Text style={styles.coordinateValue}>
-                    {selectedVehicle.latestLocation.latitude.toFixed(
-                      5
-                    )}
+                    {selectedVehicle.latestLocation.latitude.toFixed(5)}
                     ,{" "}
-                    {selectedVehicle.latestLocation.longitude.toFixed(
-                      5
-                    )}
+                    {selectedVehicle.latestLocation.longitude.toFixed(5)}
                   </Text>
                 </View>
               ) : null}
@@ -920,7 +996,9 @@ function createStyles(
     metricsRow: {
       flexDirection: "row",
       backgroundColor: colors.navy,
-      borderRadius: 15,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
       paddingVertical: 14,
       paddingHorizontal: 5,
       marginBottom: 20,
@@ -995,7 +1073,7 @@ function createStyles(
     },
 
     mapFrame: {
-      height: 490,
+      height: 560,
       width: "100%",
       borderRadius: 18,
       overflow: "hidden",
@@ -1056,9 +1134,9 @@ function createStyles(
     },
 
     mapControlButton: {
-      width: 37,
-      height: 37,
-      borderRadius: 10,
+      width: 40,
+      height: 40,
+      borderRadius: 11,
       backgroundColor: colors.card,
       alignItems: "center",
       justifyContent: "center",
@@ -1110,7 +1188,20 @@ function createStyles(
     },
 
     popupScroll: {
-      maxHeight: 235,
+      maxHeight: 205,
+    },
+
+    vehicleSearchInput: {
+      height: 42,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      marginTop: 10,
+      marginBottom: 6,
+      color: colors.text,
+      backgroundColor: colors.surface,
+      fontSize: 12,
     },
 
     popupVehicle: {
@@ -1255,12 +1346,22 @@ function createStyles(
     },
 
     detailsPanel: {
-      backgroundColor: colors.card,
-      borderRadius: 16,
+      backgroundColor: colors.navy,
+      borderRadius: 20,
       borderWidth: 1,
       borderColor: colors.border,
       padding: 14,
       marginTop: 3,
+    },
+
+    detailsHandle: {
+      width: 42,
+      height: 5,
+      borderRadius: 4,
+      backgroundColor: colors.muted,
+      opacity: 0.45,
+      alignSelf: "center",
+      marginBottom: 15,
     },
 
     detailsTop: {
@@ -1269,10 +1370,12 @@ function createStyles(
     },
 
     vehicleGlyph: {
-      width: 42,
-      height: 42,
-      borderRadius: 12,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1291,7 +1394,7 @@ function createStyles(
     detailsLabel: {
       fontSize: 8,
       fontWeight: "900",
-      color: colors.gold,
+      color: colors.goldLight,
       letterSpacing: 0.8,
     },
 
