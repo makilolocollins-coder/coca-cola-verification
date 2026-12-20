@@ -1363,36 +1363,29 @@ export default function FleetScreen() {
         </>
 
 
-
       ) : (
-  <DriverDashboard
-    fullName={profile.full_name}
-    trips={trips}
-    updatingTripId={updatingTripId}
-    onUpdateTripStatus={updateTripStatus}
-  />
-)}
+        <DriverDashboard
+          fullName={profile.full_name}
+          trips={trips}
+          updatingTripId={updatingTripId}
+          onUpdateTripStatus={updateTripStatus}
+        />
+      )}
 
-      
-
-                {trip.trip_status === "in_progress" && (
-                  <TouchableOpacity
-                    style={[
-                      styles.button,
-                      updatingTripId !== null &&
-                        styles.buttonDisabled,
-                    ]}
-                    disabled={updatingTripId !== null}
-                    onPress={() =>
-                      updateTripStatus(trip.id, "completed")
-                    }
-                  >
-                    <Text style={styles.buttonText}>
-                      {updatingTripId === trip.id
-                        ? "Updating..."
-                        : "Complete Delivery"}
-                    </Text>
-                  </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.refreshButton}
+        onPress={loadDashboard}
+        disabled={
+          loading ||
+          saving ||
+          updatingTripId !== null
+        }
+      >
+        <Text style={styles.refreshText}>
+          {loading ? "Refreshing..." : "Refresh dashboard"}
+        </Text>
+      </TouchableOpacity>
+ 
                 )}
               </View>
             ))
