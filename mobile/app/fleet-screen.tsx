@@ -30,7 +30,7 @@ type Vehicle = {
   verification_provider?: string | null;
   verification_status?: string | null;
   verification_environment?: string | null;
-  verification_response_code?: number | null;
+  verification_response_code?: string | null;
   verified_at?: string | null;
 };
 
