@@ -86,14 +86,6 @@ function formatStatus(status: Trip["trip_status"]) {
   }
 }
 
-export default function DriverDashboard({
-  fullName,
-  trips,
-  updatingTripId,
-  onUpdateTripStatus,
-  onRefresh,
-  onSignOut,
-}: DriverDashboardProps) {
 
 export default function DriverDashboard({
   fullName,
