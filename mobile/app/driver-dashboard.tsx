@@ -779,6 +779,72 @@ export default function DriverDashboard({
         </View>
       </View>
 
+            <View style={styles.licenceCard}>
+        <Text style={styles.licenceCardTitle}>Driver's licence verification</Text>
+        <Text style={styles.licenceCardDescription}>
+          Verify your licence using Naija Ninja. Enter your details exactly as they appear on the licence.
+        </Text>
+
+        <Text style={styles.licenceLabel}>First name</Text>
+        <TextInput
+          style={styles.verificationInput}
+          value={licenceFirstName}
+          onChangeText={setLicenceFirstName}
+          placeholder="Enter first name"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="words"
+          editable={!verifyingLicence}
+        />
+
+        <Text style={styles.licenceLabel}>Surname</Text>
+        <TextInput
+          style={styles.verificationInput}
+          value={licenceLastName}
+          onChangeText={setLicenceLastName}
+          placeholder="Enter surname"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="words"
+          editable={!verifyingLicence}
+        />
+
+        <Text style={styles.licenceLabel}>Driver's licence number</Text>
+        <TextInput
+          style={styles.verificationInput}
+          value={licenceNumber}
+          onChangeText={setLicenceNumber}
+          placeholder="Enter licence number"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="characters"
+          editable={!verifyingLicence}
+        />
+
+        <TouchableOpacity
+          style={[
+            styles.licenceVerifyButton,
+            verifyingLicence && styles.disabledButton,
+          ]}
+          onPress={handleVerifyDriverLicense}
+          disabled={verifyingLicence}
+          activeOpacity={0.8}
+        >
+          {verifyingLicence ? (
+            <ActivityIndicator color={colors.navy} />
+          ) : (
+            <Text style={styles.licenceVerifyButtonText}>
+              Verify driver's licence
+            </Text>
+          )}
+        </TouchableOpacity>
+
+        {licenceResult ? (
+          <Text style={styles.licenceResult}>{licenceResult}</Text>
+        ) : null}
+
+        <Text style={styles.licencePrivacy}>
+          Your licence number is sent securely to the verification provider and is not stored in VERITY by this check.
+        </Text>
+      </View>
+
       <View style={styles.settingsGroup}>
         <View style={styles.settingsRow}>
           <View style={styles.settingsIcon}>
