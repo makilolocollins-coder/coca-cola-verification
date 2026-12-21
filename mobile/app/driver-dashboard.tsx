@@ -127,6 +127,11 @@ export default function DriverDashboard({
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [activeTab, setActiveTab] = useState<TabName>("Home");
+  const [licenceNumber, setLicenceNumber] = useState("");
+  const [licenceFirstName, setLicenceFirstName] = useState("");
+  const [licenceLastName, setLicenceLastName] = useState("");
+  const [verifyingLicence, setVerifyingLicence] = useState(false);
+  const [licenceResult, setLicenceResult] = useState<string | null>(null);
 
   const name = firstName(fullName);
 
