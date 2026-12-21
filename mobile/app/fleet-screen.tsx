@@ -1375,6 +1375,7 @@ if (vehicleIds.length === 0) {
           )}
   )}
 
+{activeManufacturerTab === "deliveries" && (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>
               Create delivery trip
@@ -1476,6 +1477,7 @@ if (vehicleIds.length === 0) {
               </Text>
             </TouchableOpacity>
           </View>
+  )}
         </>
       ) : (
                 <DriverDashboard
