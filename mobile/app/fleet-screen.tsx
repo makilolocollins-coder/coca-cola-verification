@@ -866,17 +866,18 @@ if (vehicleIds.length === 0) {
         />
       ) : isManufacturer ? (
         <>
-          {userId ? (
-            <ManufacturerFleetDashboard
-              manufacturerName={manufacturerName}
-              logoUrl={manufacturerLogo}
-              manufacturerId={userId}
-              totalScans={scanStats.total}
-              simulationScans={scanStats.simulation}
-              liveScans={scanStats.live}
-              otherScans={scanStats.other}
-            />
-          ) : null}
+
+        {activeManufacturerTab === "overview" && userId ? (
+  <ManufacturerFleetDashboard
+    manufacturerName={manufacturerName}
+    logoUrl={manufacturerLogo}
+    manufacturerId={userId}
+    totalScans={scanStats.total}
+    simulationScans={scanStats.simulation}
+    liveScans={scanStats.live}
+    otherScans={scanStats.other}
+  />
+) : null}  
 
           <View style={styles.dashboardSection}>
             <Text style={styles.sectionTitle}>
