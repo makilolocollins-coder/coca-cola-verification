@@ -943,7 +943,7 @@ if (vehicleIds.length === 0) {
   )}
           {activeManufacturerTab === "reports" && (
 
-          <View style={styles.dashboardSection}>
+                    <>
             <Text style={styles.sectionTitle}>
               Consumer complaints and reports
             </Text>
@@ -1258,7 +1258,8 @@ if (vehicleIds.length === 0) {
                 </View>
               ))
             )}
-          </View>
+                    </View>
+          </>
 )}
 
  {activeManufacturerTab === "fleet" && (
