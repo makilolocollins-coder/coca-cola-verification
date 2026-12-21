@@ -856,6 +856,7 @@ if (vehicleIds.length === 0) {
   onUpdateTripStatus={updateTripStatus}
   onRefresh={loadDashboard}
   onSignOut={handleSignOut}
+  onVerifyDriverLicense={verifyDriverLicense}
 />
     );
   }
@@ -1486,6 +1487,14 @@ if (vehicleIds.length === 0) {
           vehicles={vehicles}
           updatingTripId={updatingTripId}
           onUpdateTripStatus={updateTripStatus}
+                  <DriverDashboard
+          fullName={profile.full_name}
+          trips={trips}
+          vehicles={vehicles}
+          updatingTripId={updatingTripId}
+          onUpdateTripStatus={updateTripStatus}
+          onVerifyDriverLicense={verifyDriverLicense}
+        />
         />
       )}
 
