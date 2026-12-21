@@ -21,12 +21,24 @@ type Trip = {
   created_at: string;
 };
 
+type DriverVehicle = {
+  id: string;
+  registration_number: string;
+  vehicle_name: string | null;
+  tracking_source: "smartphone" | "dedicated_tracker" | "both";
+  active: boolean;
+  verification_provider?: string | null;
+  verification_status?: string | null;
+  verified_at?: string | null;
+};
+
 type TripAction = "in_progress" | "completed";
 
 type TabName = "Home" | "Trips" | "Vehicle" | "Activity" | "Profile";
 type DriverDashboardProps = {
   fullName: string | null | undefined;
   trips: Trip[];
+  vehicles: DriverVehicle[];
   updatingTripId: string | null;
   onUpdateTripStatus: (tripId: string, newStatus: TripAction) => void;
   onRefresh: () => void;
@@ -90,6 +102,7 @@ function formatStatus(status: Trip["trip_status"]) {
 export default function DriverDashboard({
   fullName,
   trips,
+  vehicles,
   updatingTripId,
   onUpdateTripStatus,
   onRefresh,
