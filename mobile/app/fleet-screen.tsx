@@ -508,6 +508,35 @@ if (vehicleIds.length === 0) {
     return { total, open, reviewed };
   }, [productAlerts]);
 
+
+    const verifyDriverLicense = async (input: {
+    idNumber: string;
+    firstName: string;
+    lastName: string;
+  }) => {
+    const { data, error } = await supabase.functions.invoke(
+      "verify-driver-license",
+      {
+        body: input,
+      }
+    );
+
+    if (error) {
+      throw new Error(
+        error.message || "Naija Ninja verification request failed."
+      );
+    }
+
+    if (!data || data.success !== true) {
+      throw new Error(
+        data?.error ||
+          data?.message ||
+          "Naija Ninja could not complete verification."
+      );
+    }
+
+    return data;
+  };
   const registerVehicle = async () => {
     const plate = registration.trim().toUpperCase().replace(/\s+/g, "");
 
