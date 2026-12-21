@@ -707,6 +707,57 @@ export default function DriverDashboard({
     </>
   );
 
+
+    const handleVerifyDriverLicense = async () => {
+    if (
+      licenceNumber.trim().length < 6 ||
+      licenceFirstName.trim().length < 2 ||
+      licenceLastName.trim().length < 2
+    ) {
+      Alert.alert(
+        "Details required",
+        "Enter the licence number, first name and surname before continuing."
+      );
+      return;
+    }
+
+    setVerifyingLicence(true);
+    setLicenceResult(null);
+
+    try {
+      const result = await onVerifyDriverLicense({
+        idNumber: licenceNumber.trim(),
+        firstName: licenceFirstName.trim(),
+        lastName: licenceLastName.trim(),
+      });
+
+      const score =
+        typeof result.score === "number"
+          ? ` Match score: ${Math.round(result.score * 100)}%.`
+          : "";
+
+      const message = result.verified
+        ? `Licence details matched. Environment: ${result.environment}.${score}`
+        : result.found
+          ? `A record was found, but the details were not accepted. Recommendation: ${result.recommendation}.${score}`
+          : `No matching licence record was found. Environment: ${result.environment}.`;
+
+      setLicenceResult(message);
+      Alert.alert(
+        result.verified ? "Verification passed" : "Verification needs review",
+        message
+      );
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to verify this driver's licence.";
+      setLicenceResult(message);
+      Alert.alert("Verification failed", message);
+    } finally {
+      setVerifyingLicence(false);
+    }
+  };
   
   const renderProfile = () => (
     <>
