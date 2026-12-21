@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -43,6 +44,18 @@ type DriverDashboardProps = {
   onUpdateTripStatus: (tripId: string, newStatus: TripAction) => void;
   onRefresh: () => void;
   onSignOut: () => void;
+    onVerifyDriverLicense: (input: {
+    idNumber: string;
+    firstName: string;
+    lastName: string;
+  }) => Promise<{
+    verified: boolean;
+    found: boolean;
+    score: number | null;
+    recommendation: string;
+    environment: string;
+    message?: string;
+  }>;
 };
 
 
@@ -107,6 +120,7 @@ export default function DriverDashboard({
   onUpdateTripStatus,
   onRefresh,
   onSignOut,
+  onVerifyDriverLicense,
 }: DriverDashboardProps) {
 
   
