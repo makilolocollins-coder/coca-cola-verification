@@ -1576,6 +1576,47 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       padding: 22,
       paddingBottom: 45,
     },
+      dashboardScroll: {
+      flex: 1,
+    },
+    bottomTabBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-around",
+      minHeight: 68,
+      paddingHorizontal: 4,
+      paddingTop: 7,
+      paddingBottom: 8,
+      backgroundColor: colors.card,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    bottomTabButton: {
+      flex: 1,
+      minWidth: 0,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 5,
+      marginHorizontal: 1,
+      borderRadius: 10,
+    },
+    bottomTabButtonActive: {
+      backgroundColor: colors.surface,
+    },
+    bottomTabIcon: {
+      color: colors.muted,
+      fontSize: 19,
+      fontWeight: "700",
+      marginBottom: 3,
+    },
+    bottomTabLabel: {
+      color: colors.muted,
+      fontSize: 9,
+      fontWeight: "700",
+    },
+    bottomTabTextActive: {
+      color: colors.gold,
+    },
     center: {
       flex: 1,
       backgroundColor: colors.bg,
