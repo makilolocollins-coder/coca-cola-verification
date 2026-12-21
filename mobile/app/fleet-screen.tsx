@@ -408,8 +408,29 @@ export default function FleetScreen() {
           .eq("driver_id", userId)
           .order("created_at", { ascending: false });
 
-        if (error) throw error;
-        setTrips((data || []) as Trip[]);
+       if (error) throw error;
+
+const driverTrips = (data || []) as Trip[];
+setTrips(driverTrips);
+
+const vehicleIds = Array.from(
+  new Set(driverTrips.map((trip) => trip.vehicle_id).filter(Boolean))
+);
+
+if (vehicleIds.length === 0) {
+  setVehicles([]);
+} else {
+  const { data: driverVehicles, error: vehicleError } = await supabase
+    .from("verity_vehicles")
+    .select(
+      "id, registration_number, vehicle_name, tracking_source, active, verification_provider, verification_status, verified_at"
+    )
+    .in("id", vehicleIds);
+
+  if (vehicleError) throw vehicleError;
+
+  setVehicles((driverVehicles || []) as Vehicle[]);
+}
       }
     } catch (error: unknown) {
       const message =
@@ -799,13 +820,14 @@ export default function FleetScreen() {
 
     return (
       <DriverDashboard
-        fullName={profile.full_name}
-        trips={trips}
-        updatingTripId={updatingTripId}
-        onUpdateTripStatus={updateTripStatus}
-        onRefresh={loadDashboard}
-        onSignOut={handleSignOut}
-      />
+  fullName={profile.full_name}
+  trips={trips}
+  vehicles={vehicles}
+  updatingTripId={updatingTripId}
+  onUpdateTripStatus={updateTripStatus}
+  onRefresh={loadDashboard}
+  onSignOut={handleSignOut}
+/>
     );
   }
 
