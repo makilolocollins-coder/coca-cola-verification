@@ -583,7 +583,6 @@ if (vehicleIds.length === 0) {
 
       await loadDashboard();
       
-      await loadDashboard();
     } catch (error: unknown) {
       Alert.alert(
         "Vehicle check failed",
