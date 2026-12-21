@@ -1481,20 +1481,13 @@ if (vehicleIds.length === 0) {
           </View>
         </>
       ) : (
-        <DriverDashboard
-          fullName={profile.full_name}
-          trips={trips}
-          vehicles={vehicles}
-          updatingTripId={updatingTripId}
-          onUpdateTripStatus={updateTripStatus}
-                  <DriverDashboard
+                <DriverDashboard
           fullName={profile.full_name}
           trips={trips}
           vehicles={vehicles}
           updatingTripId={updatingTripId}
           onUpdateTripStatus={updateTripStatus}
           onVerifyDriverLicense={verifyDriverLicense}
-        />
         />
       )}
 
