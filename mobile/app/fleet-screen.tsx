@@ -1454,6 +1454,7 @@ if (vehicleIds.length === 0) {
         <DriverDashboard
           fullName={profile.full_name}
           trips={trips}
+          vehicles={vehicles}
           updatingTripId={updatingTripId}
           onUpdateTripStatus={updateTripStatus}
         />
