@@ -550,54 +550,39 @@ if (vehicleIds.length === 0) {
     setSaving(true);
 
     try {
-      const { data: check, error: checkError } =
-        await supabase.functions.invoke("octamile-niid-test", {
-          body: { registration_number: plate },
+        const { data: result, error: registrationError } =
+        await supabase.functions.invoke("register-vehicle", {
+          body: {
+            registration_number: plate,
+            vehicle_label: vehicleName.trim(),
+            tracking_source: trackingSource,
+          },
         });
 
-      if (checkError) {
-        throw new Error(checkError.message || "Octamile check failed.");
-      }
-
-      if (!check || check.success !== true) {
+      if (registrationError) {
         throw new Error(
-          check?.error || check?.message ||
-            "Octamile could not complete the NIID check. The vehicle has not been registered."
+          registrationError.message || "Prembly vehicle verification failed."
         );
       }
 
-      if (String(check.result).toLowerCase() !== "found") {
-        Alert.alert(
-          "No NIID insurance match",
-          "Octamile did not find an insurance record for this plate. VERITY has not registered the vehicle."
+      if (!result || result.success !== true || result.registered !== true) {
+        throw new Error(
+          result?.error || "Prembly could not verify this vehicle."
         );
-        return;
       }
-
-      const { error: insertError } = await supabase.from("verity_vehicles").insert({
-        manufacturer_id: userId,
-        registration_number: plate,
-        vehicle_name: vehicleName.trim() || null,
-        tracking_source: trackingSource,
-        active: true,
-        verification_provider: "OCTAMILE_NIID",
-        verification_status: "INSURANCE_RECORD_FOUND",
-        verification_environment: "PUBLIC_ENDPOINT_TEST",
-        verification_response_code: check.provider_http_status != null
-  ? String(check.provider_http_status)
-  : null,
-        verified_at: new Date().toISOString(),
-      });
-
-      if (insertError) throw insertError;
 
       setRegistration("");
       setVehicleName("");
 
       Alert.alert(
         "Vehicle added",
-        "Octamile found a matching NIID insurance record. This does not prove FRSC registration, vehicle ownership or roadworthiness."
+        `Prembly sandbox verification succeeded. Vehicle: ${
+          result.vehicle?.make || "Unknown make"
+        } ${result.vehicle?.model || ""}. This is sample test data, not live FRSC verification.`
       );
+
+      await loadDashboard();
+      
       await loadDashboard();
     } catch (error: unknown) {
       Alert.alert(
