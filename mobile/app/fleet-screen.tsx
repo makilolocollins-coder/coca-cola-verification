@@ -203,7 +203,12 @@ function StatCard({
     </View>
   );
 }
-
+type ManufacturerTab =
+  | "overview"
+  | "fleet"
+  | "deliveries"
+  | "intelligence"
+  | "reports";
 export default function FleetScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -211,7 +216,9 @@ export default function FleetScreen() {
   const { session, profile, signOut } = useAuth();
   const userId = session?.user?.id;
   const isManufacturer = profile?.role === "manufacturer";
-  const isDriver = profile?.role === "driver";
+  const isDriver = profile?.role === "driver"
+  const [activeManufacturerTab, setActiveManufacturerTab] =
+  useState<ManufacturerTab>("overview");
 
   const [manufacturerBrand, setManufacturerBrand] =
     useState<ManufacturerBrand | null>(null);
