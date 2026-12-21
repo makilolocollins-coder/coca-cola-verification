@@ -209,6 +209,17 @@ type ManufacturerTab =
   | "deliveries"
   | "intelligence"
   | "reports";
+const MANUFACTURER_TABS: {
+  key: ManufacturerTab;
+  label: string;
+  icon: string;
+}[] = [
+  { key: "overview", label: "Overview", icon: "⌂" },
+  { key: "fleet", label: "Fleet", icon: "▣" },
+  { key: "deliveries", label: "Deliveries", icon: "⇄" },
+  { key: "intelligence", label: "Insights", icon: "◉" },
+  { key: "reports", label: "Reports", icon: "▤" },
+];
 export default function FleetScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -852,9 +863,10 @@ if (vehicleIds.length === 0) {
     );
   }
 
-  return (
-    <ScrollView
-      style={styles.page}
+    return (
+    <View style={styles.page}>
+      <ScrollView
+        style={styles.dashboardScroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
@@ -1512,6 +1524,45 @@ if (vehicleIds.length === 0) {
         <Text style={styles.signOutText}>Sign out</Text>
       </TouchableOpacity>
     </ScrollView>
+            {!loading && isManufacturer ? (
+        <View style={styles.bottomTabBar}>
+          {MANUFACTURER_TABS.map((tab) => {
+            const isActive = activeManufacturerTab === tab.key;
+
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[
+                  styles.bottomTabButton,
+                  isActive && styles.bottomTabButtonActive,
+                ]}
+                onPress={() => setActiveManufacturerTab(tab.key)}
+                activeOpacity={0.75}
+              >
+                <Text
+                  style={[
+                    styles.bottomTabIcon,
+                    isActive && styles.bottomTabTextActive,
+                  ]}
+                >
+                  {tab.icon}
+                </Text>
+
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bottomTabLabel,
+                    isActive && styles.bottomTabTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
