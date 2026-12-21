@@ -879,6 +879,7 @@ if (vehicleIds.length === 0) {
   />
 ) : null}  
 
+{activeManufacturerTab === "intelligence" && (
           <View style={styles.dashboardSection}>
             <Text style={styles.sectionTitle}>
               Recent brand scans
@@ -927,6 +928,7 @@ if (vehicleIds.length === 0) {
               ))
             )}
           </View>
+  )}
 
           <View style={styles.dashboardSection}>
             <Text style={styles.sectionTitle}>
