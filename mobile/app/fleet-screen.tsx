@@ -227,7 +227,7 @@ export default function FleetScreen() {
   const { session, profile, signOut } = useAuth();
   const userId = session?.user?.id;
   const isManufacturer = profile?.role === "manufacturer";
-  const isDriver = profile?.role === "driver"
+  const isDriver = profile?.role === "driver";
   const [activeManufacturerTab, setActiveManufacturerTab] =
   useState<ManufacturerTab>("overview");
 
@@ -942,8 +942,7 @@ if (vehicleIds.length === 0) {
           </View>
   )}
           {activeManufacturerTab === "reports" && (
-
-                    <>
+  <View style={styles.dashboardSection}>
             <Text style={styles.sectionTitle}>
               Consumer complaints and reports
             </Text>
@@ -1259,10 +1258,10 @@ if (vehicleIds.length === 0) {
               ))
             )}
                     </View>
-          </>
+                </View>
 )}
-
  {activeManufacturerTab === "fleet" && (
+  <>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Register a vehicle</Text>
 
@@ -1386,7 +1385,8 @@ if (vehicleIds.length === 0) {
               </View>
             ))
           )}
-  )}
+  </>
+)}  
 
 {activeManufacturerTab === "deliveries" && (
           <View style={styles.card}>
