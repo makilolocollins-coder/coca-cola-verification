@@ -499,79 +499,122 @@ export default function DriverDashboard({
   );
 
   const renderVehicle = () => {
-    const currentVehicleTrip = activeTrip || assignedTrips[0] || null;
+  const currentVehicleTrip = activeTrip || assignedTrips[0] || null;
 
-    return (
-      <>
-        <Text style={styles.eyebrow}>FLEET INFORMATION</Text>
-        <Text style={styles.pageTitle}>My vehicle</Text>
-        <Text style={styles.pageSubtitle}>
-          Vehicle assignment information linked to your deliveries.
-        </Text>
+  const assignedVehicle = currentVehicleTrip
+    ? vehicles.find(
+        (vehicle) => vehicle.id === currentVehicleTrip.vehicle_id
+      )
+    : null;
 
-        {currentVehicleTrip ? (
-          <View style={styles.vehicleCard}>
-            <View style={styles.vehicleIllustration}>
-              <Ionicons
-                name="car-sport-outline"
-                size={54}
-                color={colors.gold}
-              />
-            </View>
-            <Text style={styles.vehicleEyebrow}>ASSIGNED VEHICLE</Text>
-            <Text style={styles.vehicleTitle}>Delivery vehicle</Text>
-            <Text style={styles.vehicleDescription}>
-              Your manufacturer has linked a vehicle to this delivery.
-            </Text>
+  return (
+    <>
+      <Text style={styles.eyebrow}>FLEET INFORMATION</Text>
+      <Text style={styles.pageTitle}>My vehicle</Text>
+      <Text style={styles.pageSubtitle}>
+        Vehicle assignment information linked to your deliveries.
+      </Text>
 
-            <View style={styles.vehicleInfoRow}>
-              <Text style={styles.vehicleInfoLabel}>Vehicle record</Text>
-              <Text style={styles.vehicleInfoValue}>
-                {currentVehicleTrip.vehicle_id.slice(0, 8).toUpperCase()}
-              </Text>
-            </View>
-            <View style={styles.vehicleInfoRow}>
-              <Text style={styles.vehicleInfoLabel}>Trip status</Text>
-              <Text style={styles.vehicleInfoValue}>
-                {formatStatus(currentVehicleTrip.trip_status)}
-              </Text>
-            </View>
-            <View style={styles.vehicleInfoRow}>
-              <Text style={styles.vehicleInfoLabel}>Assignment date</Text>
-              <Text style={styles.vehicleInfoValue}>
-                {formatDate(currentVehicleTrip.created_at)}
-              </Text>
-            </View>
+      {currentVehicleTrip ? (
+        <View style={styles.vehicleCard}>
+          <View style={styles.vehicleIllustration}>
+            <Ionicons
+              name="car-sport-outline"
+              size={54}
+              color={colors.gold}
+            />
           </View>
-        ) : (
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIcon}>
-              <Ionicons name="car-outline" size={25} color={colors.gold} />
-            </View>
-            <Text style={styles.emptyTitle}>No vehicle assigned</Text>
-            <Text style={styles.emptyDescription}>
-              Vehicle details will appear here when a delivery is assigned to
-              you.
+
+          <Text style={styles.vehicleEyebrow}>ASSIGNED VEHICLE</Text>
+
+          <Text style={styles.vehicleTitle}>
+            {assignedVehicle?.vehicle_name || "Delivery vehicle"}
+          </Text>
+
+          <Text style={styles.vehicleDescription}>
+            {assignedVehicle
+              ? "Vehicle details linked to your delivery assignment."
+              : "The vehicle record could not be found for this assignment."}
+          </Text>
+
+          <View style={styles.vehicleInfoRow}>
+            <Text style={styles.vehicleInfoLabel}>Registration number</Text>
+            <Text style={styles.vehicleInfoValue}>
+              {assignedVehicle?.registration_number || "Not available"}
             </Text>
           </View>
-        )}
 
-        <View style={styles.noticeCard}>
-          <Ionicons
-            name="information-circle-outline"
-            size={21}
-            color={colors.gold}
-          />
-          <Text style={styles.noticeText}>
-            Vehicle registration, inspection and maintenance information will
-            be displayed here once those details are available to your driver
-            account.
+          <View style={styles.vehicleInfoRow}>
+            <Text style={styles.vehicleInfoLabel}>Vehicle status</Text>
+            <Text style={styles.vehicleInfoValue}>
+              {assignedVehicle
+                ? assignedVehicle.active
+                  ? "Active"
+                  : "Inactive"
+                : "Unavailable"}
+            </Text>
+          </View>
+
+          <View style={styles.vehicleInfoRow}>
+            <Text style={styles.vehicleInfoLabel}>Tracking source</Text>
+            <Text style={styles.vehicleInfoValue}>
+              {assignedVehicle
+                ? assignedVehicle.tracking_source.replace(/_/g, " ")
+                : "Not available"}
+            </Text>
+          </View>
+
+          <View style={styles.vehicleInfoRow}>
+            <Text style={styles.vehicleInfoLabel}>External verification</Text>
+            <Text style={styles.vehicleInfoValue}>
+              {assignedVehicle?.verification_status
+                ? assignedVehicle.verification_status.replace(/_/g, " ")
+                : "Not checked"}
+            </Text>
+          </View>
+
+          <View style={styles.vehicleInfoRow}>
+            <Text style={styles.vehicleInfoLabel}>Trip status</Text>
+            <Text style={styles.vehicleInfoValue}>
+              {formatStatus(currentVehicleTrip.trip_status)}
+            </Text>
+          </View>
+
+          <View style={styles.vehicleInfoRow}>
+            <Text style={styles.vehicleInfoLabel}>Assignment date</Text>
+            <Text style={styles.vehicleInfoValue}>
+              {formatDate(currentVehicleTrip.created_at)}
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.emptyCard}>
+          <View style={styles.emptyIcon}>
+            <Ionicons name="car-outline" size={25} color={colors.gold} />
+          </View>
+          <Text style={styles.emptyTitle}>No vehicle assigned</Text>
+          <Text style={styles.emptyDescription}>
+            Vehicle details will appear here when a delivery is assigned to
+            you.
           </Text>
         </View>
-      </>
-    );
-  };
+      )}
 
+      <View style={styles.noticeCard}>
+        <Ionicons
+          name="information-circle-outline"
+          size={21}
+          color={colors.gold}
+        />
+        <Text style={styles.noticeText}>
+          Vehicle information is retrieved from your manufacturer's fleet
+          records. Contact your manufacturer if any details are missing or
+          incorrect.
+        </Text>
+      </View>
+    </>
+  );
+};
   const renderActivity = () => (
     <>
       <Text style={styles.eyebrow}>YOUR RECORD</Text>
