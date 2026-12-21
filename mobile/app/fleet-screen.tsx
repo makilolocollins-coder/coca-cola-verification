@@ -929,6 +929,7 @@ if (vehicleIds.length === 0) {
             )}
           </View>
   )}
+          {activeManufacturerTab === "reports" && (
 
           <View style={styles.dashboardSection}>
             <Text style={styles.sectionTitle}>
@@ -1246,7 +1247,7 @@ if (vehicleIds.length === 0) {
               ))
             )}
           </View>
-
+)}
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Register a vehicle</Text>
