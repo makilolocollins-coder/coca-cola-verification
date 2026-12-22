@@ -172,10 +172,11 @@ export default function AuthScreen() {
           email: cleanEmail,
           password,
           options: {
-            data: {
-              full_name: fullName.trim(),
-            },
-          },
+  emailRedirectTo: "verity://auth/callback",
+  data: {
+    full_name: fullName.trim(),
+  },
+},
         });
 
         if (error) throw error;
