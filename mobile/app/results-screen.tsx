@@ -56,6 +56,7 @@ export default function ResultsScreen({
   verificationMessage,
   onScanAgain,
   onVerify,
+  nextScanLabel = "Verify another product",
 }: ResultsScreenProps) {
   const result = verificationResult || null;
 
