@@ -102,15 +102,27 @@ type ProductAlert = {
 type TripAction = "in_progress" | "completed";
 
 type ManufacturerBrand = {
+  id: string;
   name: string | null;
   brandName: string | null;
 };
+
+
+
+function getManufacturerLogo(name: string | null | undefined) {
+  const key = (name || "").trim().toLowerCase();
+  return BRAND_LOGOS[key] || null;
+}
 
 const BRAND_LOGOS: Record<string, string> = {
   "coca-cola":
     "https://upload.wikimedia.org/wikipedia/commons/c/ce/Coca-Cola_logo.svg",
   dano:
     "https://images.seeklogo.com/logo-png/49/1/dano-milk-logo-png_seeklogo-492445.png",
+  milo:
+    "https://live.staticflickr.com/2878/9782396475_c0072df08d.jpg",
+  fanta:
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Fanta_logo_(2018).png",
   "golden penny":
     "https://cdn.brandfetch.io/idEudMyKF9/w/142/h/250/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1764816583310",
   "golden-penny":
@@ -120,12 +132,6 @@ const BRAND_LOGOS: Record<string, string> = {
   peak:
     "https://www.peakmilk.com.ng/wp-content/themes/peakmilk/assets/images/logo.png",
 };
-
-function getManufacturerLogo(name: string | null | undefined) {
-  const key = (name || "").trim().toLowerCase();
-  return BRAND_LOGOS[key] || null;
-}
-
 function formatDate(value: string | null | undefined) {
   if (!value) return "Date unavailable";
   const date = new Date(value);
@@ -182,6 +188,21 @@ function getBrandAliases(
 
   if (normalised.some((value) => value.includes("peak"))) {
     return ["Peak", "PEAK", "peak"];
+  }
+
+  if (normalised.some((value) => value.includes("milo"))) {
+    return ["Milo", "MILO", "milo"];
+  }
+
+  if (normalised.some((value) => value.includes("fanta"))) {
+    return ["Fanta", "FANTA", "fanta"];
+  }
+  if (normalised.some((value) => value.includes("milo"))) {
+   return ["Milo", "MILO", "milo"];
+  }
+
+  if (normalised.some((value) => value.includes("fanta"))) {
+    return ["Fanta", "FANTA", "fanta"];
   }
 
   return Array.from(new Set(values));
@@ -296,10 +317,10 @@ export default function FleetScreen() {
         }
 
         setManufacturerBrand({
-          name: manufacturer.name || null,
-          brandName: manufacturer.brand_name || null,
-        });
-
+  id: manufacturer.id,
+  name: manufacturer.name || null,
+  brandName: manufacturer.brand_name || null,
+});
         const aliases = getBrandAliases(
           manufacturer.name,
           manufacturer.brand_name
@@ -888,17 +909,18 @@ export default function FleetScreen() {
           <>
 
 
-                       {activeManufacturerTab === "overview" && userId ? (
-              <ManufacturerFleetDashboard
-                manufacturerName={manufacturerName}
-                logoUrl={manufacturerLogo}
-                manufacturerId={userId}
-                totalScans={scanStats.total}
-                simulationScans={scanStats.simulation}
-                liveScans={scanStats.live}
-                otherScans={scanStats.other}
-              />
-            ) : null}
+        {activeManufacturerTab === "overview" && manufacturerBrand?.id ? (
+  <ManufacturerFleetDashboard
+    manufacturerName={manufacturerName}
+    logoUrl={manufacturerLogo}
+    manufacturerId={manufacturerBrand.id}
+    evidence={evidence}
+    totalScans={scanStats.total}
+    simulationScans={scanStats.simulation}
+    liveScans={scanStats.live}
+    otherScans={scanStats.other}
+  />
+) : null}
 
             {activeManufacturerTab === "intelligence" && (
               <View style={styles.dashboardSection}>
