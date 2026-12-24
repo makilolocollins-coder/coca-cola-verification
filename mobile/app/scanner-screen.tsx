@@ -1,4 +1,3 @@
-
 import React, { useRef, useState } from "react";
 import {
   View,
@@ -22,6 +21,7 @@ import { C } from "./components";
 type ScannerScreenProps = {
   onScan: (code: string) => void;
   onCancel: () => void;
+  qrOnly: boolean;
 };
 
 const QR_MARKER = "__VERITY_QR__:";
@@ -37,11 +37,6 @@ const BARCODE_TYPES: BarcodeType[] = [
   "itf14",
 ];
 
-const CAMERA_SCAN_TYPES: BarcodeType[] = [
-  ...BARCODE_TYPES,
-  "qr",
-];
-
 type ImageScanResult = {
   data?: unknown;
   rawValue?: unknown;
@@ -52,6 +47,7 @@ type ImageScanResult = {
 export default function ScannerScreen({
   onScan,
   onCancel,
+  qrOnly,
 }: ScannerScreenProps) {
   const [permission, requestPermission] =
     useCameraPermissions();
@@ -64,8 +60,26 @@ export default function ScannerScreen({
 
   const scanLock = useRef(false);
 
-  // Always send exactly one VERITY QR marker.
-  // This handles raw UUIDs and already-prefixed QR images.
+  const getResultData = (
+    item: ImageScanResult
+  ): string => {
+    if (
+      typeof item.data === "string" &&
+      item.data.trim().length > 0
+    ) {
+      return item.data.trim();
+    }
+
+    if (
+      typeof item.rawValue === "string" &&
+      item.rawValue.trim().length > 0
+    ) {
+      return item.rawValue.trim();
+    }
+
+    return "";
+  };
+
   const submitCode = (
     data: string,
     type: BarcodeType
@@ -77,12 +91,29 @@ export default function ScannerScreen({
       return;
     }
 
+    // Enforce the current scanning stage.
+    if (qrOnly && type !== "qr") {
+      Alert.alert(
+        "QR code required",
+        "The product barcode has already been captured. Scan or upload the QR verification credential on this same product."
+      );
+      return;
+    }
+
+    if (!qrOnly && type === "qr") {
+      Alert.alert(
+        "Product barcode required",
+        "Scan or upload the product barcode first. QR credentials are accepted only after the barcode has been identified."
+      );
+      return;
+    }
+
     let result = cleaned;
 
     if (type === "qr") {
       let qrPayload = cleaned;
 
-      // Remove any existing duplicate VERITY markers.
+      // Remove duplicate VERITY prefixes.
       while (qrPayload.startsWith(QR_MARKER)) {
         qrPayload = qrPayload
           .slice(QR_MARKER.length)
@@ -109,31 +140,25 @@ export default function ScannerScreen({
   const handleCameraScan = (
     result: BarcodeScanningResult
   ) => {
-    if (!result || typeof result.data !== "string") {
+    if (
+      !result ||
+      typeof result.data !== "string"
+    ) {
+      return;
+    }
+
+    // CameraView is configured for only one code category
+    // at a time. This additional check prevents wrong-stage
+    // results from being accepted.
+    if (qrOnly && result.type !== "qr") {
+      return;
+    }
+
+    if (!qrOnly && result.type === "qr") {
       return;
     }
 
     submitCode(result.data, result.type);
-  };
-
-  const getResultData = (
-    item: ImageScanResult
-  ): string => {
-    if (
-      typeof item.data === "string" &&
-      item.data.trim().length > 0
-    ) {
-      return item.data.trim();
-    }
-
-    if (
-      typeof item.rawValue === "string" &&
-      item.rawValue.trim().length > 0
-    ) {
-      return item.rawValue.trim();
-    }
-
-    return "";
   };
 
   const uploadCodeImage = async () => {
@@ -148,12 +173,12 @@ export default function ScannerScreen({
       if (!permissionResult.granted) {
         Alert.alert(
           "Gallery permission needed",
-          "Allow VERITY to access your photos so you can upload a QR code or product barcode."
+          "Allow VERITY to access your photos so you can upload the required code image."
         );
         return;
       }
 
-      const result =
+      const pickerResult =
         await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ["images"],
           allowsEditing: false,
@@ -161,118 +186,81 @@ export default function ScannerScreen({
         });
 
       if (
-        result.canceled ||
-        !result.assets ||
-        !result.assets[0]?.uri
+        pickerResult.canceled ||
+        !pickerResult.assets ||
+        !pickerResult.assets[0]?.uri
       ) {
         return;
       }
 
       setProcessingImage(true);
 
-      const imageUri = result.assets[0].uri;
+      const imageUri = pickerResult.assets[0].uri;
 
-      let qrResults: ImageScanResult[] = [];
-      let barcodeResults: ImageScanResult[] = [];
+      // Only scan the code type allowed at this stage.
+      const allowedTypes: BarcodeType[] = qrOnly
+        ? ["qr"]
+        : BARCODE_TYPES;
 
-      let qrError = "";
-      let barcodeError = "";
+      let detectedResults: ImageScanResult[] = [];
 
-      // First pass: look specifically for a QR credential.
       try {
         const results = await scanFromURLAsync(
           imageUri,
-          ["qr"]
+          allowedTypes
         );
 
         if (Array.isArray(results)) {
-          qrResults = results as ImageScanResult[];
-        }
-      } catch (error) {
-        qrError =
-          error instanceof Error
-            ? error.message
-            : String(error);
-      }
-
-      const qrMatch = qrResults.find((item) => {
-        return getResultData(item).length > 0;
-      });
-
-      if (qrMatch) {
-        const qrData = getResultData(qrMatch);
-
-        submitCode(qrData, "qr");
-        return;
-      }
-
-      // Second pass: look for supported product barcodes.
-      try {
-        const results = await scanFromURLAsync(
-          imageUri,
-          BARCODE_TYPES
-        );
-
-        if (Array.isArray(results)) {
-          barcodeResults =
+          detectedResults =
             results as ImageScanResult[];
         }
       } catch (error) {
-        barcodeError =
+        const errorMessage =
           error instanceof Error
             ? error.message
             : String(error);
-      }
 
-      const barcodeMatch = barcodeResults.find(
-        (item) => getResultData(item).length > 0
-      );
-
-      if (barcodeMatch) {
-        const barcodeData = getResultData(barcodeMatch);
-
-        const barcodeType =
-          typeof barcodeMatch.type === "string" &&
-          BARCODE_TYPES.includes(
-            barcodeMatch.type as BarcodeType
-          )
-            ? (barcodeMatch.type as BarcodeType)
-            : "code128";
-
-        submitCode(barcodeData, barcodeType);
+        Alert.alert(
+          "Image scanning failed",
+          errorMessage
+        );
         return;
       }
 
-      const diagnostics = {
-        qrResultsCount: qrResults.length,
-        barcodeResultsCount: barcodeResults.length,
-        qrResults: qrResults.slice(0, 3),
-        barcodeResults: barcodeResults.slice(0, 3),
-        qrError,
-        barcodeError,
-      };
+      const codeMatch = detectedResults.find(
+        (item) => getResultData(item).length > 0
+      );
 
-      if (
-        qrResults.length > 0 ||
-        barcodeResults.length > 0
-      ) {
+      if (!codeMatch) {
         Alert.alert(
-          "Code data unavailable",
-          "The image scanner returned results, but none contained readable code data.\n\nDiagnostic details:\n" +
-            JSON.stringify(diagnostics, null, 2).slice(
-              0,
-              1800
-            )
+          qrOnly
+            ? "QR code required"
+            : "Product barcode required",
+          qrOnly
+            ? "This stage accepts only the QR verification credential on the product. A barcode image will not be accepted."
+            : "This stage accepts only the product barcode. A QR code image will not be accepted."
         );
-      } else {
-        Alert.alert(
-          "No readable code detected",
-          "VERITY could not detect a QR code or supported barcode in this image.\n\nTry selecting the original PNG image rather than a screenshot.\n\n" +
-            (qrError || barcodeError
-              ? `Scanner error: ${qrError || barcodeError}`
-              : "Both QR and barcode detection returned no results.")
-        );
+        return;
       }
+
+      const codeData = getResultData(codeMatch);
+
+      let detectedType: BarcodeType;
+
+      if (qrOnly) {
+        detectedType = "qr";
+      } else if (
+        typeof codeMatch.type === "string" &&
+        BARCODE_TYPES.includes(
+          codeMatch.type as BarcodeType
+        )
+      ) {
+        detectedType = codeMatch.type as BarcodeType;
+      } else {
+        detectedType = "code128";
+      }
+
+      submitCode(codeData, detectedType);
     } catch (error) {
       const errorMessage =
         error instanceof Error
@@ -319,9 +307,9 @@ export default function ScannerScreen({
         </Text>
 
         <Text style={styles.text}>
-          Allow camera access to scan product barcodes
-          and QR verification credentials. You can also
-          select either code from your gallery.
+          {qrOnly
+            ? "Allow camera access to scan the individual QR verification credential. You can also upload a QR image from your gallery."
+            : "Allow camera access to scan the product barcode. You can also upload a barcode image from your gallery."}
         </Text>
 
         <TouchableOpacity
@@ -341,13 +329,7 @@ export default function ScannerScreen({
         </TouchableOpacity>
 
         <TouchableOpacity
-                     <Text style={styles.secondaryButtonText}>
-            {processingImage
-              ? "Reading image..."
-              : qrOnly
-                ? "Upload QR code image"
-                : "Upload product barcode image"}
-          </Text>
+          style={styles.secondaryButton}
           onPress={uploadCodeImage}
           disabled={processingImage}
           activeOpacity={0.85}
@@ -365,7 +347,9 @@ export default function ScannerScreen({
           <Text style={styles.secondaryButtonText}>
             {processingImage
               ? "Reading image..."
-              : "Upload barcode or QR image"}
+              : qrOnly
+                ? "Upload QR code image"
+                : "Upload product barcode image"}
           </Text>
         </TouchableOpacity>
 
@@ -383,7 +367,7 @@ export default function ScannerScreen({
       <CameraView
         style={StyleSheet.absoluteFillObject}
         facing="back"
-          barcodeScannerSettings={{
+        barcodeScannerSettings={{
           barcodeTypes: qrOnly
             ? ["qr"]
             : BARCODE_TYPES,
@@ -407,20 +391,16 @@ export default function ScannerScreen({
         </TouchableOpacity>
 
         <View style={styles.heading}>
-                    <Text style={styles.headingTitle}>
-            Scan a product
+          <Text style={styles.headingTitle}>
+            {qrOnly
+              ? "Scan product QR"
+              : "Scan product barcode"}
           </Text>
 
           <Text style={styles.instruction}>
             {qrOnly
-              ? "Scan or upload the QR verification credential on this same product. Barcodes are not accepted at this stage."
-              : "Scan or upload the product barcode. QR codes are not accepted at this stage."}
-          </Text>
-
-          <Text style={styles.instruction}>
-            Scan the product barcode or its QR
-            verification credential using your camera.
-            You can also upload an image.
+              ? "The product barcode has been captured. Now scan or upload the QR verification credential on this same product. Barcodes are not accepted at this stage."
+              : "Scan or upload the product barcode to identify the product. QR codes are not accepted at this stage."}
           </Text>
         </View>
 
@@ -461,11 +441,15 @@ export default function ScannerScreen({
               <Text style={styles.uploadTitle}>
                 {processingImage
                   ? "Reading image..."
-                  : "Upload barcode or QR image"}
+                  : qrOnly
+                    ? "Upload QR code image"
+                    : "Upload product barcode image"}
               </Text>
 
               <Text style={styles.uploadSubtitle}>
-                Select a code image from your phone gallery
+                {qrOnly
+                  ? "Select the QR credential from your gallery"
+                  : "Select the product barcode from your gallery"}
               </Text>
             </View>
 
@@ -477,10 +461,11 @@ export default function ScannerScreen({
           </TouchableOpacity>
 
           <Text style={styles.footerText}>
-            Product barcodes identify products. QR
-            credentials are checked against the VERITY
-            registry. Uploading an image does not bypass
-            location or verification requirements.
+            Product barcodes identify catalogue products.
+            QR credentials are checked against the matching
+            product record and individual bottle registry.
+            Uploading an image does not bypass location or
+            verification requirements.
           </Text>
         </View>
       </View>
@@ -515,6 +500,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginBottom: 10,
     letterSpacing: -0.5,
+    textAlign: "center",
   },
 
   instruction: {
