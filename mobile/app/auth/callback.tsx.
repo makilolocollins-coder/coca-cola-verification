@@ -1,0 +1,67 @@
+
+import React from "react";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useTheme } from "../../theme-context";
+
+export default function AuthCallbackScreen() {
+  const { colors } = useTheme();
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.logo, { backgroundColor: colors.navy }]}>
+        <Text style={[styles.logoText, { color: colors.goldLight }]}>V</Text>
+      </View>
+
+      <Text style={[styles.brand, { color: colors.text }]}>VERITY</Text>
+
+      <Text style={[styles.message, { color: colors.muted }]}>
+        Securing your account...
+      </Text>
+
+      <ActivityIndicator
+        size="large"
+        color={colors.gold}
+        style={styles.indicator}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  logo: {
+    width: 66,
+    height: 66,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  logoText: {
+    fontSize: 37,
+    fontWeight: "700",
+    fontFamily: "Georgia",
+  },
+  brand: {
+    fontSize: 27,
+    fontWeight: "800",
+    letterSpacing: 4,
+  },
+  message: {
+    fontSize: 13,
+    marginTop: 18,
+  },
+  indicator: {
+    marginTop: 22,
+  },
+});
