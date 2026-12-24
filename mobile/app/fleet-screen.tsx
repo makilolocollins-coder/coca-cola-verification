@@ -342,13 +342,7 @@ export default function FleetScreen() {
             .order("scanned_at", { ascending: false })
             .limit(100),
 
-          supabase
-            .from("scan_evidence")
-            .select(
-              "id, barcode, photo_path, latitude, longitude, gps_accuracy, location_label, captured_at, created_at"
-            )
-            .order("created_at", { ascending: false })
-            .limit(200),
+          
 
           supabase
             .from("consumer_product_reports")
