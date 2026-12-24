@@ -711,6 +711,11 @@ export default function Screens({
           loading={loading || verifying}
           message={message}
           verificationResult={verificationResult}
+                    nextScanLabel={
+            barcode && !qrToken
+              ? "Scan product QR credential"
+              : "Verify another product"
+          }
           verificationMessage={verificationMessage}
                onScanAgain={() => {
             if (barcode && !qrToken) {
