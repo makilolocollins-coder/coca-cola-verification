@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -379,7 +378,7 @@ export default function Screens({
       return;
     }
 
-    // PRODUCT BARCODE
+    // DO NOT ACCEPT A SECOND BARCODE DURING THE QR STAGE
     if (barcode) {
       setScannerOpen(false);
       setMessage(
@@ -388,31 +387,58 @@ export default function Screens({
       return;
     }
 
-    void lookupProduct(scannedValue);
-
-    
-    // NORMAL BARCODE
+    // ACCEPT ONE PRODUCT BARCODE ONLY
     void lookupProduct(scannedValue);
   };
 
-  // STEP 5: RETRIEVE GENERAL PRODUCT INFORMATION
+  // STEP 5: CHECK VERITY CATALOGUE FIRST
   // OpenFoodFacts is informational only.
-  // It does not prove product authenticity.
+  // It cannot establish VERITY registration or authenticity.
   const lookupProduct = async (code: string) => {
     const cleanCode = code.trim();
 
     if (!cleanCode || loading || verifying) return;
 
     setBarcode(cleanCode);
+    setQrToken("");
     setVerificationResult(null);
     setVerificationMessage("");
     setScannerOpen(false);
 
     setLoading(true);
     setProduct(null);
-    setMessage("");
+    setMessage("Checking the VERITY product catalogue...");
 
     try {
+      const { data: registeredProduct, error: catalogueError } =
+        await supabase
+          .from("verity_product_catalog")
+          .select("id,brand,product_name,packaging,barcode")
+          .eq("barcode", cleanCode)
+          .maybeSingle();
+
+      if (catalogueError) {
+        throw catalogueError;
+      }
+
+      if (registeredProduct) {
+        setProduct({
+          product_name: registeredProduct.product_name || "",
+          brands: registeredProduct.brand || "",
+          quantity: registeredProduct.packaging || "",
+          categories: "VERITY registered product",
+        });
+
+        setMessage(
+          "Product found in the VERITY catalogue. Now scan the QR credential on this same product. VERITY will check that the QR belongs to this exact catalogue product."
+        );
+
+        return;
+      }
+
+      // Public product data is only a fallback.
+      // A product missing from VERITY's catalogue cannot
+      // receive a registered authenticity result.
       const fields = [
         "code",
         "product_name",
@@ -436,26 +462,24 @@ export default function Screens({
         }
       );
 
-      if (!response.ok) {
-        throw new Error("Product lookup failed.");
+      if (response.ok) {
+        const result = await response.json();
+
+        if (result.status === 1 && result.product) {
+          setProduct(result.product);
+        }
       }
 
-      const result = await response.json();
-
-      if (result.status === 1 && result.product) {
-        setProduct(result.product);
-
-        setMessage(
-          "Product information found. Review the name, brand and classification against the packaging. Next, scan the individual bottle QR code."
-        );
-      } else {
-        setMessage(
-          "No matching public product record was found. You can still scan the QR credential to check the VERITY registry."
-        );
-      }
-    } catch {
       setMessage(
-        "Could not retrieve public product information. You can still scan the QR credential to check the VERITY registry."
+        "This barcode is not registered in the VERITY product catalogue. Public product information, if available, is informational only. VERITY cannot classify this product as registered."
+      );
+    } catch (error) {
+      console.error("VERITY barcode lookup failed:", error);
+
+      setMessage(
+        error instanceof Error
+          ? `Product catalogue lookup failed: ${error.message}`
+          : "The VERITY product catalogue could not be checked. Please try again."
       );
     } finally {
       setLoading(false);
@@ -555,7 +579,7 @@ export default function Screens({
 
     if (!qrToken) {
       setMessage(
-        "Product identified. Scan the QR credential on the individual bottle to continue."
+        "Product identified. Scan the QR credential on the individual product to continue."
       );
 
       openScanner();
@@ -611,8 +635,6 @@ export default function Screens({
     </View>
   );
 
-
-
   // OPEN HISTORY RECORD
   const openHistoryRecord = (recordId: string) => {
     const record = historyRecords.find(
@@ -630,7 +652,8 @@ export default function Screens({
     setSelectedHistoryRecord(record);
   };
 
-  if (selectedHistoryRecord) {
+
+if (selectedHistoryRecord) {
     return (
       <HistoryDetailScreen
         record={selectedHistoryRecord}
@@ -647,7 +670,7 @@ export default function Screens({
   // CAMERA SCREEN
   if (screen === "Verify" && scannerOpen) {
     return (
-        <ScannerScreen
+      <ScannerScreen
         onScan={handleScan}
         onCancel={() => setScannerOpen(false)}
         qrOnly={Boolean(barcode)}
@@ -696,14 +719,11 @@ export default function Screens({
               size="large"
               color={colors.gold}
             />
-
             <Text style={styles.description}>
               Retrieving product information...
             </Text>
           </View>
         ) : null}
-
-      
 
         <ResultsScreen
           product={resultProduct}
@@ -711,13 +731,13 @@ export default function Screens({
           loading={loading || verifying}
           message={message}
           verificationResult={verificationResult}
-                    nextScanLabel={
+          nextScanLabel={
             barcode && !qrToken
               ? "Scan product QR credential"
               : "Verify another product"
           }
           verificationMessage={verificationMessage}
-               onScanAgain={() => {
+          onScanAgain={() => {
             if (barcode && !qrToken) {
               openScanner();
               return;
@@ -725,7 +745,7 @@ export default function Screens({
 
             startNewScan();
           }}
-          onVerify={handleVerify}   
+          onVerify={handleVerify}
         />
       </ScrollView>
     );
@@ -775,7 +795,6 @@ export default function Screens({
                 size="large"
                 color={colors.gold}
               />
-
               <Text style={styles.description}>
                 Detecting your location...
               </Text>
@@ -851,7 +870,6 @@ export default function Screens({
                     size={38}
                     color={colors.gold}
                   />
-
                   <Text style={styles.photoPlaceholderText}>
                     No surroundings photograph captured yet.
                   </Text>
@@ -1122,7 +1140,6 @@ export default function Screens({
               size="large"
               color={colors.gold}
             />
-
             <Text style={styles.description}>
               Loading registered products...
             </Text>
@@ -1225,9 +1242,6 @@ export default function Screens({
             size={35}
             color={colors.gold}
           />
-
-
-
 
           <Text style={styles.cardTitle}>
             Verify an individual product
@@ -1732,6 +1746,3 @@ const createStyles = (colors: ReturnType<typeof useTheme>["colors"]) => StyleShe
     marginBottom: 16,
   },
 });
-
-          
-          
