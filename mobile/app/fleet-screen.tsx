@@ -331,7 +331,7 @@ export default function FleetScreen() {
             .select(
               "id, registration_number, vehicle_name, tracking_source, active, verification_provider, verification_status, verification_environment, verification_response_code, verified_at"
             )
-            .eq("manufacturer_id", userId)
+            .eq("manufacturer_id", manufacturer.id)
             .order("created_at", { ascending: false }),
 
           supabase
