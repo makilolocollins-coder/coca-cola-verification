@@ -1,5 +1,4 @@
-
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Image,
   StyleSheet,
@@ -7,19 +6,34 @@ import {
   View,
 } from "react-native";
 
+import {
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+} from "@maplibre/maplibre-react-native";
+
 import { useTheme } from "../theme-context";
 import ManufacturerLiveMap from "./manufacturer-live-map";
-
+type ScanEvidence = {
+  id: string;
+  barcode: string;
+  latitude: number;
+  longitude: number;
+  gps_accuracy: number | null;
+  location_label: string | null;
+  captured_at: string;
+};
 type Props = {
   manufacturerName: string;
   logoUrl: string | null;
   manufacturerId: string;
+  evidence: ScanEvidence[];
   totalScans: number;
   simulationScans: number;
   liveScans: number;
   otherScans: number;
 };
-
 function ScanMetric({
   value,
   label,
@@ -45,6 +59,7 @@ export default function ManufacturerFleetDashboard({
   manufacturerName,
   logoUrl,
   manufacturerId,
+  evidence,
   totalScans,
   simulationScans,
   liveScans,
@@ -54,6 +69,36 @@ export default function ManufacturerFleetDashboard({
   const styles = createStyles(colors);
 
   const [logoFailed, setLogoFailed] = useState(false);
+    const validEvidence = useMemo(
+    () =>
+      evidence.filter(
+        (item) =>
+          Number.isFinite(item.latitude) &&
+          Number.isFinite(item.longitude)
+      ),
+    [evidence]
+  );
+
+  const evidenceGeoJSON = useMemo(
+    () => ({
+      type: "FeatureCollection" as const,
+      features: validEvidence.map((item) => ({
+        type: "Feature" as const,
+        properties: {
+          evidence_id: item.id,
+          barcode: item.barcode,
+          place: item.location_label || "Location not available",
+        },
+        geometry: {
+          type: "Point" as const,
+          coordinates: [item.longitude, item.latitude],
+        },
+      })),
+    }),
+    [validEvidence]
+  );
+
+  const firstEvidence = validEvidence[0];
 
   return (
     <View style={styles.container}>
@@ -99,6 +144,95 @@ export default function ManufacturerFleetDashboard({
 
       {/* Main live fleet command */}
       <ManufacturerLiveMap manufacturerId={manufacturerId} />
+            {/* Consumer scan locations, separate from vehicle tracking */}
+      <View style={styles.locationSection}>
+        <Text style={styles.locationEyebrow}>
+          VERITY / CONSUMER LOCATION INTELLIGENCE
+        </Text>
+
+        <Text style={styles.locationTitle}>
+          Product scan locations
+        </Text>
+
+        <Text style={styles.locationDescription}>
+          Geographic locations recorded when consumers submitted
+          product verification evidence.
+        </Text>
+
+        {validEvidence.length > 0 ? (
+          <>
+            <View style={styles.locationMap}>
+              <Map
+                style={styles.map}
+                mapStyle="https://tiles.openfreemap.org/styles/liberty"
+              >
+                <Camera
+                  initialViewState={{
+                    center: firstEvidence
+                      ? [
+                          firstEvidence.longitude,
+                          firstEvidence.latitude,
+                        ]
+                      : [8, 9],
+                    zoom: firstEvidence ? 11 : 5,
+                  }}
+                />
+
+                <GeoJSONSource
+                  id="verity-consumer-scan-locations"
+                  data={evidenceGeoJSON}
+                >
+                  <Layer
+                    id="verity-consumer-scan-markers"
+                    type="circle"
+                    paint={{
+                      "circle-radius": 8,
+                      "circle-color": colors.gold,
+                      "circle-stroke-color": "#FFFFFF",
+                      "circle-stroke-width": 2,
+                    }}
+                  />
+                </GeoJSONSource>
+              </Map>
+            </View>
+
+            <Text style={styles.locationCount}>
+              {validEvidence.length} recorded scan location
+              {validEvidence.length === 1 ? "" : "s"}
+            </Text>
+
+            {validEvidence.slice(0, 20).map((item) => (
+              <View key={item.id} style={styles.locationRecord}>
+                <Text style={styles.locationPlace}>
+                  {item.location_label?.trim() ||
+                    `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`}
+                </Text>
+
+                <Text style={styles.locationMeta}>
+                  Barcode: {item.barcode}
+                </Text>
+
+                <Text style={styles.locationMeta}>
+                  {new Date(item.captured_at).toLocaleString()}
+                </Text>
+
+                <Text style={styles.locationMeta}>
+                  GPS accuracy:{" "}
+                  {item.gps_accuracy != null
+                    ? `±${Math.round(item.gps_accuracy)} m`
+                    : "Not available"}
+                </Text>
+              </View>
+            ))}
+          </>
+        ) : (
+          <View style={styles.emptyLocation}>
+            <Text style={styles.emptyLocationText}>
+              No consumer scan locations are available yet.
+            </Text>
+          </View>
+        )}
+      </View>
 
       {/* Product intelligence kept below the fleet map */}
       <View style={styles.analyticsSection}>
@@ -263,7 +397,90 @@ function createStyles(
       fontWeight: "900",
       letterSpacing: 0.6,
     },
+    locationSection: {
+      marginTop: 20,
+      padding: 15,
+      borderRadius: 16,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
+    locationEyebrow: {
+      color: colors.gold,
+      fontSize: 8,
+      fontWeight: "900",
+      letterSpacing: 1,
+      marginBottom: 5,
+    },
+
+    locationTitle: {
+      color: colors.text,
+      fontSize: 17,
+      fontWeight: "900",
+    },
+
+    locationDescription: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 15,
+      marginTop: 7,
+      marginBottom: 12,
+    },
+
+    locationMap: {
+      width: "100%",
+      height: 230,
+      overflow: "hidden",
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+
+    map: {
+      flex: 1,
+    },
+
+    locationCount: {
+      color: colors.gold,
+      fontSize: 10,
+      fontWeight: "900",
+      marginTop: 12,
+      marginBottom: 7,
+    },
+
+    locationRecord: {
+      paddingVertical: 11,
+      paddingHorizontal: 10,
+      marginTop: 7,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+
+    locationPlace: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "900",
+      marginBottom: 5,
+    },
+
+    locationMeta: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 16,
+    },
+
+    emptyLocation: {
+      padding: 18,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+    },
+
+    emptyLocationText: {
+      color: colors.muted,
+      fontSize: 11,
+    },
     analyticsSection: {
       marginTop: 22,
       padding: 15,
