@@ -372,7 +372,6 @@ export default function FleetScreen() {
 
         if (vehicleResult.error) throw vehicleResult.error;
         if (scanResult.error) throw scanResult.error;
-        if (evidenceResult.error) throw evidenceResult.error;
         if (reportResult.error) throw reportResult.error;
         if (alertResult.error) throw alertResult.error;
 
@@ -390,15 +389,21 @@ export default function FleetScreen() {
 
         if (productsError) throw productsError;
 
-        const brandBarcodes = new Set(
-          (registeredProducts || [])
-            .map((item) => item.barcode)
-            .filter(Boolean)
-        );
+        const brandBarcodeList = Array.from(brandBarcodes);
 
-        const brandEvidence = (evidenceResult.data || []).filter((item) =>
-          brandBarcodes.has(item.barcode)
-        );
+const { data: brandEvidence, error: brandEvidenceError } =
+  brandBarcodeList.length > 0
+    ? await supabase
+        .from("scan_evidence")
+        .select(
+          "id, barcode, photo_path, latitude, longitude, gps_accuracy, location_label, captured_at, created_at"
+        )
+        .in("barcode", brandBarcodeList)
+        .order("created_at", { ascending: false })
+        .limit(1000)
+    : { data: [], error: null };
+
+if (brandEvidenceError) throw brandEvidenceError;
 
         const evidenceWithPhotos = await Promise.all(
           brandEvidence.map(async (record) => {
