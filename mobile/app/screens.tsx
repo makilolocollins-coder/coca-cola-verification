@@ -367,18 +367,30 @@ export default function Screens({
 
       if (!barcode) {
         setMessage(
-          "Scan the product barcode first. Then scan its QR credential."
+          "A product barcode must be captured first. Scan the barcode before scanning the QR credential."
         );
         return;
       }
 
       setQrToken(capturedQr);
-      setMessage("QR captured. Checking the VERITY registry...");
+      setMessage("QR captured. Checking the product-to-QR match...");
 
       void submitVerification(capturedQr);
       return;
     }
 
+    // PRODUCT BARCODE
+    if (barcode) {
+      setScannerOpen(false);
+      setMessage(
+        "The product barcode is already captured. Scan or upload the QR credential instead."
+      );
+      return;
+    }
+
+    void lookupProduct(scannedValue);
+
+    
     // NORMAL BARCODE
     void lookupProduct(scannedValue);
   };
@@ -392,7 +404,6 @@ export default function Screens({
     if (!cleanCode || loading || verifying) return;
 
     setBarcode(cleanCode);
-    setQrToken("");
     setVerificationResult(null);
     setVerificationMessage("");
     setScannerOpen(false);
@@ -636,9 +647,10 @@ export default function Screens({
   // CAMERA SCREEN
   if (screen === "Verify" && scannerOpen) {
     return (
-      <ScannerScreen
+        <ScannerScreen
         onScan={handleScan}
         onCancel={() => setScannerOpen(false)}
+        qrOnly={Boolean(barcode)}
       />
     );
   }
@@ -700,8 +712,15 @@ export default function Screens({
           message={message}
           verificationResult={verificationResult}
           verificationMessage={verificationMessage}
-          onScanAgain={startNewScan}
-          onVerify={handleVerify}
+               onScanAgain={() => {
+            if (barcode && !qrToken) {
+              openScanner();
+              return;
+            }
+
+            startNewScan();
+          }}
+          onVerify={handleVerify}   
         />
       </ScrollView>
     );
