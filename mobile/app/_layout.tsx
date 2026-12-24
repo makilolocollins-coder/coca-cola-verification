@@ -109,8 +109,21 @@ function RootLayoutContent() {
       }
     };
 
+  const isConfirmationLink = (url: string) => {
+  const normalizedUrl = url.toLowerCase();
+
+  const hasAuthParameters =
+    /[?&#](code|token_hash|access_token|refresh_token|error|error_description)=/i.test(
+      url
+    );
+
+  return (
+    normalizedUrl.includes("auth/callback") ||
+    (normalizedUrl.startsWith("verity:") && hasAuthParameters)
+  );
+};
     const handleConfirmationLink = async (url: string) => {
-      if (!url.includes("auth/callback")) return;
+      if (!isConfirmationLink(url)) return;
 
       if (mounted) {
         setConfirmation("processing");
@@ -222,13 +235,14 @@ function RootLayoutContent() {
       }
     };
 
-    const handleIncomingLink = (url: string) => {
-      if (url.includes("reset-password")) {
-        void handleRecoveryLink(url);
-      } else if (url.includes("auth/callback")) {
-        void handleConfirmationLink(url);
-      }
-    };
+
+  const handleIncomingLink = (url: string) => {
+  if (url.includes("reset-password")) {
+    void handleRecoveryLink(url);
+  } else if (isConfirmationLink(url)) {
+    void handleConfirmationLink(url);
+  }
+};
 
     const linkingSubscription = Linking.addEventListener(
       "url",
