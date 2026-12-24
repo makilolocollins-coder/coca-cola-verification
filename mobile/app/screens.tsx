@@ -295,7 +295,15 @@ export default function Screens({
     if (!locationPhoto) {
       Alert.alert(
         "Photograph required",
-        "Please photograph your surroundings before proceeding to product scanning."
+        "Please photograph your surroundings before proceeding."
+      );
+      return;
+    }
+
+    if (!locationLabel.trim()) {
+      Alert.alert(
+        "Exact place required",
+        "Please enter the name or address of the shop, market, street, supermarket or landmark where you took the photograph."
       );
       return;
     }
@@ -304,6 +312,7 @@ export default function Screens({
     setLocationError("");
     setScannerOpen(true);
   };
+
 
   const openScanner = () => {
     if (!scanLocation || !locationConfirmed || !locationPhoto) {
@@ -495,9 +504,16 @@ export default function Screens({
       return;
     }
 
-    if (!scanLocation || !locationConfirmed) {
+        if (!locationPhoto) {
       setVerificationMessage(
-        "Your scan location has not been confirmed."
+        "A photograph of the surroundings is required before verification."
+      );
+      return;
+    }
+
+    if (!locationLabel.trim()) {
+      setVerificationMessage(
+        "Please enter the exact place where you took the surroundings photograph."
       );
       return;
     }
@@ -518,12 +534,11 @@ export default function Screens({
     try {
       let evidencePath = photoEvidencePath;
 
-      if (!evidencePath) {
-        evidencePath = await saveScanEvidence(
+          evidencePath = await saveScanEvidence(
           locationPhoto,
           barcode.trim(),
           scanLocation,
-          locationLabel.trim() || scanLocation.locationText
+          locationLabel.trim()
         );
 
         setPhotoEvidencePath(evidencePath);
@@ -910,7 +925,10 @@ if (selectedHistoryRecord) {
 
                   <TextInput
                     value={locationLabel}
-                    onChangeText={setLocationLabel}
+                    onChangeText={(value) => {
+                      setLocationLabel(value);
+                      setPhotoEvidencePath(null);
+                    }}
                     placeholder="e.g. Shop 12, Eku Market, Delta State"
                     placeholderTextColor={colors.muted}
                     style={styles.locationInput}
@@ -925,12 +943,18 @@ if (selectedHistoryRecord) {
 
           {scanLocation ? (
             <TouchableOpacity
-              style={[
+                    style={[
                 styles.primaryButton,
-                !locationPhoto && { opacity: 0.45 },
+                (!locationPhoto || !locationLabel.trim()) && {
+                  opacity: 0.45,
+                },
               ]}
               onPress={confirmLocationAndScan}
-              disabled={!locationPhoto || photoLoading}
+              disabled={
+                !locationPhoto ||
+                !locationLabel.trim() ||
+                photoLoading
+              }
             >
               <Text style={styles.primaryButtonText}>
                 Confirm location & continue
