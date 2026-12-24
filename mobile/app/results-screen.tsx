@@ -23,6 +23,7 @@ export type ProductInfo = {
 type ResultsScreenProps = {
   product: ProductInfo | null;
   barcode: string;
+  nextScanLabel?: string;
   loading: boolean;
   message: string;
   verificationResult?: VerificationResponse | null;
@@ -368,8 +369,8 @@ export default function ResultsScreen({
               color={C.navy}
             />
 
-            <Text style={styles.primaryButtonText}>
-              Verify another product
+           <Text style={styles.primaryButtonText}>
+              {nextScanLabel}
             </Text>
           </TouchableOpacity>
         </>
