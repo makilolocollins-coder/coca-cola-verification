@@ -322,7 +322,6 @@ export default function FleetScreen() {
         const [
           vehicleResult,
           scanResult,
-          evidenceResult,
           reportResult,
           alertResult,
         ] = await Promise.all([
