@@ -523,7 +523,7 @@ export default function Screens({
           locationPhoto,
           barcode.trim(),
           scanLocation,
-          locationLabel
+          locationLabel.trim() || scanLocation.locationText
         );
 
         setPhotoEvidencePath(evidencePath);
