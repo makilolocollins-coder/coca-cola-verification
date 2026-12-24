@@ -341,7 +341,13 @@ export default function ScannerScreen({
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.secondaryButton}
+                     <Text style={styles.secondaryButtonText}>
+            {processingImage
+              ? "Reading image..."
+              : qrOnly
+                ? "Upload QR code image"
+                : "Upload product barcode image"}
+          </Text>
           onPress={uploadCodeImage}
           disabled={processingImage}
           activeOpacity={0.85}
@@ -377,8 +383,10 @@ export default function ScannerScreen({
       <CameraView
         style={StyleSheet.absoluteFillObject}
         facing="back"
-        barcodeScannerSettings={{
-          barcodeTypes: CAMERA_SCAN_TYPES,
+          barcodeScannerSettings={{
+          barcodeTypes: qrOnly
+            ? ["qr"]
+            : BARCODE_TYPES,
         }}
         onBarcodeScanned={
           hasScanned ? undefined : handleCameraScan
@@ -399,8 +407,14 @@ export default function ScannerScreen({
         </TouchableOpacity>
 
         <View style={styles.heading}>
-          <Text style={styles.headingTitle}>
+                    <Text style={styles.headingTitle}>
             Scan a product
+          </Text>
+
+          <Text style={styles.instruction}>
+            {qrOnly
+              ? "Scan or upload the QR verification credential on this same product. Barcodes are not accepted at this stage."
+              : "Scan or upload the product barcode. QR codes are not accepted at this stage."}
           </Text>
 
           <Text style={styles.instruction}>
