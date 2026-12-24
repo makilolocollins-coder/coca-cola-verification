@@ -24,6 +24,8 @@ const MANUFACTURER_EMAILS: Record<string, string> = {
   goldenpenny: "golden-penny@verity.test",
   indomie: "indomie@verity.test",
   peak: "peak@verity.test",
+  milo: "milo@verity.test",
+  fanta: "fanta@verity.test",
 };
 
 function getManufacturerEmail(brandName: string): string | null {
@@ -111,7 +113,7 @@ export default function AuthScreen() {
       if (!manufacturerEmail) {
         Alert.alert(
           "Brand not recognised",
-          "Enter Coca-Cola, DANO, Golden Penny, Indomie or Peak."
+          "Enter Coca-Cola, DANO, Golden Penny, Indomie, Peak, Milo or Fanta."
         );
         return;
       }
