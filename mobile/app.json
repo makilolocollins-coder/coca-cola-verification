@@ -3,7 +3,7 @@
     "name": "VERITY",
     "slug": "verity-food-authentication",
     "version": "1.0.0",
-    "icon": "./assets/images/verity-icon.png",
+    "icon": "./assets/verity-icon.png",
     "newArchEnabled": true,
     "scheme": "verity",
     "orientation": "portrait",
@@ -20,7 +20,7 @@
       "package": "com.darkmoor.verity",
       "versionCode": 2,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/verity-icon.png",
+        "foregroundImage": "./assets/verity-icon.png",
         "backgroundColor": "#101B2D"
       }
     },
