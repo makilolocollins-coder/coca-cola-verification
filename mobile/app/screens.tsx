@@ -532,9 +532,10 @@ export default function Screens({
     setVerificationResult(null);
 
     try {
-      let evidencePath = photoEvidencePath;
+            let evidencePath = photoEvidencePath;
 
-          evidencePath = await saveScanEvidence(
+      if (!evidencePath) {
+        evidencePath = await saveScanEvidence(
           locationPhoto,
           barcode.trim(),
           scanLocation,
@@ -543,7 +544,6 @@ export default function Screens({
 
         setPhotoEvidencePath(evidencePath);
       }
-
       const result = await verifyBottle({
         qr_token: token.trim(),
         barcode: barcode.trim(),
