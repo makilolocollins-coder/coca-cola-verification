@@ -191,13 +191,6 @@ function getBrandAliases(
   }
 
   if (normalised.some((value) => value.includes("milo"))) {
-    return ["Milo", "MILO", "milo"];
-  }
-
-  if (normalised.some((value) => value.includes("fanta"))) {
-    return ["Fanta", "FANTA", "fanta"];
-  }
-  if (normalised.some((value) => value.includes("milo"))) {
    return ["Milo", "MILO", "milo"];
   }
 
