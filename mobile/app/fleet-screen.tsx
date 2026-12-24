@@ -387,7 +387,11 @@ export default function FleetScreen() {
             .limit(10000);
 
         if (productsError) throw productsError;
-
+const brandBarcodes = new Set(
+  (registeredProducts || [])
+    .map((item) => item.barcode)
+    .filter(Boolean)
+);
         const brandBarcodeList = Array.from(brandBarcodes);
 
 const { data: brandEvidence, error: brandEvidenceError } =
