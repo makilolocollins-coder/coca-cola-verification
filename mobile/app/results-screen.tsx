@@ -65,23 +65,42 @@ export default function ResultsScreen({
   ).trim().toUpperCase();
 
   // The Edge Function returns REGISTERED on a successful match.
+  
   const isVerified =
     rawStatus === "VERIFIED" ||
     rawStatus === "REGISTERED";
 
+  const isMismatch = rawStatus === "MISMATCH";
+
+  const isUnregistered =
+    rawStatus === "UNREGISTERED" ||
+    rawStatus === "NOT_REGISTERED" ||
+    rawStatus === "NOT_FOUND" ||
+    rawStatus === "INVALID_QR";
+
   const isSuspicious =
     rawStatus === "SUSPICIOUS";
 
+
+
+  
   const statusColor = isVerified
     ? C.blue
-    : isSuspicious
+    : isSuspicious || isMismatch
       ? C.amber
       : C.grey;
 
-  const statusLabel = rawStatus
-    ? rawStatus.replace(/[_-]+/g, " ")
-    : "NOT AVAILABLE";
+  const statusLabel = isVerified
+    ? "REGISTERED"
+    : isUnregistered
+      ? "UNREGISTERED"
+      : isMismatch
+        ? "MISMATCH"
+        : rawStatus
+          ? rawStatus.replace(/[_-]+/g, " ")
+          : "NOT AVAILABLE";
 
+  
   const identifierMatch =
     result?.identifiers_match === true
       ? "MATCHED"
@@ -200,11 +219,17 @@ export default function ResultsScreen({
             </View>
 
             <Text style={styles.resultExplanation}>
+               
               {isVerified
-                ? "The QR credential and product barcode matched an active VERITY registry record. Review the registered identifiers and risk indicators below."
-                : isSuspicious
-                  ? "The verification service returned a SUSPICIOUS status. Do not assume this product is genuine. Review the reasons below."
-                  : "The verification service did not confirm a successful registry match. Treat this result as inconclusive until the available details are reviewed."}
+                ? "The QR credential and product barcode matched an active VERITY registry record. This product is REGISTERED."
+                : isMismatch
+                  ? "This QR credential belongs to a different product or barcode. Do not accept this product as registered."
+                  : isUnregistered
+                    ? "This QR credential was not found in the VERITY registry. This product is UNREGISTERED."
+                    : isSuspicious
+                      ? "The verification service returned a SUSPICIOUS status. Do not assume this product is genuine. Review the reasons below."
+                      : "The verification service could not confirm a registry match. Treat this result as inconclusive until the available details are reviewed."}
+
             </Text>
 
             <View style={styles.divider} />
