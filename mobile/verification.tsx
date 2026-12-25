@@ -107,6 +107,7 @@ export async function verifyBottle(
       );
     }
 
+    
     if (!response.ok) {
       if (response.status === 401) {
         throw new Error(
@@ -114,11 +115,28 @@ export async function verifyBottle(
         );
       }
 
-      if (response.status === 403) {
-        throw new Error(
-          result.error ||
-            "Verification was rejected. Check that the QR code and barcode belong to the same registered product."
-        );
+      if (response.status === 403 || response.status === 404) {
+        const serverMessage = result.note || result.error || "";
+        const message = serverMessage.toLowerCase();
+
+        const isMismatch =
+          result.identifiers_match === false ||
+          message.includes("mismatch") ||
+          message.includes("does not match") ||
+          message.includes("different product");
+
+        return {
+          ...result,
+          verification:
+            result.verification ||
+            (isMismatch ? "MISMATCH" : "UNREGISTERED"),
+          identifiers_match: result.identifiers_match ?? false,
+          note:
+            serverMessage ||
+            (isMismatch
+              ? "This QR credential does not belong to the scanned product."
+              : "This QR credential is not registered in the VERITY database."),
+        };
       }
 
       throw new Error(
