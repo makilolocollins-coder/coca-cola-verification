@@ -120,10 +120,12 @@ export async function verifyBottle(
         const message = serverMessage.toLowerCase();
 
         const isMismatch =
-          result.identifiers_match === false ||
-          message.includes("mismatch") ||
-          message.includes("does not match") ||
-          message.includes("different product");
+          result.verification === "REJECTED" &&
+          (
+            message.includes("mismatch") ||
+            message.includes("does not match") ||
+            message.includes("different product")
+          );
 
                 return {
           ...result,
