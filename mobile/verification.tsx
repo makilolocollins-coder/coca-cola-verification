@@ -125,11 +125,11 @@ export async function verifyBottle(
           message.includes("does not match") ||
           message.includes("different product");
 
-        return {
+                return {
           ...result,
-          verification:
-            result.verification ||
-            (isMismatch ? "MISMATCH" : "UNREGISTERED"),
+          verification: isMismatch
+            ? "MISMATCH"
+            : result.verification || "UNREGISTERED",
           identifiers_match: result.identifiers_match ?? false,
           note:
             serverMessage ||
