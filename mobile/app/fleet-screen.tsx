@@ -1223,14 +1223,7 @@ const updateConsumerReport = async (
               </View>
             )}
 
-                      <Text style={styles.recordDate}>
-                        {formatDate(record.scanned_at)}
-                      </Text>
-                    </View>
-                  ))
-                )}
-              </View>
-            )}
+                      
 
             {activeManufacturerTab === "reports" && (
               <>
