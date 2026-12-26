@@ -24,6 +24,7 @@ export type ConsumerProductReport = {
   product_name: string | null;
   brand: string | null;
   report_type: string;
+  report_subtype: string | null;
   description: string;
   photo_path: string | null;
   status: string;
@@ -42,9 +43,11 @@ export type SaveProductReportParams = {
   productName?: string | null;
   brand?: string | null;
   reportType: string;
+  reportSubtype?: string | null;
   description: string;
   photoPath?: string | null;
 };
+
 
 export type ConsumerActivityStats = {
   totalScans: number;
@@ -175,6 +178,16 @@ export async function submitConsumerProductReport(
       product_name: params.productName?.trim() || null,
       brand: params.brand?.trim() || null,
       report_type: reportType,
+          .insert({
+      user_id: user.id,
+      barcode: params.barcode?.trim() || null,
+      product_name: params.productName?.trim() || null,
+      brand: params.brand?.trim() || null,
+      report_type: reportType,
+      report_subtype: params.reportSubtype?.trim() || null,
+      description,
+      photo_path: params.photoPath || null,
+    })
       description,
       photo_path: params.photoPath || null,
     })
