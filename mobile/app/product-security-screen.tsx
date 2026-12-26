@@ -119,30 +119,51 @@ export default function ProductSecurityScreen({
               setBusy(true);
               setPins([]);
 
+              
+              const allPins: Pin[] = [];
+
               try {
-                const { data, error } = await supabase.rpc(
-                  "generate_product_scratch_off_pins",
-                  { p_product_id: product.id }
-                );
+                let batch: Pin[] = [];
 
-                if (error) throw error;
+                do {
+                  const { data, error } = await supabase.rpc(
+                    "generate_product_scratch_off_pins",
+                    { p_product_id: product.id }
+                  );
 
-                const result = (data || []) as Pin[];
-                setPins(result);
+                  if (error) throw error;
+
+                  batch = (data || []) as Pin[];
+
+                  if (batch.length > 0) {
+                    allPins.push(...batch);
+                    setPins([...allPins]);
+                  }
+                } while (batch.length === 15);
 
                 Alert.alert(
-                  result.length ? "PINs generated" : "No new PINs",
-                  result.length
-                    ? `${result.length} PINs generated. Save this list now.`
+                  allPins.length ? "PINs generated" : "No new PINs",
+                  allPins.length
+                    ? `${allPins.length} PINs generated. Save this list securely now.`
                     : "There are no unissued active bottle credentials."
                 );
               } catch (error) {
+                setPins(allPins);
+
                 Alert.alert(
-                  "Generation failed",
-                  error instanceof Error
-                    ? error.message
-                    : "Unable to generate PINs."
+                  allPins.length
+                    ? "PIN generation incomplete"
+                    : "Generation failed",
+                  allPins.length
+                    ? `${allPins.length} PINs were generated and are displayed below. Save them before trying again.`
+                    : error instanceof Error
+                      ? error.message
+                      : "Unable to generate PINs."
                 );
+              } finally {
+                setBusy(false);
+              }
+
               } finally {
                 setBusy(false);
               }
