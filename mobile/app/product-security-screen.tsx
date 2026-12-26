@@ -9,9 +9,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
-
 type Product = {
   id: string;
   brand: string;
@@ -38,7 +39,7 @@ export default function ProductSecurityScreen({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pins, setPins] = useState<Pin[]>([]);
-
+  const [pinsProductName, setPinsProductName] = useState("");
   const loadProducts = useCallback(async () => {
     setLoading(true);
 
@@ -117,7 +118,8 @@ export default function ProductSecurityScreen({
           onPress: () => {
             void (async () => {
               setBusy(true);
-              setPins([]);
+setPins([]);
+setPinsProductName(product.product_name);
 
               
               const allPins: Pin[] = [];
@@ -169,6 +171,58 @@ export default function ProductSecurityScreen({
         },
       ]
     );
+  };
+    const downloadPins = async () => {
+    if (pins.length === 0) {
+      Alert.alert("No PINs", "There are no generated PINs to export.");
+      return;
+    }
+
+    try {
+      const available = await Sharing.isAvailableAsync();
+
+      if (!available) {
+        throw new Error("Sharing is not available on this device.");
+      }
+
+      const escapeCsv = (value: string) =>
+        `"${String(value).replace(/"/g, '""')}"`;
+
+      const rows = [
+        ["Product", "Serial Number", "Scratch-off PIN"],
+        ...pins.map((item) => [
+          pinsProductName,
+          item.serial_number,
+          item.pin,
+        ]),
+      ];
+
+      const csv =
+        "\uFEFF" +
+        rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
+
+      const safeName = pinsProductName.replace(/[^a-z0-9_-]/gi, "_");
+
+      const fileUri =
+        `${FileSystem.cacheDirectory}VERITY_${safeName}_PINs_${Date.now()}.csv`;
+
+      await FileSystem.writeAsStringAsync(fileUri, csv, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+
+      await Sharing.shareAsync(fileUri, {
+        mimeType: "text/csv",
+        dialogTitle: "Save VERITY scratch-off PINs",
+        UTI: "public.comma-separated-values-text",
+      });
+    } catch (error) {
+      Alert.alert(
+        "Export failed",
+        error instanceof Error
+          ? error.message
+          : "Unable to export the PIN file."
+      );
+    }
   };
 
   return (
@@ -238,6 +292,15 @@ export default function ProductSecurityScreen({
           <Text style={styles.warning}>
             Save these codes securely. They cannot be retrieved again.
           </Text>
+          <TouchableOpacity
+  style={styles.button}
+  onPress={() => void downloadPins()}
+  disabled={busy}
+>
+  <Text style={styles.buttonText}>
+    Download PINs as CSV
+  </Text>
+</TouchableOpacity>
 
           {pins.map((item) => (
             <View key={item.serial_number} style={styles.pinRow}>
