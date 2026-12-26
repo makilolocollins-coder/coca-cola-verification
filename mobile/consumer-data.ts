@@ -29,6 +29,9 @@ export type ConsumerProductReport = {
   photo_path: string | null;
   status: string;
   created_at: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  resolution_note: string | null;
 };
 
 type SaveVerificationHistoryParams = {
