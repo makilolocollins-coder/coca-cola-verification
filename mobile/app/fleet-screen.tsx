@@ -21,6 +21,7 @@ import {
 } from "./location-tracking";
 import ManufacturerFleetDashboard from "./manufacturer-fleet-dashboard";
 import ProductSecurityScreen from "./product-security-screen";
+import SecurityIncidentsScreen from "./security-incidents-screen";
 type Vehicle = {
   id: string;
   registration_number: string;
@@ -225,6 +226,7 @@ type ManufacturerTab =
   | "intelligence"
   | "reports"
   | "security";
+  | "incidents";
 
 const MANUFACTURER_TABS: {
   key: ManufacturerTab;
@@ -237,6 +239,7 @@ const MANUFACTURER_TABS: {
   { key: "intelligence", label: "Insights", icon: "◉" },
   { key: "reports", label: "Reports", icon: "▤" },
   { key: "security", label: "Security", icon: "◇" },
+  { key: "incidents", label: "Incidents", icon: "⚑" },
 ];
 
 export default function FleetScreen() {
@@ -923,6 +926,8 @@ if (brandEvidenceError) throw brandEvidenceError;
     <ProductSecurityScreen
       brandName={manufacturerBrand.brandName}
     />
+    {activeManufacturerTab === "incidents" && (
+  <SecurityIncidentsScreen />
   )}
 
             {activeManufacturerTab === "intelligence" && (
