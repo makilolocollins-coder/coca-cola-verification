@@ -274,7 +274,9 @@ export default function FleetScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [scanRecords, setScanRecords] = useState<ScanRecord[]>([]);
-  const [scanTotalCount, setScanTotalCount] = useState(0);
+  const [scanSimulationCount, setScanSimulationCount] = useState(0);
+  const [scanLiveCount, setScanLiveCount] = useState(0);
+  const [scanOtherCount, setScanOtherCount] = useState(0);
   const [evidence, setEvidence] = useState<ScanEvidence[]>([]);
   const [consumerReports, setConsumerReports] = useState<ConsumerReport[]>([]);
   const [productAlerts, setProductAlerts] = useState<ProductAlert[]>([]);
@@ -339,6 +341,9 @@ const [
   scanCountResult,
   reportResult,
   alertResult,
+  simulationCountResult,
+  liveCountResult,
+  otherCountResult,
 ] = await Promise.all([ 
           supabase
             .from("verity_vehicles")
