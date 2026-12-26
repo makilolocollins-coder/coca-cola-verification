@@ -274,6 +274,7 @@ export default function FleetScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [scanRecords, setScanRecords] = useState<ScanRecord[]>([]);
+  const [scanTotalCount, setScanTotalCount] = useState(0);
   const [evidence, setEvidence] = useState<ScanEvidence[]>([]);
   const [consumerReports, setConsumerReports] = useState<ConsumerReport[]>([]);
   const [productAlerts, setProductAlerts] = useState<ProductAlert[]>([]);
@@ -332,12 +333,13 @@ const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
           manufacturer.brand_name
         );
 
-        const [
-          vehicleResult,
-          scanResult,
-          reportResult,
-          alertResult,
-        ] = await Promise.all([
+const [
+  vehicleResult,
+  scanResult,
+  scanCountResult,
+  reportResult,
+  alertResult,
+] = await Promise.all([ 
           supabase
             .from("verity_vehicles")
             .select(
@@ -353,9 +355,12 @@ const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
             )
             .eq("manufacturer_id", manufacturer.id)
             .order("scanned_at", { ascending: false })
-            .limit(100),
+            .limit(1000),
 
-          
+                    supabase
+            .from("bottle_scans")
+            .select("id", { count: "exact", head: true })
+            .eq("manufacturer_id", manufacturer.id),
 
           supabase
             .from("consumer_product_reports")
@@ -378,11 +383,13 @@ const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
 
         if (vehicleResult.error) throw vehicleResult.error;
         if (scanResult.error) throw scanResult.error;
+        if (scanCountResult.error) throw scanCountResult.error;
         if (reportResult.error) throw reportResult.error;
         if (alertResult.error) throw alertResult.error;
 
         setVehicles((vehicleResult.data || []) as Vehicle[]);
         setScanRecords((scanResult.data || []) as ScanRecord[]);
+        setScanTotalCount(scanCountResult.count || 0);
         setProductAlerts((alertResult.data || []) as ProductAlert[]);
 
         const { data: registeredProducts, error: productsError } =
@@ -508,7 +515,7 @@ if (brandEvidenceError) throw brandEvidenceError;
   }, []);
 
   const scanStats = useMemo(() => {
-    const total = scanRecords.length;
+    const total = scanTotalCount;
 
     const simulation = scanRecords.filter(
       (record) =>
@@ -525,7 +532,7 @@ if (brandEvidenceError) throw brandEvidenceError;
       live,
       other: total - simulation - live,
     };
-  }, [scanRecords]);
+  }, [scanRecords, scanTotalCount]);
 
   const reportStats = useMemo(() => {
     const total = consumerReports.length;
