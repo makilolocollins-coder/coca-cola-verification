@@ -292,7 +292,11 @@ export default function FleetScreen() {
   const [saving, setSaving] = useState(false);
   const [updatingTripId, setUpdatingTripId] = useState<string | null>(null);
   const [updatingAlertId, setUpdatingAlertId] = useState<string | null>(null);
+  
+const [updatingReportId, setUpdatingReportId] =
+  useState<string | null>(null);
 
+const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
   const loadDashboard = useCallback(async () => {
     if (!userId || !profile) {
       setLoading(false);
@@ -356,8 +360,8 @@ export default function FleetScreen() {
           supabase
             .from("consumer_product_reports")
             .select(
-              "id, barcode, product_name, brand, report_type, description, photo_path, status, created_at"
-            )
+  "id, barcode, product_name, brand, report_type, report_subtype, description, photo_path, status, created_at, reviewed_by, reviewed_at, resolution_note"
+)
             .in("brand", aliases)
             .order("created_at", { ascending: false })
             .limit(100),
