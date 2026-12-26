@@ -278,6 +278,7 @@ export default function FleetScreen() {
   const [scanSimulationCount, setScanSimulationCount] = useState(0);
   const [scanLiveCount, setScanLiveCount] = useState(0);
   const [scanOtherCount, setScanOtherCount] = useState(0);
+  const [registeredUnitCount, setRegisteredUnitCount] = useState(0);
   const [evidence, setEvidence] = useState<ScanEvidence[]>([]);
   const [consumerReports, setConsumerReports] = useState<ConsumerReport[]>([]);
   const [productAlerts, setProductAlerts] = useState<ProductAlert[]>([]);
@@ -429,6 +430,15 @@ const [
             .limit(10000);
 
         if (productsError) throw productsError;
+                const { count: registeredCount, error: registeredCountError } =
+          await supabase
+            .from("bottle_registry")
+            .select("serial_number", { count: "exact", head: true })
+            .in("brand", aliases);
+
+        if (registeredCountError) throw registeredCountError;
+
+        setRegisteredUnitCount(registeredCount || 0);
 const brandBarcodes = new Set(
   (registeredProducts || [])
     .map((item) => item.barcode)
@@ -589,7 +599,23 @@ if (brandEvidenceError) throw brandEvidenceError;
 
     return { total, open, reviewed };
   }, [productAlerts]);
+  const intelligenceStats = useMemo(() => {
+    const suspicious = scanRecords.filter((record) =>
+      ["suspicious", "counterfeit", "rejected", "invalid"]
+        .includes(normaliseStatus(record.scan_result))
+    ).length;
 
+    const activeVehicles = vehicles.filter(
+      (vehicle) => vehicle.active
+    ).length;
+
+    return {
+      suspicious,
+      activeVehicles,
+      totalVehicles: vehicles.length,
+      evidenceCount: evidence.length,
+    };
+  }, [scanRecords, vehicles, evidence]);
   const verifyDriverLicense = async (input: {
     idNumber: string;
     firstName: string;
@@ -1038,8 +1064,121 @@ const updateConsumerReport = async (
   <SecurityIncidentsScreen />
 )}
 
-            {activeManufacturerTab === "intelligence" && (
+                        {activeManufacturerTab === "intelligence" && (
               <View style={styles.dashboardSection}>
+                <Text style={styles.eyebrow}>
+                  MANUFACTURER INTELLIGENCE
+                </Text>
+
+                <Text style={styles.title}>
+                  {manufacturerName} Insights
+                </Text>
+
+                <Text style={styles.muted}>
+                  Your brand performance, verification activity and
+                  operational intelligence in one place.
+                </Text>
+
+                <View style={styles.listCard}>
+                  <Text style={styles.vehicleName}>
+                    DATA ENVIRONMENT
+                  </Text>
+                  <Text style={styles.muted}>
+                    {scanStats.live > 0
+                      ? "Live and simulation activity are reported separately."
+                      : "No live scan activity recorded. Current performance figures may include simulation data."}
+                  </Text>
+                </View>
+
+                <Text style={styles.sectionTitle}>
+                  Executive overview
+                </Text>
+
+                <View style={styles.statsGrid}>
+                  <StatCard
+                    number={registeredUnitCount}
+                    label="Registered units"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={scanStats.total}
+                    label="Total scans"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={scanStats.live}
+                    label="Live scans"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={scanStats.simulation}
+                    label="Simulation scans"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={intelligenceStats.suspicious}
+                    label="Suspicious outcomes in recent records"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={reportStats.total}
+                    label="Consumer reports"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={reportStats.open}
+                    label="Unresolved reports"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={alertStats.open}
+                    label="Open product alerts"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={intelligenceStats.totalVehicles}
+                    label="Registered vehicles"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={intelligenceStats.activeVehicles}
+                    label="Active vehicles"
+                    styles={styles}
+                  />
+                  <StatCard
+                    number={intelligenceStats.evidenceCount}
+                    label="Location evidence records"
+                    styles={styles}
+                  />
+                </View>
+
+                <Text style={styles.sectionTitle}>
+                  Scan environment breakdown
+                </Text>
+
+                <View style={styles.listCard}>
+                  <Text style={styles.vehicleName}>
+                    Live activity
+                  </Text>
+                  <Text style={styles.muted}>
+                    {scanStats.live.toLocaleString()} scans
+                  </Text>
+
+                  <Text style={styles.vehicleName}>
+                    Simulation activity
+                  </Text>
+                  <Text style={styles.muted}>
+                    {scanStats.simulation.toLocaleString()} scans
+                  </Text>
+
+                  <Text style={styles.vehicleName}>
+                    Other or unspecified environments
+                  </Text>
+                  <Text style={styles.muted}>
+                    {scanStats.other.toLocaleString()} scans
+                  </Text>
+                </View>
+
                 <Text style={styles.sectionTitle}>
                   Recent brand scans
                 </Text>
@@ -1058,11 +1197,11 @@ const updateConsumerReport = async (
                       </Text>
 
                       <Text style={styles.muted}>
-                        Recorded outcome: {getOutcomeLabel(record.scan_result)}
+                        Outcome: {getOutcomeLabel(record.scan_result)}
                       </Text>
 
                       <Text style={styles.muted}>
-                        Scan channel: {displayValue(record.scan_channel)}
+                        Channel: {displayValue(record.scan_channel)}
                       </Text>
 
                       <Text style={styles.muted}>
@@ -1070,15 +1209,19 @@ const updateConsumerReport = async (
                       </Text>
 
                       <Text style={styles.muted}>
-                        Location: {displayValue(record.scan_place || record.scan_location)}
+                        Location: {displayValue(
+                          record.scan_place || record.scan_location
+                        )}
                       </Text>
 
-                      {record.latitude !== null &&
-                        record.longitude !== null && (
-                          <Text style={styles.muted}>
-                            Coordinates: {record.latitude}, {record.longitude}
-                          </Text>
-                        )}
+                      <Text style={styles.recordDate}>
+                        {formatDate(record.scanned_at)}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            )}
 
                       <Text style={styles.recordDate}>
                         {formatDate(record.scanned_at)}
