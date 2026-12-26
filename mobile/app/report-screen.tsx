@@ -172,14 +172,18 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
     try {
       const photoPath = await uploadPhoto();
 
-      await submitConsumerProductReport({
+            await submitConsumerProductReport({
         productName: productName.trim() || null,
         brand: brand.trim() || null,
         barcode: barcode.trim() || null,
         reportType,
+        reportSubtype: selectedReportCategory,
         description: description.trim(),
         photoPath,
       });
+
+      onSubmitted();
+      await loadMyReports();
 
       onSubmitted();
             await loadMyReports();
@@ -424,8 +428,8 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
                 </Text>
               </View>
 
-              <Text style={styles.reportCategory}>
-                {report.report_type.replace(/_/g, " ")}
+                            <Text style={styles.reportCategory}>
+                {report.report_subtype || report.report_type.replace(/_/g, " ")}
               </Text>
 
               <Text style={styles.reportDescription} numberOfLines={3}>
