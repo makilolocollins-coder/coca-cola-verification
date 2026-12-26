@@ -285,7 +285,7 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
     );
   })}
 </View>
-      </View>
+    
 
       <View style={styles.field}>
         <Text style={styles.label}>Describe what happened</Text>
