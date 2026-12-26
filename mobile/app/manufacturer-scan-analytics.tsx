@@ -1,7 +1,7 @@
 
 import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useTheme } from "../context/ThemeContext";
+import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "../theme-context";
 
 type ScanRecord = {
   id: number;
