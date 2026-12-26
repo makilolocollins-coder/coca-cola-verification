@@ -172,7 +172,9 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
     try {
       const photoPath = await uploadPhoto();
 
-            await submitConsumerProductReport({
+                  const photoPath = await uploadPhoto();
+
+      await submitConsumerProductReport({
         productName: productName.trim() || null,
         brand: brand.trim() || null,
         barcode: barcode.trim() || null,
@@ -184,9 +186,6 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
 
       onSubmitted();
       await loadMyReports();
-
-      onSubmitted();
-            await loadMyReports();
 
       Alert.alert(
         "Report submitted",
