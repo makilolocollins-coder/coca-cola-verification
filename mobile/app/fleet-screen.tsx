@@ -1156,8 +1156,85 @@ const updateConsumerReport = async (
                         )}
 
                         <Text style={styles.recordDate}>
-                          Submitted: {formatDate(report.created_at)}
-                        </Text>
+  Submitted: {formatDate(report.created_at)}
+</Text>
+
+{report.resolution_note ? (
+  <>
+    <Text style={styles.detailLabel}>
+      Previous review explanation
+    </Text>
+    <Text style={styles.detailValue}>
+      {report.resolution_note}
+    </Text>
+  </>
+) : null}
+
+{report.reviewed_at ? (
+  <Text style={styles.recordDate}>
+    Last reviewed: {formatDate(report.reviewed_at)}
+  </Text>
+) : null}
+
+<Text style={styles.detailLabel}>
+  Manufacturer response
+</Text>
+
+<TextInput
+  style={styles.input}
+  value={reportNotes[report.id] || ""}
+  onChangeText={(value) =>
+    setReportNotes((previous) => ({
+      ...previous,
+      [report.id]: value,
+    }))
+  }
+  placeholder="Explain your findings or action taken..."
+  placeholderTextColor={colors.muted}
+  multiline
+  maxLength={2000}
+  editable={updatingReportId !== report.id}
+/>
+
+<View style={styles.reportActions}>
+  <TouchableOpacity
+    style={styles.reportActionButton}
+    onPress={() =>
+      updateConsumerReport(report, "under_review")
+    }
+    disabled={updatingReportId !== null}
+  >
+    <Text style={styles.reportActionText}>
+      {updatingReportId === report.id
+        ? "Updating..."
+        : "Under review"}
+    </Text>
+  </TouchableOpacity>
+
+  <TouchableOpacity
+    style={styles.reportActionButton}
+    onPress={() =>
+      updateConsumerReport(report, "resolved")
+    }
+    disabled={updatingReportId !== null}
+  >
+    <Text style={styles.reportActionText}>
+      Resolve report
+    </Text>
+  </TouchableOpacity>
+
+  <TouchableOpacity
+    style={styles.reportActionButton}
+    onPress={() =>
+      updateConsumerReport(report, "dismissed")
+    }
+    disabled={updatingReportId !== null}
+  >
+    <Text style={styles.reportActionText}>
+      Dismiss report
+    </Text>
+  </TouchableOpacity>
+</View>
                       </View>
                     ))
                   )}
@@ -1907,6 +1984,27 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       padding: 16,
       marginTop: 12,
     },
+    reportActions: {
+  marginTop: 12,
+  gap: 9,
+},
+
+reportActionButton: {
+  minHeight: 42,
+  borderWidth: 1,
+  borderColor: colors.gold,
+  borderRadius: 10,
+  alignItems: "center",
+  justifyContent: "center",
+  paddingHorizontal: 12,
+  paddingVertical: 9,
+},
+
+reportActionText: {
+  color: colors.text,
+  fontSize: 11,
+  fontWeight: "800",
+},
     reportStatus: {
       color: colors.gold,
       fontSize: 11,
