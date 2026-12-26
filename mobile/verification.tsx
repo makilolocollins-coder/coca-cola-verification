@@ -12,6 +12,7 @@ export type VerificationPayload = {
   barcode: string;
   latitude: number;
   longitude: number;
+  scratch_off_pin?: string;
 };
 
 export type VerificationResponse = {
@@ -86,11 +87,12 @@ export async function verifyBottle(
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({
+                body: JSON.stringify({
           qr_token: payload.qr_token.trim(),
           barcode: payload.barcode.trim(),
           latitude: payload.latitude,
           longitude: payload.longitude,
+          scratch_off_pin: payload.scratch_off_pin?.trim() || undefined,
         }),
       }
     );
@@ -109,6 +111,17 @@ export async function verifyBottle(
 
     
     if (!response.ok) {
+            if (
+        response.status === 428 &&
+        result.verification === "PIN_REQUIRED"
+      ) {
+        return {
+          ...result,
+          note:
+            result.error ||
+            "This product requires its concealed scratch-off PIN.",
+        };
+      }
       if (response.status === 401) {
         throw new Error(
           "Your login session was rejected. Please sign out and sign in again."
