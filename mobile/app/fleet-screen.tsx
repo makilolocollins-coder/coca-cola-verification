@@ -225,7 +225,7 @@ type ManufacturerTab =
   | "deliveries"
   | "intelligence"
   | "reports"
-  | "security";
+  | "security"
   | "incidents";
 
 const MANUFACTURER_TABS: {
@@ -926,9 +926,11 @@ if (brandEvidenceError) throw brandEvidenceError;
     <ProductSecurityScreen
       brandName={manufacturerBrand.brandName}
     />
-    {activeManufacturerTab === "incidents" && (
-  <SecurityIncidentsScreen />
   )}
+
+{activeManufacturerTab === "incidents" && (
+  <SecurityIncidentsScreen />
+)}
 
             {activeManufacturerTab === "intelligence" && (
               <View style={styles.dashboardSection}>
