@@ -170,7 +170,7 @@ export async function submitConsumerProductReport(
     );
   }
 
-  const { data, error } = await supabase
+    const { data, error } = await supabase
     .from("consumer_product_reports")
     .insert({
       user_id: user.id,
@@ -178,16 +178,7 @@ export async function submitConsumerProductReport(
       product_name: params.productName?.trim() || null,
       brand: params.brand?.trim() || null,
       report_type: reportType,
-          .insert({
-      user_id: user.id,
-      barcode: params.barcode?.trim() || null,
-      product_name: params.productName?.trim() || null,
-      brand: params.brand?.trim() || null,
-      report_type: reportType,
       report_subtype: params.reportSubtype?.trim() || null,
-      description,
-      photo_path: params.photoPath || null,
-    })
       description,
       photo_path: params.photoPath || null,
     })
