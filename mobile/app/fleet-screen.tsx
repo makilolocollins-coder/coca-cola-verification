@@ -338,6 +338,7 @@ const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
 
 const [
   vehicleResult,
+  tripResult,
   scanResult,
   scanCountResult,
   reportResult,
@@ -345,12 +346,19 @@ const [
   simulationCountResult,
   liveCountResult,
   otherCountResult,
-] = await Promise.all([ 
+] = await Promise.all([
           supabase
             .from("verity_vehicles")
             .select(
               "id, registration_number, vehicle_name, tracking_source, active, verification_provider, verification_status, verification_environment, verification_response_code, verified_at"
             )
+            supabase
+            .from("verity_delivery_trips")
+            .select(
+              "id, vehicle_id, origin, destination, trip_status, created_at"
+            )
+            .eq("manufacturer_id", userId)
+            .order("created_at", { ascending: false }),
             .eq("manufacturer_id", userId)
             .order("created_at", { ascending: false }),
 
@@ -412,8 +420,10 @@ const [
         if (simulationCountResult.error) throw simulationCountResult.error;
         if (liveCountResult.error) throw liveCountResult.error;
         if (otherCountResult.error) throw otherCountResult.error;
+        if (tripResult.error) throw tripResult.error;
 
         setVehicles((vehicleResult.data || []) as Vehicle[]);
+        setTrips((tripResult.data || []) as Trip[]);
         setScanRecords((scanResult.data || []) as ScanRecord[]);
         setScanTotalCount(scanCountResult.count || 0);
         setScanSimulationCount(simulationCountResult.count || 0);
