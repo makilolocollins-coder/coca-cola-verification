@@ -422,21 +422,79 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
                 </Text>
 
                 <Text style={styles.reportStatus}>
-                  {String(report.status || "pending").replace(/_/g, " ").toUpperCase()}
-                </Text>
-              </View>
+  {String(report.status || "submitted")
+    .replace(/_/g, " ")
+    .toUpperCase()}
+</Text>
+</View>
 
-                            <Text style={styles.reportCategory}>
-                {report.report_subtype || report.report_type.replace(/_/g, " ")}
-              </Text>
+<Text style={styles.reportCategory}>
+  {report.report_subtype || report.report_type.replace(/_/g, " ")}
+</Text>
 
-              <Text style={styles.reportDescription} numberOfLines={3}>
-                {report.description}
-              </Text>
+<Text style={styles.reportDescription} numberOfLines={3}>
+  {report.description}
+</Text>
 
-              <Text style={styles.reportDate}>
-                Submitted: {new Date(report.created_at).toLocaleDateString()}
-              </Text>
+<Text style={styles.reportDate}>
+  Submitted: {new Date(report.created_at).toLocaleDateString()}
+</Text>
+
+<View style={styles.reportTracking}>
+  <Text style={styles.trackingHeading}>
+    REPORT TRACKING
+  </Text>
+
+  <View style={styles.trackingRow}>
+    <View style={styles.trackingDot} />
+    <Text style={styles.trackingText}>
+      Report submitted
+    </Text>
+  </View>
+
+  <View style={styles.trackingRow}>
+    <View
+      style={[
+        styles.trackingDot,
+        report.reviewed_at && styles.trackingDotActive,
+      ]}
+    />
+    <Text style={styles.trackingText}>
+      {report.reviewed_at
+        ? `Reviewed: ${new Date(report.reviewed_at).toLocaleDateString()}`
+        : "Awaiting manufacturer review"}
+    </Text>
+  </View>
+
+  {report.status === "under_review" ? (
+    <Text style={styles.trackingMessage}>
+      Your report is currently being investigated.
+    </Text>
+  ) : null}
+
+  {report.status === "resolved" ? (
+    <Text style={styles.trackingMessage}>
+      The manufacturer has marked this report as resolved.
+    </Text>
+  ) : null}
+
+  {report.status === "dismissed" ? (
+    <Text style={styles.trackingMessage}>
+      The manufacturer has dismissed this report.
+    </Text>
+  ) : null}
+
+  {report.resolution_note ? (
+    <>
+      <Text style={styles.trackingHeading}>
+        MANUFACTURER'S RESPONSE
+      </Text>
+      <Text style={styles.resolutionNote}>
+        {report.resolution_note}
+      </Text>
+    </>
+  ) : null}
+</View>
             </View>
           ))
         )}
@@ -687,6 +745,59 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: 10,
   },
+  reportTracking: {
+  marginTop: 14,
+  padding: 12,
+  backgroundColor: "#F7F5EF",
+  borderRadius: 11,
+  borderWidth: 1,
+  borderColor: C.line,
+},
+
+trackingHeading: {
+  color: C.navy,
+  fontSize: 9,
+  fontWeight: "800",
+  letterSpacing: 1,
+  marginBottom: 10,
+},
+
+trackingRow: {
+  flexDirection: "row",
+  alignItems: "center",
+  marginBottom: 9,
+},
+
+trackingDot: {
+  width: 8,
+  height: 8,
+  borderRadius: 4,
+  backgroundColor: C.muted,
+  marginRight: 9,
+},
+
+trackingDotActive: {
+  backgroundColor: C.gold,
+},
+
+trackingText: {
+  color: C.ink,
+  fontSize: 11,
+},
+
+trackingMessage: {
+  color: C.navy,
+  fontSize: 11,
+  lineHeight: 17,
+  marginTop: 5,
+  marginBottom: 8,
+},
+
+resolutionNote: {
+  color: C.ink,
+  fontSize: 11,
+  lineHeight: 18,
+},
   reportEmptyText: {
     color: C.muted,
     fontSize: 12,
