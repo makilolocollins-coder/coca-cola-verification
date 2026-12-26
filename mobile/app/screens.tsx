@@ -95,7 +95,7 @@ export default function Screens({
   const [product, setProduct] = useState<Product | null>(null);
   const [barcode, setBarcode] = useState("");
   const [qrToken, setQrToken] = useState("");
-
+  const [scratchOffPin, setScratchOffPin] = useState("");
   const [message, setMessage] = useState("");
   const [verificationMessage, setVerificationMessage] = useState("");
   const [locationError, setLocationError] = useState("");
@@ -134,6 +134,7 @@ export default function Screens({
     setProduct(null);
     setBarcode("");
     setQrToken("");
+    setScratchOffPin("");
 
     setMessage("");
     setVerificationMessage("");
@@ -496,7 +497,10 @@ export default function Screens({
   };
 
   // STEP 6: SAVE PHOTOGRAPH EVIDENCE AND VERIFY PRODUCT
-  const submitVerification = async (token: string) => {
+  const submitVerification = async (
+  token: string,
+  pin?: string
+) => {
     if (!token.trim() || !barcode.trim()) {
       setVerificationMessage(
         "A product barcode and QR credential are required."
@@ -545,11 +549,12 @@ export default function Screens({
         setPhotoEvidencePath(evidencePath);
       }
       const result = await verifyBottle({
-        qr_token: token.trim(),
-        barcode: barcode.trim(),
-        latitude: scanLocation.latitude,
-        longitude: scanLocation.longitude,
-      });
+  qr_token: token.trim(),
+  barcode: barcode.trim(),
+  latitude: scanLocation.latitude,
+  longitude: scanLocation.longitude,
+  scratch_off_pin: pin?.trim() || undefined,
+});
 
       setVerificationResult(result);
 
@@ -740,6 +745,61 @@ if (selectedHistoryRecord) {
           </View>
         ) : null}
 
+
+    {(
+  verificationResult?.verification === "PIN_REQUIRED" ||
+  verificationResult?.verification === "PIN_INVALID"
+) && (
+  <View style={styles.card}>
+    <Ionicons
+      name="shield-checkmark-outline"
+      size={32}
+      color={colors.gold}
+    />
+
+    <Text style={styles.cardTitle}>
+      Scratch-off authentication
+    </Text>
+
+    <Text style={styles.description}>
+      This product has additional protection. Scratch the
+      concealed security panel on the package and enter
+      the PIN revealed underneath.
+    </Text>
+
+    <TextInput
+      value={scratchOffPin}
+      onChangeText={setScratchOffPin}
+      placeholder="Enter scratch-off PIN"
+      placeholderTextColor={colors.muted}
+      style={styles.locationInput}
+      autoCapitalize="characters"
+      autoCorrect={false}
+      maxLength={32}
+    />
+
+    <TouchableOpacity
+      style={[
+        styles.primaryButton,
+        (scratchOffPin.trim().length < 6 || verifying) && {
+          opacity: 0.5,
+        },
+      ]}
+      disabled={scratchOffPin.trim().length < 6 || verifying}
+      onPress={() => {
+        void submitVerification(qrToken, scratchOffPin);
+      }}
+    >
+      {verifying ? (
+        <ActivityIndicator color={colors.white} />
+      ) : (
+        <Text style={styles.primaryButtonText}>
+          Validate scratch-off PIN
+        </Text>
+      )}
+    </TouchableOpacity>
+  </View>
+)}
         <ResultsScreen
           product={resultProduct}
           barcode={barcode}
