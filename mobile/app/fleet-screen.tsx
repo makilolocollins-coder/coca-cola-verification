@@ -76,10 +76,14 @@ type ConsumerReport = {
   product_name: string | null;
   brand: string | null;
   report_type: string;
+  report_subtype: string | null;
   description: string;
   photo_path: string | null;
   status: string;
   created_at: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  resolution_note: string | null;
   photo_url: string | null;
 };
 
