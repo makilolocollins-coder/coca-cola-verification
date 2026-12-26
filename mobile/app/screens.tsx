@@ -557,7 +557,18 @@ export default function Screens({
 });
 
       setVerificationResult(result);
-
+if (
+  result.verification === "PIN_REQUIRED" ||
+  result.verification === "PIN_INVALID" ||
+  result.verification === "PIN_ALREADY_REDEEMED" ||
+  result.verification === "PIN_NOT_ISSUED" ||
+  result.verification === "PIN_REJECTED"
+) {
+  setVerificationMessage(
+    result.note || result.error || "Scratch-off verification is required."
+  );
+  return;
+}
       const historySaved = await saveConsumerVerificationHistory({
         barcode: barcode.trim(),
         category: product?.categories ?? null,
