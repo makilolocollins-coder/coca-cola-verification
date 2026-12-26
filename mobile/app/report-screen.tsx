@@ -62,6 +62,7 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
   const [brand, setBrand] = useState("");
   const [barcode, setBarcode] = useState("");
   const [reportType, setReportType] = useState("");
+  const [selectedReportCategory, setSelectedReportCategory] = useState("");
   const [description, setDescription] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -166,6 +167,7 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
               setBrand("");
               setBarcode("");
               setReportType("");
+              setSelectedReportCategory("");
               setDescription("");
               setPhotoUri(null);
             },
@@ -249,35 +251,40 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
       <Text style={styles.sectionTitle}>WHAT IS THE ISSUE?</Text>
 
       <View style={styles.categoryList}>
-        {REPORT_TYPES.map((item) => {
-          const selected = reportType === item;
+  {REPORT_TYPES.map((item) => {
+    const selected = selectedReportCategory === item.label;
 
-          return (
-            <TouchableOpacity
-              key={item}
-              activeOpacity={0.8}
-              style={[
-                styles.categoryOption,
-                selected && styles.categorySelected,
-              ]}
-              onPress={() => setReportType(item)}
-            >
-              <Ionicons
-                name={selected ? "radio-button-on" : "radio-button-off"}
-                size={20}
-                color={selected ? C.gold : C.muted}
-              />
-              <Text
-                style={[
-                  styles.categoryText,
-                  selected && styles.categoryTextSelected,
-                ]}
-              >
-                {item}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+    return (
+      <TouchableOpacity
+        key={item.label}
+        activeOpacity={0.8}
+        style={[
+          styles.categoryOption,
+          selected && styles.categorySelected,
+        ]}
+        onPress={() => {
+          setReportType(item.value);
+          setSelectedReportCategory(item.label);
+        }}
+      >
+        <Ionicons
+          name={selected ? "radio-button-on" : "radio-button-off"}
+          size={20}
+          color={selected ? C.gold : C.muted}
+        />
+
+        <Text
+          style={[
+            styles.categoryText,
+            selected && styles.categoryTextSelected,
+          ]}
+        >
+          {item.label}
+        </Text>
+      </TouchableOpacity>
+    );
+  })}
+</View>
       </View>
 
       <View style={styles.field}>
