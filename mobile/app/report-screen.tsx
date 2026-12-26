@@ -399,6 +399,47 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
           </>
         )}
       </TouchableOpacity>
+      
+      <View style={styles.myReportsSection}>
+        <Text style={styles.sectionTitle}>MY REPORTS</Text>
+
+        {reportsLoading ? (
+          <ActivityIndicator color={C.gold} />
+        ) : reportsError ? (
+          <Text style={styles.reportEmptyText}>{reportsError}</Text>
+        ) : myReports.length === 0 ? (
+          <Text style={styles.reportEmptyText}>
+            You have not submitted any product reports yet.
+          </Text>
+        ) : (
+          myReports.map((report) => (
+            <View key={report.id} style={styles.reportCard}>
+              <View style={styles.reportCardTop}>
+                <Text style={styles.reportProduct}>
+                  {report.product_name || report.brand || "Product report"}
+                </Text>
+
+                <Text style={styles.reportStatus}>
+                  {String(report.status || "pending").replace(/_/g, " ").toUpperCase()}
+                </Text>
+              </View>
+
+              <Text style={styles.reportCategory}>
+                {report.report_type.replace(/_/g, " ")}
+              </Text>
+
+              <Text style={styles.reportDescription} numberOfLines={3}>
+                {report.description}
+              </Text>
+
+              <Text style={styles.reportDate}>
+                Submitted: {new Date(report.created_at).toLocaleDateString()}
+              </Text>
+            </View>
+          ))
+        )}
+      </View>
+
 
       <Text style={styles.footer}>
         VERITY · CONSUMER PROTECTION
