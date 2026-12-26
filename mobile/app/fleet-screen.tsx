@@ -22,6 +22,7 @@ import {
 import ManufacturerFleetDashboard from "./manufacturer-fleet-dashboard";
 import ProductSecurityScreen from "./product-security-screen";
 import SecurityIncidentsScreen from "./security-incidents-screen";
+import ManufacturerDeliveryAnalytics from "./manufacturer-delivery-analytics";
 type Vehicle = {
   id: string;
   registration_number: string;
@@ -1162,6 +1163,7 @@ const updateConsumerReport = async (
                   />
                 </View>
 
+                <ManufacturerDeliveryAnalytics trips={trips} />
                 <Text style={styles.sectionTitle}>
                   Scan environment breakdown
                 </Text>
