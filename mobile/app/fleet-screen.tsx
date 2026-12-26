@@ -274,13 +274,13 @@ export default function FleetScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [scanRecords, setScanRecords] = useState<ScanRecord[]>([]);
+  const [scanTotalCount, setScanTotalCount] = useState(0);
   const [scanSimulationCount, setScanSimulationCount] = useState(0);
   const [scanLiveCount, setScanLiveCount] = useState(0);
   const [scanOtherCount, setScanOtherCount] = useState(0);
   const [evidence, setEvidence] = useState<ScanEvidence[]>([]);
   const [consumerReports, setConsumerReports] = useState<ConsumerReport[]>([]);
   const [productAlerts, setProductAlerts] = useState<ProductAlert[]>([]);
-
   const [registration, setRegistration] = useState("");
   const [vehicleName, setVehicleName] = useState("");
   const [trackingSource, setTrackingSource] =
@@ -384,6 +384,23 @@ const [
             .in("brand", aliases)
             .order("created_at", { ascending: false })
             .limit(100),
+            supabase
+            .from("bottle_scans")
+            .select("id", { count: "exact", head: true })
+            .eq("manufacturer_id", manufacturer.id)
+            .ilike("environment", "SIMULATION"),
+
+          supabase
+            .from("bottle_scans")
+            .select("id", { count: "exact", head: true })
+            .eq("manufacturer_id", manufacturer.id)
+            .ilike("environment", "LIVE"),
+
+          supabase
+            .from("bottle_scans")
+            .select("id", { count: "exact", head: true })
+            .eq("manufacturer_id", manufacturer.id)
+            .not("environment", "in", '("SIMULATION","LIVE")'),
         ]);
 
         if (vehicleResult.error) throw vehicleResult.error;
@@ -391,10 +408,16 @@ const [
         if (scanCountResult.error) throw scanCountResult.error;
         if (reportResult.error) throw reportResult.error;
         if (alertResult.error) throw alertResult.error;
+        if (simulationCountResult.error) throw simulationCountResult.error;
+        if (liveCountResult.error) throw liveCountResult.error;
+        if (otherCountResult.error) throw otherCountResult.error;
 
         setVehicles((vehicleResult.data || []) as Vehicle[]);
         setScanRecords((scanResult.data || []) as ScanRecord[]);
         setScanTotalCount(scanCountResult.count || 0);
+        setScanSimulationCount(simulationCountResult.count || 0);
+        setScanLiveCount(liveCountResult.count || 0);
+        setScanOtherCount(otherCountResult.count || 0);
         setProductAlerts((alertResult.data || []) as ProductAlert[]);
 
         const { data: registeredProducts, error: productsError } =
@@ -519,25 +542,19 @@ if (brandEvidenceError) throw brandEvidenceError;
     };
   }, []);
 
-  const scanStats = useMemo(() => {
-    const total = scanTotalCount;
-
-    const simulation = scanRecords.filter(
-      (record) =>
-        normaliseStatus(record.environment) === "simulation"
-    ).length;
-
-    const live = scanRecords.filter(
-      (record) => normaliseStatus(record.environment) === "live"
-    ).length;
-
+    const scanStats = useMemo(() => {
     return {
-      total,
-      simulation,
-      live,
-      other: total - simulation - live,
+      total: scanTotalCount,
+      simulation: scanSimulationCount,
+      live: scanLiveCount,
+      other: scanOtherCount,
     };
-  }, [scanRecords, scanTotalCount]);
+  }, [
+    scanTotalCount,
+    scanSimulationCount,
+    scanLiveCount,
+    scanOtherCount,
+  ]);
 
   const reportStats = useMemo(() => {
     const total = consumerReports.length;
