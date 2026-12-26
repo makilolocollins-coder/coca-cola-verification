@@ -23,6 +23,7 @@ import ManufacturerFleetDashboard from "./manufacturer-fleet-dashboard";
 import ProductSecurityScreen from "./product-security-screen";
 import SecurityIncidentsScreen from "./security-incidents-screen";
 import ManufacturerDeliveryAnalytics from "./manufacturer-delivery-analytics";
+import ManufacturerScanAnalytics from "./manufacturer-scan-analytics";
 type Vehicle = {
   id: string;
   registration_number: string;
@@ -1164,74 +1165,7 @@ const updateConsumerReport = async (
                 </View>
 
                 <ManufacturerDeliveryAnalytics trips={trips} />
-                <Text style={styles.sectionTitle}>
-                  Scan environment breakdown
-                </Text>
-
-                <View style={styles.listCard}>
-                  <Text style={styles.vehicleName}>
-                    Live activity
-                  </Text>
-                  <Text style={styles.muted}>
-                    {scanStats.live.toLocaleString()} scans
-                  </Text>
-
-                  <Text style={styles.vehicleName}>
-                    Simulation activity
-                  </Text>
-                  <Text style={styles.muted}>
-                    {scanStats.simulation.toLocaleString()} scans
-                  </Text>
-
-                  <Text style={styles.vehicleName}>
-                    Other or unspecified environments
-                  </Text>
-                  <Text style={styles.muted}>
-                    {scanStats.other.toLocaleString()} scans
-                  </Text>
-                </View>
-
-                <Text style={styles.sectionTitle}>
-                  Recent brand scans
-                </Text>
-
-                {scanRecords.length === 0 ? (
-                  <View style={styles.empty}>
-                    <Text style={styles.muted}>
-                      There are no scan records available for this brand.
-                    </Text>
-                  </View>
-                ) : (
-                  scanRecords.slice(0, 20).map((record) => (
-                    <View key={record.id} style={styles.listCard}>
-                      <Text style={styles.vehicleName}>
-                        Serial: {displayValue(record.serial_number)}
-                      </Text>
-
-                      <Text style={styles.muted}>
-                        Outcome: {getOutcomeLabel(record.scan_result)}
-                      </Text>
-
-                      <Text style={styles.muted}>
-                        Channel: {displayValue(record.scan_channel)}
-                      </Text>
-
-                      <Text style={styles.muted}>
-                        Environment: {getOutcomeLabel(record.environment)}
-                      </Text>
-
-                      <Text style={styles.muted}>
-                        Location: {displayValue(
-                          record.scan_place || record.scan_location
-                        )}
-                      </Text>
-
-                      <Text style={styles.recordDate}>
-                        {formatDate(record.scanned_at)}
-                      </Text>
-                    </View>
-                  ))
-                )}
+                <ManufacturerScanAnalytics scans={scanRecords} />
               </View>
             )}
 
