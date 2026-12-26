@@ -19,13 +19,38 @@ import { supabase } from "../supabase";
 import { submitConsumerProductReport } from "../consumer-data";
 
 const REPORT_TYPES = [
-  "Suspected counterfeit product",
-  "Damaged or tampered packaging",
-  "Expired product",
-  "Incorrect product information",
-  "Unusual smell, taste or appearance",
-  "Suspected contamination",
-  "Other product safety concern",
+  {
+    label: "Suspected counterfeit product",
+    value: "counterfeit_suspected",
+  },
+  {
+    label: "Damaged or tampered packaging",
+    value: "damaged_packaging",
+  },
+  {
+    label: "Expired product",
+    value: "expired_product",
+  },
+  {
+    label: "Incorrect product information",
+    value: "incorrect_label",
+  },
+  {
+    label: "Previously redeemed scratch-off PIN",
+    value: "other",
+  },
+  {
+    label: "Unusual smell, taste or appearance",
+    value: "other",
+  },
+  {
+    label: "Suspected contamination",
+    value: "other",
+  },
+  {
+    label: "Other product safety concern",
+    value: "other",
+  },
 ];
 
 type ReportScreenProps = {
