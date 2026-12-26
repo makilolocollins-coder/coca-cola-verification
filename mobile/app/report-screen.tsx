@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,11 @@ import * as ImagePicker from "expo-image-picker";
 
 import { C } from "./components";
 import { supabase } from "../supabase";
-import { submitConsumerProductReport } from "../consumer-data";
+import {
+  submitConsumerProductReport,
+  getConsumerProductReports,
+  type ConsumerProductReport,
+} from "../consumer-data";
 
 const REPORT_TYPES = [
   {
@@ -66,6 +70,29 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
   const [description, setDescription] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [myReports, setMyReports] = useState<ConsumerProductReport[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(true);
+  const [reportsError, setReportsError] = useState("");
+
+  const loadMyReports = async () => {
+    try {
+      setReportsError("");
+      const reports = await getConsumerProductReports();
+      setMyReports(reports);
+    } catch (error) {
+      setReportsError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load your reports."
+      );
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadMyReports();
+  }, []);
 
   const choosePhoto = async () => {
     try {
@@ -155,6 +182,7 @@ export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
       });
 
       onSubmitted();
+            await loadMyReports();
 
       Alert.alert(
         "Report submitted",
@@ -570,5 +598,58 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
     textAlign: "center",
     marginTop: 24,
+  },
+    myReportsSection: {
+    marginTop: 28,
+  },
+  reportCard: {
+    backgroundColor: C.white,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: C.line,
+    padding: 15,
+    marginBottom: 12,
+  },
+  reportCardTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  reportProduct: {
+    flex: 1,
+    color: C.navy,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  reportStatus: {
+    color: C.gold,
+    fontSize: 9,
+    fontWeight: "800",
+  },
+  reportCategory: {
+    color: C.muted,
+    fontSize: 10,
+    textTransform: "capitalize",
+    marginTop: 8,
+  },
+  reportDescription: {
+    color: C.ink,
+    fontSize: 11,
+    lineHeight: 17,
+    marginTop: 8,
+  },
+  reportDate: {
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 10,
+  },
+  reportEmptyText: {
+    color: C.muted,
+    fontSize: 12,
+    lineHeight: 19,
+    padding: 15,
+    backgroundColor: C.white,
+    borderRadius: 13,
   },
 });
