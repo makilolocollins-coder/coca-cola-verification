@@ -121,28 +121,22 @@ export default function ProductSecurityScreen({
 setPins([]);
 setPinsProductName(product.product_name);
 
-              
               const allPins: Pin[] = [];
 
-              try {
-                let batch: Pin[] = [];
+try {
+  const { data, error } = await supabase.rpc(
+    "generate_product_scratch_off_pins",
+    { p_product_id: product.id }
+  );
 
-                do {
-                  const { data, error } = await supabase.rpc(
-                    "generate_product_scratch_off_pins",
-                    { p_product_id: product.id }
-                  );
+  if (error) throw error;
 
-                  if (error) throw error;
+  const batch = (data || []) as Pin[];
 
-                  batch = (data || []) as Pin[];
+  allPins.push(...batch);
+  setPins([...allPins]);
 
-                  if (batch.length > 0) {
-                    allPins.push(...batch);
-                    setPins([...allPins]);
-                  }
-                } while (batch.length === 15);
-
+              
                 Alert.alert(
                   allPins.length ? "PINs generated" : "No new PINs",
                   allPins.length
