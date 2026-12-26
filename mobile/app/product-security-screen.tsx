@@ -164,9 +164,6 @@ export default function ProductSecurityScreen({
                 setBusy(false);
               }
 
-              } finally {
-                setBusy(false);
-              }
             })();
           },
         },
