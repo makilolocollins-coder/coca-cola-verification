@@ -128,7 +128,12 @@ export async function verifyBottle(
         );
       }
 
-      if (response.status === 403 || response.status === 404) {
+      if (
+  response.status === 403 ||
+  response.status === 404 ||
+  response.status === 409 ||
+  response.status === 422
+) {
         const serverMessage = result.note || result.error || "";
         const message = serverMessage.toLowerCase();
 
