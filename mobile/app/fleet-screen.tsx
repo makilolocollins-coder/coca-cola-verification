@@ -824,7 +824,76 @@ if (brandEvidenceError) throw brandEvidenceError;
       ]
     );
   };
+const updateConsumerReport = async (
+  report: ConsumerReport,
+  nextStatus: "under_review" | "resolved" | "dismissed"
+) => {
+  if (!userId || updatingReportId) return;
 
+  const note = (reportNotes[report.id] || "").trim();
+
+  if (
+    (nextStatus === "resolved" || nextStatus === "dismissed") &&
+    note.length < 10
+  ) {
+    Alert.alert(
+      "Explanation required",
+      "Please provide at least 10 characters explaining the outcome before resolving or dismissing this report."
+    );
+    return;
+  }
+
+  Alert.alert(
+    "Update consumer report?",
+    `This will change the report status to ${nextStatus.replace(/_/g, " ")}.`,
+    [
+      {
+        text: "Cancel",
+        style: "cancel",
+      },
+      {
+        text: "Confirm",
+        onPress: async () => {
+          setUpdatingReportId(report.id);
+
+          try {
+            const { error } = await supabase.rpc(
+              "update_consumer_product_report",
+              {
+                p_report_id: report.id,
+                p_status: nextStatus,
+                p_resolution_note: note || null,
+              }
+            );
+
+            if (error) throw error;
+
+            setReportNotes((previous) => ({
+              ...previous,
+              [report.id]: "",
+            }));
+
+            Alert.alert(
+              "Report updated",
+              "The consumer report status and review details have been saved."
+            );
+
+            await loadDashboard();
+          } catch (error: unknown) {
+            Alert.alert(
+              "Update failed",
+              error instanceof Error
+                ? error.message
+                : "Unable to update this consumer report."
+            );
+          } finally {
+            setUpdatingReportId(null);
+          }
+        },
+      },
+    ]
+  );
+};
   const handleSignOut = () => {
     Alert.alert(
       "Sign out of VERITY?",
