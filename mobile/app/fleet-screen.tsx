@@ -347,21 +347,21 @@ const [
   liveCountResult,
   otherCountResult,
 ] = await Promise.all([
-          supabase
+                    supabase
             .from("verity_vehicles")
             .select(
               "id, registration_number, vehicle_name, tracking_source, active, verification_provider, verification_status, verification_environment, verification_response_code, verified_at"
             )
-            supabase
+            .eq("manufacturer_id", userId)
+            .order("created_at", { ascending: false }),
+
+          supabase
             .from("verity_delivery_trips")
             .select(
               "id, vehicle_id, origin, destination, trip_status, created_at"
             )
             .eq("manufacturer_id", userId)
             .order("created_at", { ascending: false }),
-            .eq("manufacturer_id", userId)
-            .order("created_at", { ascending: false }),
-
           supabase
             .from("bottle_scans")
             .select(
