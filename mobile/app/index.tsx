@@ -561,6 +561,10 @@ export default function App() {
             screen={screen}
             records={scans}
             historyRecords={historyRecords}
+            pendingHistoryRecordId={pendingHistoryRecordId}
+onPendingHistoryRecordHandled={() =>
+  setPendingHistoryRecordId(null)
+}
             onNavigate={goTo}
             onVerify={handleVerify}
             onReportSubmitted={() => {
