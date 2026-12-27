@@ -26,7 +26,14 @@ type Pin = {
   serial_number: string;
   pin: string;
 };
-
+type PinBatchHistory = {
+  id: string;
+  product_id: string;
+  product_name: string;
+  pin_count: number;
+  created_at: string;
+  exported_at: string | null;
+};
 export default function ProductSecurityScreen({
   brandName,
 }: {
@@ -40,6 +47,7 @@ export default function ProductSecurityScreen({
   const [busy, setBusy] = useState(false);
   const [pins, setPins] = useState<Pin[]>([]);
   const [pinsProductName, setPinsProductName] = useState("");
+  const [batchHistory, setBatchHistory] = useState<PinBatchHistory[]>([]);
   const loadProducts = useCallback(async () => {
     setLoading(true);
 
