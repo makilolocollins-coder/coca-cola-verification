@@ -72,10 +72,25 @@ export default function ProductSecurityScreen({
       setLoading(false);
     }
   }, [brandName]);
+const loadBatchHistory = useCallback(async () => {
+  try {
+    const { data, error } = await supabase
+      .from("scratch_off_pin_batches")
+      .select("id,product_id,product_name,pin_count,created_at,exported_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
 
+    if (error) throw error;
+
+    setBatchHistory((data || []) as PinBatchHistory[]);
+  } catch (error) {
+    console.error("PIN batch history error:", error);
+  }
+}, []);
   useEffect(() => {
-    void loadProducts();
-  }, [loadProducts]);
+  void loadProducts();
+  void loadBatchHistory();
+}, [loadProducts, loadBatchHistory]);
 
   const updateRequirement = async (
     product: Product,
