@@ -4,7 +4,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   ScrollView,
   StyleSheet,
@@ -12,8 +11,6 @@ import {
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 import {
-  categories,
-  sections,
   ScanRecord,
   ScreenName,
   ScanRow,
