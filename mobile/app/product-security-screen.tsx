@@ -48,6 +48,7 @@ export default function ProductSecurityScreen({
   const [pins, setPins] = useState<Pin[]>([]);
   const [pinsProductName, setPinsProductName] = useState("");
   const [batchHistory, setBatchHistory] = useState<PinBatchHistory[]>([]);
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const loadProducts = useCallback(async () => {
     setLoading(true);
 
@@ -142,6 +143,7 @@ const loadBatchHistory = useCallback(async () => {
             void (async () => {
               setBusy(true);
 setPins([]);
+setActiveBatchId(null);
 setPinsProductName(product.product_name);
 
               const allPins: Pin[] = [];
@@ -184,6 +186,7 @@ try {
     if (historyError) throw historyError;
 
     if (historyRow) {
+      setActiveBatchId(historyRow.id);
       setBatchHistory((current) => [
         historyRow as PinBatchHistory,
         ...current,
@@ -272,6 +275,29 @@ try {
         dialogTitle: "Save VERITY scratch-off PINs",
         UTI: "public.comma-separated-values-text",
       });
+            if (activeBatchId) {
+        const exportedAt = new Date().toISOString();
+
+        const { error: exportError } = await supabase
+          .from("scratch_off_pin_batches")
+          .update({ exported_at: exportedAt })
+          .eq("id", activeBatchId);
+
+        if (exportError) {
+          Alert.alert(
+            "Export shared",
+            "The CSV share action completed, but the export status could not be updated."
+          );
+        } else {
+          setBatchHistory((current) =>
+            current.map((item) =>
+              item.id === activeBatchId
+                ? { ...item, exported_at: exportedAt }
+                : item
+            )
+          );
+        }
+      }
     } catch (error) {
       Alert.alert(
         "Export failed",
@@ -398,7 +424,7 @@ try {
               </View>
 
               <Text style={styles.status}>
-                {item.exported_at ? "EXPORTED" : "NOT EXPORTED"}
+                {item.exported_at ? "SHARED" : "NOT SHARED"}
               </Text>
             </View>
           ))
