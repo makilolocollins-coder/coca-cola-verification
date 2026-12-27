@@ -140,7 +140,7 @@ export default function HomeDashboard({
           Identify a product
         </Text>
               <Text style={styles.scanDescription}>
-          Scan the product's VERITY QR credential
+              <Text style={styles.scanDescription}>
           to begin an authenticity check.
         </Text>
         <View style={styles.scanFooter}>
