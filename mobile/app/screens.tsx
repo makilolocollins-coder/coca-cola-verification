@@ -845,13 +845,6 @@ if (selectedHistoryRecord) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.eyebrow}>
-          VERITY / PRODUCT CHECK
-        </Text>
-
-        <Text style={styles.title}>
-          Identify product.
-        </Text>
 
         <Text style={styles.description}>
           Detect your location and photograph the surroundings before
