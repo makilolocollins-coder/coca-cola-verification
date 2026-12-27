@@ -285,10 +285,22 @@ export function ScanRow({
       onPress={onPress}
       activeOpacity={0.75}
     >
-      <Image
-        source={{ uri: scan.image }}
-        style={styles.scanImage}
-      />
+      {scan.image ? (
+  <Image
+    source={{ uri: scan.image }}
+    style={styles.scanImage}
+  />
+) : (
+  <View style={styles.scanImagePlaceholder}>
+    <MaterialCommunityIcons
+      name="package-variant"
+      size={23}
+      color={colors.gold}
+    />
+  </View>
+)}
+
+      
 
       <View style={styles.scanInfo}>
         <Text
@@ -448,6 +460,16 @@ function createStyles(
       borderRadius: 8,
       backgroundColor: colors.surface,
     },
+
+    scanImagePlaceholder: {
+  width: 44,
+  height: 48,
+  borderRadius: 8,
+  backgroundColor: colors.surface,
+  alignItems: "center",
+  justifyContent: "center",
+},
+    
     scanInfo: {
       flex: 1,
       minWidth: 0,
