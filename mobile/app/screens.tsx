@@ -1130,13 +1130,7 @@ if (selectedHistoryRecord) {
         style={styles.page}
         contentContainerStyle={styles.content}
       >
-        <Text style={styles.eyebrow}>
-          YOUR ACCOUNT
-        </Text>
-
-        <Text style={styles.title}>
-          Profile
-        </Text>
+        
 
         <InfoCard
           icon="shield-checkmark-outline"
