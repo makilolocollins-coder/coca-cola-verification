@@ -1083,13 +1083,7 @@ if (selectedHistoryRecord) {
         style={styles.page}
         contentContainerStyle={styles.content}
       >
-        <Text style={styles.eyebrow}>
-          YOUR ACTIVITY
-        </Text>
-
-        <Text style={styles.title}>
-          Scan history
-        </Text>
+        
 
         {records.length > 0 ? (
           records.map((record, index) => (
