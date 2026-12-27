@@ -73,7 +73,6 @@ const screenTitles: Partial<Record<ScreenName, string>> = {
   Alerts: "Product alerts",
   Registry: "Product registry",
   Report: "Report a product",
-  Company: "Company portal",
 };
 
 function mapHistoryRecord(
