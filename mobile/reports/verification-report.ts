@@ -48,6 +48,24 @@ function createVerificationReportHtml(
   const note = escapeHtml(displayValue(record.result_note));
   const date = escapeHtml(formatDate(record.created_at));
   const recordId = escapeHtml(displayValue(record.id));
+    const location = escapeHtml(displayValue(record.location_label));
+  const gpsAccuracy =
+    typeof record.gps_accuracy === "number"
+      ? `${Math.round(record.gps_accuracy)} metres`
+      : "Not available";
+  const latitude =
+    typeof record.latitude === "number"
+      ? record.latitude.toFixed(6)
+      : "Not available";
+  const longitude =
+    typeof record.longitude === "number"
+      ? record.longitude.toFixed(6)
+      : "Not available";
+  const capturedAt = escapeHtml(
+    record.captured_at
+      ? formatDate(record.captured_at)
+      : "Not available"
+  );
 
   return `<!DOCTYPE html>
 <html>
