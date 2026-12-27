@@ -245,7 +245,15 @@ function createVerificationReportHtml(
 
   <h2 class="section-title">03 &nbsp; VERITY ASSESSMENT NOTE</h2>
   <div class="note">${note}</div>
-
+  <h2 class="section-title">04 &nbsp; SCAN LOCATION AND EVIDENCE</h2>
+  <table class="details">
+    <tr><td>Recorded location</td><td>${location}</td></tr>
+    <tr><td>GPS accuracy</td><td>${escapeHtml(gpsAccuracy)}</td></tr>
+    <tr><td>Latitude</td><td>${escapeHtml(latitude)}</td></tr>
+    <tr><td>Longitude</td><td>${escapeHtml(longitude)}</td></tr>
+    <tr><td>Evidence captured</td><td>${capturedAt}</td></tr>
+  </table>
+  
   <h2 class="section-title">04 &nbsp; RECORD DETAILS</h2>
   <table class="details">
     <tr><td>Date recorded</td><td>${date}</td></tr>
