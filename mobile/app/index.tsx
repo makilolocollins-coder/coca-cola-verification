@@ -126,6 +126,8 @@ export default function App() {
   const [historyRecords, setHistoryRecords] = useState<
     ConsumerHistoryRecord[]
   >([]);
+  const [pendingHistoryRecordId, setPendingHistoryRecordId] =
+  useState<string | null>(null);
 
   const [reportsSubmitted, setReportsSubmitted] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -379,9 +381,10 @@ export default function App() {
   };
 
   // Open a selected history record.
-  const openHistoryRecord = (_item: ScanRecord) => {
-    selectTab("History");
-  };
+  const openHistoryRecord = (item: ScanRecord) => {
+  setPendingHistoryRecordId(item.id);
+  selectTab("History");
+};
 
   // Wait for the user's account role to load.
   if (loadingProfile) {
