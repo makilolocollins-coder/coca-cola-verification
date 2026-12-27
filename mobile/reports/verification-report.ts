@@ -254,7 +254,7 @@ function createVerificationReportHtml(
     <tr><td>Evidence captured</td><td>${capturedAt}</td></tr>
   </table>
   
-  <h2 class="section-title">04 &nbsp; RECORD DETAILS</h2>
+  <h2 class="section-title">05 &nbsp; RECORD DETAILS</h2>
   <table class="details">
     <tr><td>Date recorded</td><td>${date}</td></tr>
     <tr><td>Record reference</td><td>${recordId}</td></tr>
