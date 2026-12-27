@@ -1173,13 +1173,7 @@ if (selectedHistoryRecord) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.eyebrow}>
-          VERITY / PRODUCT DATABASE
-        </Text>
-
-        <Text style={styles.title}>
-          Product Registry
-        </Text>
+        
 
         <Text style={styles.description}>
           Browse product catalogue records registered with VERITY.
