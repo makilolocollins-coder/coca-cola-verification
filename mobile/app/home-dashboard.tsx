@@ -376,34 +376,7 @@ export default function HomeDashboard({
         </View>
       </View>
 
-      {/* COMPANY ACCESS */}
-      <TouchableOpacity
-        style={styles.companyCard}
-        onPress={() => onNavigate("Company")}
-        activeOpacity={0.8}
-      >
-        <MaterialCommunityIcons
-          name="domain"
-          size={24}
-          color={colors.gold}
-        />
 
-        <View style={{ flex: 1 }}>
-          <Text style={styles.companyTitle}>
-            Industry access
-          </Text>
-
-          <Text style={styles.companySubtitle}>
-            Food manufacturers and FMCG companies
-          </Text>
-        </View>
-
-        <Ionicons
-          name="arrow-forward"
-          size={18}
-          color={colors.gold}
-        />
-      </TouchableOpacity>
 
       <Text style={styles.footer}>
         VERITY · FOOD INTELLIGENCE
