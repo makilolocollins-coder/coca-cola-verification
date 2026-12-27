@@ -219,35 +219,7 @@ export default function HomeDashboard({
         </View>
       </View>
 
-      {/* PRODUCT REGISTRY SHORTCUT */}
-      <View style={styles.sectionHeader}>
-        <View>
-          <Text style={styles.sectionEyebrow}>
-            PRODUCT RECORDS
-          </Text>
-
-          <Text style={styles.sectionTitle}>
-            Product registry
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          onPress={() => onNavigate("Registry")}
-          style={styles.viewAll}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.viewAllText}>
-            Browse registry
-          </Text>
-
-          <Ionicons
-            name="arrow-forward"
-            size={15}
-            color={colors.gold}
-          />
-        </TouchableOpacity>
-      </View>
-
+  
       
       {/* RECENT VERIFICATIONS */}
       <View style={styles.sectionHeader}>
@@ -352,6 +324,36 @@ export default function HomeDashboard({
           </View>
         )}
       </View>
+
+          {/* PRODUCT REGISTRY SHORTCUT */}
+      <View style={styles.sectionHeader}>
+        <View>
+          <Text style={styles.sectionEyebrow}>
+            PRODUCT RECORDS
+          </Text>
+
+          <Text style={styles.sectionTitle}>
+            Product registry
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => onNavigate("Registry")}
+          style={styles.viewAll}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.viewAllText}>
+            Browse registry
+          </Text>
+
+          <Ionicons
+            name="arrow-forward"
+            size={15}
+            color={colors.gold}
+          />
+        </TouchableOpacity>
+      </View>
+
 
       {/* TRUST STATEMENT */}
       <View style={styles.trustCard}>
