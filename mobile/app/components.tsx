@@ -51,7 +51,6 @@ export type ScreenName =
   | "History"
   | "Report"
   | "Registry"
-  | "Company"
   | "Alerts"
   | "Profile";
 
