@@ -42,11 +42,9 @@ export default function HomeDashboard({
     (item) => item.status === "VERIFIED"
   ).length;
 
-  const checkNeededCount = scans.filter(
-    (item) =>
-      item.status === "SUSPICIOUS" ||
-      item.status === "UNVERIFIED"
-  ).length;
+  const suspiciousCount = scans.filter(
+  (item) => item.status === "SUSPICIOUS"
+).length;
 
   return (
     <ScrollView
@@ -176,7 +174,7 @@ export default function HomeDashboard({
           </Text>
 
           <Text style={styles.statLabel}>
-            TOTAL CHECKS
+            RECORDED CHECKS
           </Text>
         </TouchableOpacity>
 
@@ -194,7 +192,7 @@ export default function HomeDashboard({
           </Text>
 
           <Text style={styles.statLabel}>
-            VERIFIED
+            REGISTERED
           </Text>
         </View>
 
@@ -208,11 +206,11 @@ export default function HomeDashboard({
           </View>
 
           <Text style={styles.statValue}>
-            {checkNeededCount}
+            {suspiciousCount}
           </Text>
 
           <Text style={styles.statLabel}>
-            CHECK NEEDED
+            SUSPICIOUS
           </Text>
         </View>
       </View>
