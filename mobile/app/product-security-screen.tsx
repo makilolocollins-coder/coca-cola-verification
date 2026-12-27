@@ -431,13 +431,19 @@ try {
         )}
       </View>
       
-      <TouchableOpacity
+            <TouchableOpacity
         style={styles.refresh}
-        onPress={() => void loadProducts()}
+        onPress={() => {
+          void loadProducts();
+          void loadBatchHistory();
+        }}
         disabled={loading || busy}
       >
-        <Text style={styles.buttonText}>Refresh products</Text>
+        <Text style={styles.buttonText}>
+          Refresh products & PIN history
+        </Text>
       </TouchableOpacity>
+      
     </ScrollView>
   );
 }
