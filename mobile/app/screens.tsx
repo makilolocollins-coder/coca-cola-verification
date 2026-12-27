@@ -1154,13 +1154,7 @@ if (selectedHistoryRecord) {
         style={styles.page}
         contentContainerStyle={styles.content}
       >
-        <Text style={styles.eyebrow}>
-          PRODUCT SAFETY
-        </Text>
-
-        <Text style={styles.title}>
-          Alerts
-        </Text>
+        
 
         <InfoCard
           icon="notifications-outline"
