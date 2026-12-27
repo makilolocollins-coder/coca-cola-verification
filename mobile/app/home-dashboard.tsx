@@ -196,14 +196,14 @@ export default function HomeDashboard({
             {verifiedCount}
           </Text>
 
-          <Text style={styles.statHint}>
-  {scans.length > 0
-    ? `${registeredRate}% of checks`
-    : "No checks yet"}
-</Text>
-          
-          <Text style={styles.statLabel}>
+                    <Text style={styles.statLabel}>
             REGISTERED
+          </Text>
+
+          <Text style={styles.statHint}>
+            {scans.length > 0
+              ? `${registeredRate}% of checks`
+              : "No checks yet"}
           </Text>
         </View>
 
