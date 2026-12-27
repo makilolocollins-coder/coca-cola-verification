@@ -187,7 +187,7 @@ export default function HistoryDetailScreen({
           value={identifierMatch}
         />
       </View>
-            <View style={styles.card}>
+              <View style={styles.card}>
         <Text style={styles.sectionTitle}>
           Scan location and evidence
         </Text>
