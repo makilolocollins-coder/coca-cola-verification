@@ -1361,51 +1361,7 @@ if (selectedHistoryRecord) {
     );
   }
 
-  // COMPANY PORTAL SCREEN
-  if (screen === "Company") {
-    return (
-      <ScrollView
-        style={styles.page}
-        contentContainerStyle={styles.content}
-      >
-        <Text style={styles.eyebrow}>
-          VERITY / BUSINESS SOLUTIONS
-        </Text>
 
-        <Text style={styles.title}>
-          Company Portal
-        </Text>
-
-        <Text style={styles.description}>
-          A dedicated space for food manufacturers and authorised
-          brand representatives to manage product verification.
-        </Text>
-
-        <View style={styles.card}>
-          <MaterialCommunityIcons
-            name="domain"
-            size={42}
-            color={colors.gold}
-          />
-
-          <Text style={styles.cardTitle}>
-            Manufacturer dashboard
-          </Text>
-
-          <Text style={styles.description}>
-            Manufacturer accounts access their dedicated dashboard
-            after signing in with an authorised account.
-          </Text>
-        </View>
-
-        <InfoCard
-          icon="shield-checkmark-outline"
-          title="Authorised access"
-          text="Manufacturer access is controlled by VERITY account roles. Sign in with an authorised manufacturer account to access the fleet and company dashboard."
-        />
-      </ScrollView>
-    );
-  }
 
   // HOME FALLBACK
   return (
