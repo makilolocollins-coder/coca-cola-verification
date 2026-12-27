@@ -158,6 +158,46 @@ try {
 
   allPins.push(...batch);
   setPins([...allPins]);
+  if (batch.length > 0) {
+  try {
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser();
+
+    if (userError) throw userError;
+    if (!userData.user) {
+      throw new Error("Your session has expired.");
+    }
+
+    const { data: historyRow, error: historyError } = await supabase
+      .from("scratch_off_pin_batches")
+      .insert({
+        product_id: product.id,
+        user_id: userData.user.id,
+        product_name: product.product_name,
+        pin_count: batch.length,
+      })
+      .select(
+        "id,product_id,product_name,pin_count,created_at,exported_at"
+      )
+      .single();
+
+    if (historyError) throw historyError;
+
+    if (historyRow) {
+      setBatchHistory((current) => [
+        historyRow as PinBatchHistory,
+        ...current,
+      ]);
+    }
+  } catch (historyError) {
+    Alert.alert(
+      "History not saved",
+      historyError instanceof Error
+        ? historyError.message
+        : "PINs were generated, but their history could not be saved."
+    );
+  }
+}
 
               
                 Alert.alert(
