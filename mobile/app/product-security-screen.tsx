@@ -368,6 +368,43 @@ try {
         </View>
       )}
 
+
+        <View style={styles.card}>
+        <Text style={styles.productName}>PIN GENERATION HISTORY</Text>
+        <Text style={styles.meta}>
+          Your 50 most recent generated PIN batches
+        </Text>
+
+        {batchHistory.length === 0 ? (
+          <Text style={styles.meta}>
+            No PIN batches have been recorded yet.
+          </Text>
+        ) : (
+          batchHistory.map((item) => (
+            <View
+              key={item.id}
+              style={styles.pinRow}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>
+                  {item.product_name}
+                </Text>
+                <Text style={styles.meta}>
+                  {item.pin_count} PINs generated
+                </Text>
+                <Text style={styles.meta}>
+                  {new Date(item.created_at).toLocaleString()}
+                </Text>
+              </View>
+
+              <Text style={styles.status}>
+                {item.exported_at ? "EXPORTED" : "NOT EXPORTED"}
+              </Text>
+            </View>
+          ))
+        )}
+      </View>
+      
       <TouchableOpacity
         style={styles.refresh}
         onPress={() => void loadProducts()}
