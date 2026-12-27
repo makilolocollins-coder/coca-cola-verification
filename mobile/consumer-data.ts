@@ -14,6 +14,11 @@ export type ConsumerHistoryRecord = {
   identifiers_match: boolean | null;
   result_note: string | null;
   evidence_photo_path: string | null;
+  location_label?: string | null;
+  gps_accuracy?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  captured_at?: string | null;
   created_at: string;
 };
 
@@ -140,6 +145,47 @@ export async function getConsumerVerificationHistory(): Promise<
   }
 
   const records = (data || []) as ConsumerHistoryRecord[];
+    const evidencePaths = records
+    .map((record) => record.evidence_photo_path)
+    .filter((path): path is string => Boolean(path));
+
+  if (evidencePaths.length > 0) {
+    const { data: evidenceRows, error: evidenceError } = await supabase
+      .from("scan_evidence")
+      .select(
+        "photo_path, location_label, gps_accuracy, latitude, longitude, captured_at"
+      )
+      .eq("user_id", user.id)
+      .in("photo_path", evidencePaths);
+
+    if (evidenceError) {
+      console.error(
+        "VERITY location evidence loading failed:",
+        evidenceError.message
+      );
+    } else {
+      const evidenceByPath = new Map(
+        (evidenceRows || []).map((evidence) => [
+          evidence.photo_path,
+          evidence,
+        ])
+      );
+
+      records.forEach((record) => {
+        const evidence = record.evidence_photo_path
+          ? evidenceByPath.get(record.evidence_photo_path)
+          : undefined;
+
+        if (evidence) {
+          record.location_label = evidence.location_label;
+          record.gps_accuracy = evidence.gps_accuracy;
+          record.latitude = evidence.latitude;
+          record.longitude = evidence.longitude;
+          record.captured_at = evidence.captured_at;
+        }
+      });
+    }
+  }
 
   return records.sort((a, b) => {
     const dateA = new Date(a.created_at || 0).getTime();
