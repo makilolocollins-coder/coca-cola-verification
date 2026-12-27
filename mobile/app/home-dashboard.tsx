@@ -219,72 +219,25 @@ export default function HomeDashboard({
         </View>
       </View>
 
-      {/* EXPLORE */}
+      {/* PRODUCT REGISTRY SHORTCUT */}
       <View style={styles.sectionHeader}>
         <View>
           <Text style={styles.sectionEyebrow}>
-            DISCOVER
+            PRODUCT RECORDS
           </Text>
 
           <Text style={styles.sectionTitle}>
-            Explore VERITY
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.exploreGrid}>
-        {sections.map((item) => (
-          <TouchableOpacity
-            key={item.screen}
-            style={styles.exploreCard}
-            onPress={() => onNavigate(item.screen)}
-            activeOpacity={0.8}
-          >
-            <View style={styles.exploreIcon}>
-              <MaterialCommunityIcons
-                name={item.icon as any}
-                size={23}
-                color={colors.gold}
-              />
-            </View>
-
-            <Text style={styles.exploreTitle}>
-              {item.title}
-            </Text>
-
-            <Text style={styles.exploreDescription}>
-              {item.subtitle}
-            </Text>
-
-            <View style={styles.exploreArrow}>
-              <Ionicons
-                name="arrow-forward"
-                size={16}
-                color={colors.gold}
-              />
-            </View>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* PRODUCT CATEGORIES */}
-      <View style={styles.sectionHeader}>
-        <View>
-          <Text style={styles.sectionEyebrow}>
-            PRODUCT DISCOVERY
-          </Text>
-
-          <Text style={styles.sectionTitle}>
-            Browse categories
+            Product registry
           </Text>
         </View>
 
         <TouchableOpacity
           onPress={() => onNavigate("Registry")}
           style={styles.viewAll}
+          activeOpacity={0.8}
         >
           <Text style={styles.viewAllText}>
-            View registry
+            Browse registry
           </Text>
 
           <Ionicons
@@ -295,47 +248,7 @@ export default function HomeDashboard({
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoryList}
-        nestedScrollEnabled
-      >
-        {categories.map((item) => (
-          <TouchableOpacity
-            key={item.name}
-            style={styles.categoryCard}
-            onPress={() => onNavigate("Registry")}
-            activeOpacity={0.85}
-          >
-            <Image
-              source={{ uri: item.image }}
-              style={styles.categoryImage}
-            />
-
-            <View style={styles.categoryOverlay} />
-
-            <View style={styles.categoryIcon}>
-              <MaterialCommunityIcons
-                name={item.icon as any}
-                size={21}
-                color={colors.goldLight}
-              />
-            </View>
-
-            <View style={styles.categoryCopy}>
-              <Text style={styles.categoryName}>
-                {item.name}
-              </Text>
-
-              <Text style={styles.categorySubtitle}>
-                {item.sub}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
+      
       {/* RECENT VERIFICATIONS */}
       <View style={styles.sectionHeader}>
         <View>
