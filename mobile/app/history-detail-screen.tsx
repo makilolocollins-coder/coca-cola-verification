@@ -187,6 +187,52 @@ export default function HistoryDetailScreen({
           value={identifierMatch}
         />
       </View>
+            <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          Scan location and evidence
+        </Text>
+
+        <DetailRow
+          label="Recorded location"
+          value={displayValue(record.location_label)}
+        />
+
+        <DetailRow
+          label="GPS accuracy"
+          value={
+            typeof record.gps_accuracy === "number"
+              ? `${Math.round(record.gps_accuracy)} metres`
+              : "Not available"
+          }
+        />
+
+        <DetailRow
+          label="Latitude"
+          value={
+            typeof record.latitude === "number"
+              ? record.latitude.toFixed(6)
+              : "Not available"
+          }
+        />
+
+        <DetailRow
+          label="Longitude"
+          value={
+            typeof record.longitude === "number"
+              ? record.longitude.toFixed(6)
+              : "Not available"
+          }
+        />
+
+        <DetailRow
+          label="Evidence captured"
+          value={
+            record.captured_at
+              ? formatDate(record.captured_at)
+              : "Not available"
+          }
+        />
+      </View>
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>
