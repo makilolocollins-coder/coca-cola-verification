@@ -209,7 +209,11 @@ export function StatusBadge({
           { color: config.color },
         ]}
       >
-        {status}
+        {status === "VERIFIED"
+  ? "REGISTERED"
+  : status === "UNVERIFIED"
+  ? "UNREGISTERED"
+  : "SUSPICIOUS"}
       </Text>
     </View>
   );
