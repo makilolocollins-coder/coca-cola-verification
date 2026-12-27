@@ -98,8 +98,17 @@ function mapHistoryRecord(
       "Unidentified product",
     category: record.category || "Uncategorised",
     time: record.created_at
-      ? new Date(record.created_at).toLocaleString()
-      : "Date unavailable",
+  ? new Date(record.created_at).toLocaleString(
+      undefined,
+      {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }
+    )
+  : "Date unavailable",
     status: mappedStatus,
     image: "",
   };
