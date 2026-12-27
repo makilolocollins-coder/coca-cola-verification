@@ -52,6 +52,8 @@ type Props = {
   onNavigate: (screen: ScreenName) => void;
   onVerify: (code: string) => void;
   onReportSubmitted: () => void;
+  pendingHistoryRecordId?: string | null;
+  onPendingHistoryRecordHandled?: () => void;
 };
 
 type Product = {
@@ -83,7 +85,10 @@ export default function Screens({
   historyRecords,
   onNavigate,
   onReportSubmitted,
+  pendingHistoryRecordId,
+  onPendingHistoryRecordHandled,
 }: Props) {
+  
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
@@ -682,6 +687,29 @@ if (
 
     setSelectedHistoryRecord(record);
   };
+
+    // Open a history record selected from the Home dashboard.
+  useEffect(() => {
+    if (screen !== "History" || !pendingHistoryRecordId) {
+      return;
+    }
+
+    const recordExists = historyRecords.some(
+      (record) => record.id === pendingHistoryRecordId
+    );
+
+    if (!recordExists) {
+      return;
+    }
+
+    openHistoryRecord(pendingHistoryRecordId);
+    onPendingHistoryRecordHandled?.();
+  }, [
+    screen,
+    pendingHistoryRecordId,
+    historyRecords,
+    onPendingHistoryRecordHandled,
+  ]);
 
 
 if (selectedHistoryRecord) {
