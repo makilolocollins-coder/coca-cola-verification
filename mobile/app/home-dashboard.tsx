@@ -46,6 +46,11 @@ export default function HomeDashboard({
   (item) => item.status === "SUSPICIOUS"
 ).length;
 
+  const registeredRate =
+  scans.length > 0
+    ? Math.round((verifiedCount / scans.length) * 100)
+    : 0;
+  
   return (
     <ScrollView
       style={styles.container}
@@ -191,6 +196,12 @@ export default function HomeDashboard({
             {verifiedCount}
           </Text>
 
+          <Text style={styles.statHint}>
+  {scans.length > 0
+    ? `${registeredRate}% of checks`
+    : "No checks yet"}
+</Text>
+          
           <Text style={styles.statLabel}>
             REGISTERED
           </Text>
@@ -604,6 +615,13 @@ function createStyles(
       marginTop: 3,
     },
 
+    statHint: {
+  color: colors.textSecondary,
+  fontSize: 8,
+  fontWeight: "600",
+  marginTop: 5,
+},
+    
     sectionHeader: {
       paddingHorizontal: 21,
       marginBottom: 13,
