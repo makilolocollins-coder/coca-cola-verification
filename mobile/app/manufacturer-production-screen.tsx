@@ -788,7 +788,30 @@ export default function ManufacturerProductionScreen({
       </Text>
     </TouchableOpacity>
   )}
-              
+                          <View style={styles.batchActions}>
+                {!item.batch_number.startsWith("LEGACY-") &&
+                  ["CREDENTIALS_ACTIVATED", "CLOSED"].includes(item.status) && (
+                    <TouchableOpacity
+                      style={styles.smallButton}
+                      onPress={() => void exportBatch(item)}
+                      disabled={busy}
+                    >
+                      <Text style={styles.smallButtonText}>
+                        Print labels
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                <TouchableOpacity
+                  style={styles.outlineButton}
+                  onPress={() => void loadUnits(item.id)}
+                  disabled={busy}
+                >
+                  <Text style={styles.outlineButtonText}>
+                    Units
+                  </Text>
+                </TouchableOpacity>
+              </View>  
                               
                 <TouchableOpacity
                   style={styles.outlineButton}
