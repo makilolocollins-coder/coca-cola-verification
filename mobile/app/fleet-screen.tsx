@@ -1075,13 +1075,7 @@ const updateConsumerReport = async (
       brandName={manufacturerBrand.brandName}
     />
   )}
-            
-            {activeManufacturerTab === "security" &&
-  manufacturerBrand?.brandName && (
-    <ProductSecurityScreen
-      brandName={manufacturerBrand.brandName}
-    />
-  )}
+
 
 {activeManufacturerTab === "incidents" && (
   <SecurityIncidentsScreen />
