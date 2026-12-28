@@ -31,7 +31,7 @@ type Batch = {
   batch_number: string;
   unit_count: number;
   status: string;
-  created_at: string;
+  is_legacy_import: boolean;
   production_completed_at: string | null;
   credentials_activated_at: string | null;
   closed_at: string | null;
@@ -107,7 +107,7 @@ export default function ManufacturerProductionScreen({
         supabase
           .from("manufacturer_product_batches")
           .select(
-            "id,product_id,batch_number,unit_count,status,created_at,production_completed_at,credentials_activated_at,closed_at,production_date,expiry_date,manufacturing_location,last_exported_at,export_count"
+                        "id,product_id,batch_number,unit_count,status,is_legacy_import,created_at,production_completed_at,credentials_activated_at,closed_at,production_date,expiry_date,manufacturing_location,last_exported_at,export_count"
           )
           .eq("manufacturer_id", manufacturerId)
           .order("created_at", { ascending: false })
@@ -728,68 +728,71 @@ export default function ManufacturerProductionScreen({
                 </Text>
 
                 <Text style={styles.mutedText}>
-                  !item.is_legacy_import? "LEGACY IMPORTED" : item.status}
+                                  <Text style={styles.mutedText}>
+                  {item.unit_count} units · {item.is_legacy_import ? "LEGACY IMPORTED" : item.status}
                 </Text>
 
                 <Text style={styles.mutedText}>
                   Exports: {item.export_count}
                 </Text>
               </View>
- !item.is_legacy_import&&
-  item.status === "REGISTERED" && (
-    <TouchableOpacity
-      style={styles.smallButton}
-      onPress={() =>
-        void runBatchTransition(
-          item,
-          "complete_manufacturer_batch_production"
-        )
-      }
-      disabled={busy}
-    >
-      <Text style={styles.smallButtonText}>
-        Production completed
-      </Text>
-    </TouchableOpacity>
-  )}
 
-!item.is_legacy_import &&
-  item.status === "PRODUCTION_COMPLETED" && (
-    <TouchableOpacity
-      style={styles.smallButton}
-      onPress={() =>
-        void runBatchTransition(
-          item,
-          "activate_manufacturer_batch_credentials"
-        )
-      }
-      disabled={busy}
-    >
-      <Text style={styles.smallButtonText}>
-        Activate credentials
-      </Text>
-    </TouchableOpacity>
-  )}
+              {!item.is_legacy_import &&
+                item.status === "REGISTERED" && (
+                  <TouchableOpacity
+                    style={styles.smallButton}
+                    onPress={() =>
+                      void runBatchTransition(
+                        item,
+                        "complete_manufacturer_batch_production"
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    <Text style={styles.smallButtonText}>
+                      Production completed
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
-!item.is_legacy_import &&
-  item.status === "CREDENTIALS_ACTIVATED" && (
-    <TouchableOpacity
-      style={styles.smallButton}
-      onPress={() =>
-        void runBatchTransition(
-          item,
-          "close_manufacturer_batch"
-        )
-      }
-      disabled={busy}
-    >
-      <Text style={styles.smallButtonText}>
-        Close batch
-      </Text>
-    </TouchableOpacity>
-  )}
-                          <View style={styles.batchActions}>
-                !item.is_legacy_import &&
+              {!item.is_legacy_import &&
+                item.status === "PRODUCTION_COMPLETED" && (
+                  <TouchableOpacity
+                    style={styles.smallButton}
+                    onPress={() =>
+                      void runBatchTransition(
+                        item,
+                        "activate_manufacturer_batch_credentials"
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    <Text style={styles.smallButtonText}>
+                      Activate credentials
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+              {!item.is_legacy_import &&
+                item.status === "CREDENTIALS_ACTIVATED" && (
+                  <TouchableOpacity
+                    style={styles.smallButton}
+                    onPress={() =>
+                      void runBatchTransition(
+                        item,
+                        "close_manufacturer_batch"
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    <Text style={styles.smallButtonText}>
+                      Close batch
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+              <View style={styles.batchActions}>
+                {!item.is_legacy_import &&
                   ["CREDENTIALS_ACTIVATED", "CLOSED"].includes(item.status) && (
                     <TouchableOpacity
                       style={styles.smallButton}
@@ -801,6 +804,17 @@ export default function ManufacturerProductionScreen({
                       </Text>
                     </TouchableOpacity>
                   )}
+
+                <TouchableOpacity
+                  style={styles.outlineButton}
+                  onPress={() => void loadUnits(item.id)}
+                  disabled={busy}
+                >
+                  <Text style={styles.outlineButtonText}>
+                    Units
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
                 <TouchableOpacity
                   style={styles.outlineButton}
