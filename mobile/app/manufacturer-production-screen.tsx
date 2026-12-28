@@ -728,14 +728,14 @@ export default function ManufacturerProductionScreen({
                 </Text>
 
                 <Text style={styles.mutedText}>
-                  {item.unit_count} units · {item.batch_number.startsWith("LEGACY-") ? "LEGACY IMPORTED" : item.status}
+                  !item.is_legacy_import? "LEGACY IMPORTED" : item.status}
                 </Text>
 
                 <Text style={styles.mutedText}>
                   Exports: {item.export_count}
                 </Text>
               </View>
-{!item.batch_number.startsWith("LEGACY-") &&
+ !item.is_legacy_import&&
   item.status === "REGISTERED" && (
     <TouchableOpacity
       style={styles.smallButton}
@@ -753,7 +753,7 @@ export default function ManufacturerProductionScreen({
     </TouchableOpacity>
   )}
 
-{!item.batch_number.startsWith("LEGACY-") &&
+!item.is_legacy_import &&
   item.status === "PRODUCTION_COMPLETED" && (
     <TouchableOpacity
       style={styles.smallButton}
@@ -771,7 +771,7 @@ export default function ManufacturerProductionScreen({
     </TouchableOpacity>
   )}
 
-{!item.batch_number.startsWith("LEGACY-") &&
+!item.is_legacy_import &&
   item.status === "CREDENTIALS_ACTIVATED" && (
     <TouchableOpacity
       style={styles.smallButton}
@@ -789,7 +789,7 @@ export default function ManufacturerProductionScreen({
     </TouchableOpacity>
   )}
                           <View style={styles.batchActions}>
-                {!item.batch_number.startsWith("LEGACY-") &&
+                !item.is_legacy_import &&
                   ["CREDENTIALS_ACTIVATED", "CLOSED"].includes(item.status) && (
                     <TouchableOpacity
                       style={styles.smallButton}
