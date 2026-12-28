@@ -465,7 +465,7 @@ export default function ManufacturerProductionScreen({
 
       Alert.alert(
         "Credential export prepared",
-        `${credentials.length} active serial and QR payload records were included. Keep this file restricted to authorised label-production staff.`
+        `${credentials.length} serial numbers and QR credentials were included. Keep this file restricted to authorised label-production staff.`
       );
     } catch (error) {
       Alert.alert(
