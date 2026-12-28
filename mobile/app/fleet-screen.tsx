@@ -20,7 +20,6 @@ import {
   stopTripLocationTracking,
 } from "./location-tracking";
 import ManufacturerFleetDashboard from "./manufacturer-fleet-dashboard";
-import ProductSecurityScreen from "./product-security-screen";
 import SecurityIncidentsScreen from "./security-incidents-screen";
 import ManufacturerDeliveryAnalytics from "./manufacturer-delivery-analytics";
 import ManufacturerScanAnalytics from "./manufacturer-scan-analytics";
@@ -232,7 +231,6 @@ type ManufacturerTab =
   | "deliveries"
   | "intelligence"
   | "reports"
-  | "security"
   | "production"
   | "incidents";
 
@@ -247,8 +245,8 @@ const MANUFACTURER_TABS: {
   { key: "intelligence", label: "Insights", icon: "◉" },
   { key: "reports", label: "Reports", icon: "▤" },
   { key: "production", label: "Production", icon: "▦" },
-  { key: "security", label: "Security", icon: "◇" },
   { key: "incidents", label: "Incidents", icon: "⚑" },
+  { key: "profile", label: "Profile", icon: "●" },
 ];
 
 export default function FleetScreen() {
