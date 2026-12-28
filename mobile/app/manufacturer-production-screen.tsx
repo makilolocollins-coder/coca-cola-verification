@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import * as FileSystem from "expo-file-system/legacy";
+import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
@@ -48,12 +48,12 @@ type Unit = {
   status: string;
 };
 
-type ExportCredential = {
-  serial_number: string;
-  qr_payload: string;
-  product_name: string;
-  barcode: string;
+type PrintLabelResponse = {
+  html: string;
+  count: number;
   batch_number: string;
+  filename: string;
+  error?: string;
 };
 
 export default function ManufacturerProductionScreen({
@@ -387,8 +387,7 @@ export default function ManufacturerProductionScreen({
     }
   };
   
-  
-  const exportBatch = async (batch: Batch) => {
+    const exportBatch = async (batch: Batch) => {
     if (busy) return;
 
     setBusy(true);
@@ -396,89 +395,65 @@ export default function ManufacturerProductionScreen({
     try {
       const available = await Sharing.isAvailableAsync();
 
-      if (!available || !FileSystem.cacheDirectory) {
+      if (!available) {
         throw new Error(
           "File sharing is not available on this device."
         );
       }
 
-      const { data, error } = await supabase.rpc(
-        "export_manufacturer_credentials",
-        { p_batch_id: batch.id }
+      const { data, error } = await supabase.functions.invoke(
+        "manufacturer-print-labels",
+        {
+          body: {
+            batch_id: batch.id,
+          },
+        }
       );
 
       if (error) throw error;
 
-      const credentials = (data || []) as ExportCredential[];
+      const result = data as PrintLabelResponse | null;
 
-      if (credentials.length === 0) {
+      if (
+        !result ||
+        typeof result.html !== "string" ||
+        !result.html.trim() ||
+        result.count < 1
+      ) {
         throw new Error(
-          "There are no credentials available for export."
+          result?.error || "Unable to prepare printable labels."
         );
       }
 
-      const escapeCsv = (value: string) =>
-        `"${String(value ?? "").replace(/"/g, '""')}"`;
-
-      const rows = [
-        [
-          "Product",
-          "Barcode",
-          "Batch Number",
-          "Serial Number",
-          "QR Payload",
-        ],
-        ...credentials.map((item) => [
-          item.product_name,
-          item.barcode,
-          item.batch_number,
-          item.serial_number,
-          item.qr_payload,
-        ]),
-      ];
-
-      const csv =
-        "\uFEFF" +
-        rows
-          .map((row) => row.map(escapeCsv).join(","))
-          .join("\r\n");
-
-      const safeName = batch.batch_number.replace(
-        /[^a-z0-9_-]/gi,
-        "_"
-      );
-
-      const fileUri =
-        `${FileSystem.cacheDirectory}VERITY_${safeName}_CREDENTIALS.csv`;
-
-      await FileSystem.writeAsStringAsync(fileUri, csv, {
-        encoding: FileSystem.EncodingType.UTF8,
+      const pdf = await Print.printToFileAsync({
+        html: result.html,
       });
 
-      await Sharing.shareAsync(fileUri, {
-        mimeType: "text/csv",
-        dialogTitle: "Export VERITY production credentials",
-        UTI: "public.comma-separated-values-text",
+      await Sharing.shareAsync(pdf.uri, {
+        mimeType: "application/pdf",
+        dialogTitle: "Print VERITY product labels",
+        UTI: "com.adobe.pdf",
       });
 
       await loadData();
 
       Alert.alert(
-        "Credential export prepared",
-        `${credentials.length} serial numbers and QR credentials were included. Keep this file restricted to authorised label-production staff.`
+        "Printable labels prepared",
+        `${result.count} labels are ready. Keep the PDF restricted to authorised label-production staff. Cover each PIN with opaque scratch-off foil before sale.`
       );
     } catch (error) {
       Alert.alert(
-        "Credential export failed",
+        "Label generation failed",
         error instanceof Error
           ? error.message
-          : "Unable to export this batch."
+          : "Unable to generate printable labels."
       );
     } finally {
       setBusy(false);
     }
   };
-
+  
+  
   const revokeCredential = async () => {
     if (busy || !serialToRevoke.trim()) return;
 
@@ -553,8 +528,7 @@ export default function ManufacturerProductionScreen({
         </Text>
 
         <Text style={styles.noticeText}>
-          QR payloads are sensitive credentials. Export them only
-          for authorised label production and store the file securely.
+          Label PDFs contain sensitive QR credentials and scratch-off PINs. Restrict access to authorised label-production staff and cover every PIN with opaque scratch-off foil before sale.
         </Text>
       </View>
 
@@ -818,8 +792,10 @@ export default function ManufacturerProductionScreen({
                   style={styles.smallButton}
                   onPress={() => void exportBatch(item)}
                   disabled={
-                    busy || item.status === "REVOKED"
-                  }
+  busy ||
+  !["CREDENTIALS_ACTIVATED", "CLOSED"].includes(item.status)
+}
+                  
                 >
                   <Text style={styles.smallButtonText}>
                     Export
