@@ -24,6 +24,7 @@ import ProductSecurityScreen from "./product-security-screen";
 import SecurityIncidentsScreen from "./security-incidents-screen";
 import ManufacturerDeliveryAnalytics from "./manufacturer-delivery-analytics";
 import ManufacturerScanAnalytics from "./manufacturer-scan-analytics";
+import ManufacturerProductionScreen from "./manufacturer-production-screen";
 type Vehicle = {
   id: string;
   registration_number: string;
@@ -232,6 +233,7 @@ type ManufacturerTab =
   | "intelligence"
   | "reports"
   | "security"
+  | "production"
   | "incidents";
 
 const MANUFACTURER_TABS: {
@@ -244,6 +246,7 @@ const MANUFACTURER_TABS: {
   { key: "deliveries", label: "Deliveries", icon: "⇄" },
   { key: "intelligence", label: "Insights", icon: "◉" },
   { key: "reports", label: "Reports", icon: "▤" },
+  { key: "production", label: "Production", icon: "▦" },
   { key: "security", label: "Security", icon: "◇" },
   { key: "incidents", label: "Incidents", icon: "⚑" },
 ];
@@ -1065,6 +1068,15 @@ const updateConsumerReport = async (
     otherScans={scanStats.other}
   />
 ) : null}
+            {activeManufacturerTab === "production" &&
+  manufacturerBrand?.id &&
+  manufacturerBrand?.brandName && (
+    <ManufacturerProductionScreen
+      manufacturerId={manufacturerBrand.id}
+      brandName={manufacturerBrand.brandName}
+    />
+  )}
+            
             {activeManufacturerTab === "security" &&
   manufacturerBrand?.brandName && (
     <ProductSecurityScreen
