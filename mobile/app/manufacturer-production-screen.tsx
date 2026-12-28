@@ -342,7 +342,52 @@ export default function ManufacturerProductionScreen({
       setBusy(false);
     }
   };
+  const runBatchTransition = async (
+    batch: Batch,
+    action:
+      | "complete_manufacturer_batch_production"
+      | "activate_manufacturer_batch_credentials"
+      | "close_manufacturer_batch"
+  ) => {
+    if (busy) return;
 
+    const actionLabels = {
+      complete_manufacturer_batch_production:
+        "Confirm production completed",
+      activate_manufacturer_batch_credentials:
+        "Activate credentials",
+      close_manufacturer_batch:
+        "Close batch",
+    };
+
+    setBusy(true);
+
+    try {
+      const { error } = await supabase.rpc(action, {
+        p_batch_id: batch.id,
+      });
+
+      if (error) throw error;
+
+      await loadData();
+
+      Alert.alert(
+        "Batch status updated",
+        `${batch.batch_number}: ${actionLabels[action]} completed successfully.`
+      );
+    } catch (error) {
+      Alert.alert(
+        "Batch update failed",
+        error instanceof Error
+          ? error.message
+          : "Unable to update this batch."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  
+  
   const exportBatch = async (batch: Batch) => {
     if (busy) return;
 
@@ -368,7 +413,7 @@ export default function ManufacturerProductionScreen({
 
       if (credentials.length === 0) {
         throw new Error(
-          "There are no active credentials available for export."
+          "There are no credentials available for export."
         );
       }
 
@@ -717,12 +762,63 @@ export default function ManufacturerProductionScreen({
                 </Text>
               </View>
 
+                              {item.status === "REGISTERED" && (
+                  <TouchableOpacity
+                    style={styles.smallButton}
+                    onPress={() =>
+                      void runBatchTransition(
+                        item,
+                        "complete_manufacturer_batch_production"
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    <Text style={styles.smallButtonText}>
+                      Production completed
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {item.status === "PRODUCTION_COMPLETED" && (
+                  <TouchableOpacity
+                    style={styles.smallButton}
+                    onPress={() =>
+                      void runBatchTransition(
+                        item,
+                        "activate_manufacturer_batch_credentials"
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    <Text style={styles.smallButtonText}>
+                      Activate credentials
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {item.status === "CREDENTIALS_ACTIVATED" && (
+                  <TouchableOpacity
+                    style={styles.smallButton}
+                    onPress={() =>
+                      void runBatchTransition(
+                        item,
+                        "close_manufacturer_batch"
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    <Text style={styles.smallButtonText}>
+                      Close batch
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              
               <View style={styles.batchActions}>
                 <TouchableOpacity
                   style={styles.smallButton}
                   onPress={() => void exportBatch(item)}
                   disabled={
-                    busy || item.status !== "REGISTERED"
+                    busy || item.status === "REVOKED"
                   }
                 >
                   <Text style={styles.smallButtonText}>
