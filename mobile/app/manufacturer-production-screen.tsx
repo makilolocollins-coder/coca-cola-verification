@@ -1,0 +1,1080 @@
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import { supabase } from "../supabase";
+import { useTheme } from "../theme-context";
+
+type Product = {
+  id: string;
+  product_name: string;
+  packaging: string;
+  barcode: string;
+  scratch_off_required: boolean;
+  product_slot: number;
+};
+
+type Batch = {
+  id: string;
+  product_id: string;
+  batch_number: string;
+  unit_count: number;
+  status: string;
+  created_at: string;
+  last_exported_at: string | null;
+  export_count: number;
+};
+
+type Unit = {
+  serial_number: string;
+  status: string;
+};
+
+type ExportCredential = {
+  serial_number: string;
+  qr_payload: string;
+  product_name: string;
+  barcode: string;
+  batch_number: string;
+};
+
+export default function ManufacturerProductionScreen({
+  manufacturerId,
+  brandName,
+}: {
+  manufacturerId: string;
+  brandName: string;
+}) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const [selectedBatchId, setSelectedBatchId] = useState("");
+  const [productName, setProductName] = useState("");
+  const [packaging, setPackaging] = useState("");
+  const [barcode, setBarcode] = useState("");
+  const [scratchOffRequired, setScratchOffRequired] = useState(false);
+  const [batchNumber, setBatchNumber] = useState("");
+  const [unitCount, setUnitCount] = useState("100");
+  const [serialToRevoke, setSerialToRevoke] = useState("");
+  const [revocationReason, setRevocationReason] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [unitsLoading, setUnitsLoading] = useState(false);
+
+  const selectedBatch = batches.find(
+    (item) => item.id === selectedBatchId
+  );
+
+  const selectedProduct = products.find(
+    (item) => item.id === selectedProductId
+  );
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const [productResult, batchResult] = await Promise.all([
+        supabase
+          .from("verity_product_catalog")
+          .select(
+            "id,product_name,packaging,barcode,scratch_off_required,product_slot"
+          )
+          .eq("manufacturer_id", manufacturerId)
+          .order("product_name"),
+
+        supabase
+          .from("manufacturer_product_batches")
+          .select(
+            "id,product_id,batch_number,unit_count,status,created_at,last_exported_at,export_count"
+          )
+          .eq("manufacturer_id", manufacturerId)
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ]);
+
+      if (productResult.error) throw productResult.error;
+      if (batchResult.error) throw batchResult.error;
+
+      const nextProducts = (productResult.data || []) as Product[];
+      const nextBatches = (batchResult.data || []) as Batch[];
+
+      setProducts(nextProducts);
+      setBatches(nextBatches);
+
+      if (
+        !selectedProductId &&
+        nextProducts.length > 0
+      ) {
+        setSelectedProductId(nextProducts[0].id);
+      }
+
+      if (
+        selectedBatchId &&
+        !nextBatches.some((item) => item.id === selectedBatchId)
+      ) {
+        setSelectedBatchId("");
+        setUnits([]);
+      }
+    } catch (error) {
+      Alert.alert(
+        "Production records unavailable",
+        error instanceof Error
+          ? error.message
+          : "Unable to load production records."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [manufacturerId, selectedProductId, selectedBatchId]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const loadUnits = async (batchId: string) => {
+    setUnitsLoading(true);
+    setSelectedBatchId(batchId);
+    setSerialToRevoke("");
+    setRevocationReason("");
+
+    try {
+      const { data, error } = await supabase
+        .from("bottle_registry")
+        .select("serial_number,status")
+        .eq("manufacturer_id", manufacturerId)
+        .eq("batch_id", batchId)
+        .order("serial_number")
+        .limit(500);
+
+      if (error) throw error;
+
+      setUnits((data || []) as Unit[]);
+    } catch (error) {
+      Alert.alert(
+        "Batch units unavailable",
+        error instanceof Error
+          ? error.message
+          : "Unable to load this batch."
+      );
+
+      setUnits([]);
+    } finally {
+      setUnitsLoading(false);
+    }
+  };
+
+  const registerProduct = async () => {
+    if (busy) return;
+
+    if (
+      productName.trim().length < 2 ||
+      packaging.trim().length < 2
+    ) {
+      Alert.alert(
+        "Product details required",
+        "Enter the product name and packaging description."
+      );
+      return;
+    }
+
+    if (!/^[0-9]{8,14}$/.test(barcode.trim())) {
+      Alert.alert(
+        "Barcode not valid",
+        "Enter an 8 to 14 digit product barcode."
+      );
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const { data, error } = await supabase.rpc(
+        "register_manufacturer_product",
+        {
+          p_product_name: productName.trim(),
+          p_packaging: packaging.trim(),
+          p_barcode: barcode.trim(),
+          p_scratch_off_required: scratchOffRequired,
+        }
+      );
+
+      if (error) throw error;
+
+      const created = Array.isArray(data) ? data[0] : data;
+
+      if (!created?.product_id) {
+        throw new Error(
+          "The server did not return the new product record."
+        );
+      }
+
+      setProductName("");
+      setPackaging("");
+      setBarcode("");
+      setScratchOffRequired(false);
+
+      await loadData();
+      setSelectedProductId(created.product_id);
+
+      Alert.alert(
+        "Product registered",
+        "The product is now linked to your manufacturer account."
+      );
+    } catch (error) {
+      Alert.alert(
+        "Product registration failed",
+        error instanceof Error
+          ? error.message
+          : "Unable to register this product."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const registerBatch = async () => {
+    if (busy) return;
+
+    const quantity = Number(unitCount.trim());
+
+    if (!selectedProductId) {
+      Alert.alert(
+        "Select a product",
+        "Choose a registered product before creating a batch."
+      );
+      return;
+    }
+
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 500
+    ) {
+      Alert.alert(
+        "Batch size not valid",
+        "A test batch must contain between 1 and 500 units."
+      );
+      return;
+    }
+
+    if (
+      !/^[A-Za-z0-9][A-Za-z0-9_-]{2,49}$/.test(
+        batchNumber.trim()
+      )
+    ) {
+      Alert.alert(
+        "Batch number not valid",
+        "Use 3 to 50 letters, numbers, hyphens, or underscores."
+      );
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const { data, error } = await supabase.rpc(
+        "register_manufacturer_batch",
+        {
+          p_product_id: selectedProductId,
+          p_batch_number: batchNumber.trim().toUpperCase(),
+          p_unit_count: quantity,
+        }
+      );
+
+      if (error) throw error;
+
+      const generated = (data || []) as Array<{
+        batch_id: string;
+        unit_number: number;
+        serial_number: string;
+      }>;
+
+      if (
+        generated.length !== quantity ||
+        !generated[0]?.batch_id
+      ) {
+        throw new Error(
+          "The server did not create the full batch."
+        );
+      }
+
+      const createdBatchId = generated[0].batch_id;
+
+      setBatchNumber("");
+
+      await loadData();
+      await loadUnits(createdBatchId);
+
+      Alert.alert(
+        "Production batch registered",
+        `${generated.length} individual serial numbers and QR credentials have been created. Export the credentials for label production.`
+      );
+    } catch (error) {
+      Alert.alert(
+        "Batch registration failed",
+        error instanceof Error
+          ? error.message
+          : "Unable to register this batch."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportBatch = async (batch: Batch) => {
+    if (busy) return;
+
+    setBusy(true);
+
+    try {
+      const available = await Sharing.isAvailableAsync();
+
+      if (!available || !FileSystem.cacheDirectory) {
+        throw new Error(
+          "File sharing is not available on this device."
+        );
+      }
+
+      const { data, error } = await supabase.rpc(
+        "export_manufacturer_credentials",
+        { p_batch_id: batch.id }
+      );
+
+      if (error) throw error;
+
+      const credentials = (data || []) as ExportCredential[];
+
+      if (credentials.length === 0) {
+        throw new Error(
+          "There are no active credentials available for export."
+        );
+      }
+
+      const escapeCsv = (value: string) =>
+        `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+      const rows = [
+        [
+          "Product",
+          "Barcode",
+          "Batch Number",
+          "Serial Number",
+          "QR Payload",
+        ],
+        ...credentials.map((item) => [
+          item.product_name,
+          item.barcode,
+          item.batch_number,
+          item.serial_number,
+          item.qr_payload,
+        ]),
+      ];
+
+      const csv =
+        "\uFEFF" +
+        rows
+          .map((row) => row.map(escapeCsv).join(","))
+          .join("\r\n");
+
+      const safeName = batch.batch_number.replace(
+        /[^a-z0-9_-]/gi,
+        "_"
+      );
+
+      const fileUri =
+        `${FileSystem.cacheDirectory}VERITY_${safeName}_CREDENTIALS.csv`;
+
+      await FileSystem.writeAsStringAsync(fileUri, csv, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+
+      await Sharing.shareAsync(fileUri, {
+        mimeType: "text/csv",
+        dialogTitle: "Export VERITY production credentials",
+        UTI: "public.comma-separated-values-text",
+      });
+
+      await loadData();
+
+      Alert.alert(
+        "Credential export prepared",
+        `${credentials.length} active serial and QR payload records were included. Keep this file restricted to authorised label-production staff.`
+      );
+    } catch (error) {
+      Alert.alert(
+        "Credential export failed",
+        error instanceof Error
+          ? error.message
+          : "Unable to export this batch."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revokeCredential = async () => {
+    if (busy || !serialToRevoke.trim()) return;
+
+    if (revocationReason.trim().length < 5) {
+      Alert.alert(
+        "Reason required",
+        "Enter a clear revocation reason of at least five characters."
+      );
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const { data, error } = await supabase.rpc(
+        "revoke_manufacturer_credential",
+        {
+          p_serial_number: serialToRevoke.trim(),
+          p_reason: revocationReason.trim(),
+        }
+      );
+
+      if (error) throw error;
+
+      setSerialToRevoke("");
+      setRevocationReason("");
+
+      if (selectedBatchId) {
+        await loadUnits(selectedBatchId);
+      }
+
+      Alert.alert(
+        "Credential revoked",
+        data?.already_revoked
+          ? "This credential was already revoked."
+          : "The credential is now revoked and will fail future verification."
+      );
+    } catch (error) {
+      Alert.alert(
+        "Revocation failed",
+        error instanceof Error
+          ? error.message
+          : "Unable to revoke this credential."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <Text style={styles.eyebrow}>
+        VERITY / {brandName.toUpperCase()} PRODUCTION
+      </Text>
+
+      <Text style={styles.title}>
+        Product and batch registration
+      </Text>
+
+      <Text style={styles.description}>
+        Register products, create traceable production batches,
+        export individual QR credentials and revoke compromised units.
+      </Text>
+
+      <View style={styles.notice}>
+        <Text style={styles.noticeTitle}>
+          Credential handling
+        </Text>
+
+        <Text style={styles.noticeText}>
+          QR payloads are sensitive credentials. Export them only
+          for authorised label production and store the file securely.
+        </Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          Register a product
+        </Text>
+
+        <Text style={styles.label}>Product name</Text>
+
+        <TextInput
+          value={productName}
+          onChangeText={setProductName}
+          placeholder="Example: Fanta Orange 500ml"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          maxLength={120}
+        />
+
+        <Text style={styles.label}>
+          Packaging description
+        </Text>
+
+        <TextInput
+          value={packaging}
+          onChangeText={setPackaging}
+          placeholder="Example: PET bottle 500ml"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          maxLength={120}
+        />
+
+        <Text style={styles.label}>Product barcode</Text>
+
+        <TextInput
+          value={barcode}
+          onChangeText={setBarcode}
+          placeholder="8 to 14 digits"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          keyboardType="number-pad"
+          maxLength={14}
+        />
+
+        <View style={styles.switchRow}>
+          <Text style={styles.label}>
+            Require scratch-off PIN
+          </Text>
+
+          <Switch
+            value={scratchOffRequired}
+            onValueChange={setScratchOffRequired}
+            trackColor={{
+              false: colors.border,
+              true: colors.gold,
+            }}
+          />
+        </View>
+
+        <TouchableOpacity
+          style={[
+            styles.primaryButton,
+            busy && styles.disabledButton,
+          ]}
+          onPress={() => void registerProduct()}
+          disabled={busy}
+        >
+          <Text style={styles.primaryButtonText}>
+            Register product
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          Registered products
+        </Text>
+
+        {loading ? (
+          <ActivityIndicator color={colors.gold} />
+        ) : products.length === 0 ? (
+          <Text style={styles.mutedText}>
+            No products have been registered to this manufacturer.
+          </Text>
+        ) : (
+          products.map((item) => (
+            <TouchableOpacity
+              key={item.id}
+              style={[
+                styles.productOption,
+                selectedProductId === item.id &&
+                  styles.selectedOption,
+              ]}
+              onPress={() => setSelectedProductId(item.id)}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.productName}>
+                  {item.product_name}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  {item.packaging}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  Barcode {item.barcode}
+                </Text>
+              </View>
+
+              <Text style={styles.optionState}>
+                {selectedProductId === item.id
+                  ? "SELECTED"
+                  : "SELECT"}
+              </Text>
+            </TouchableOpacity>
+          ))
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          Register a production batch
+        </Text>
+
+        <Text style={styles.mutedText}>
+          Selected product:{" "}
+          {selectedProduct?.product_name || "No product selected"}
+        </Text>
+
+        <Text style={styles.label}>Batch number</Text>
+
+        <TextInput
+          value={batchNumber}
+          onChangeText={setBatchNumber}
+          placeholder="Example: FANTA-ORANGE-PILOT-002"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          autoCapitalize="characters"
+          maxLength={50}
+        />
+
+        <Text style={styles.label}>
+          Number of individual units
+        </Text>
+
+        <TextInput
+          value={unitCount}
+          onChangeText={setUnitCount}
+          placeholder="100"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          keyboardType="number-pad"
+          maxLength={3}
+        />
+
+        <Text style={styles.helper}>
+          Batch size is limited to 1–500 units for the pilot.
+        </Text>
+
+        <TouchableOpacity
+          style={[
+            styles.primaryButton,
+            busy && styles.disabledButton,
+          ]}
+          onPress={() => void registerBatch()}
+          disabled={busy || products.length === 0}
+        >
+          <Text style={styles.primaryButtonText}>
+            Generate serials and register batch
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          Production batches
+        </Text>
+
+        {loading ? (
+          <ActivityIndicator color={colors.gold} />
+        ) : batches.length === 0 ? (
+          <Text style={styles.mutedText}>
+            No production batches have been created yet.
+          </Text>
+        ) : (
+          batches.map((item) => (
+            <View key={item.id} style={styles.batchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.productName}>
+                  {item.batch_number}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  {products.find(
+                    (product) => product.id === item.product_id
+                  )?.product_name || "Registered product"}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  {item.unit_count} units · {item.status}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  Exports: {item.export_count}
+                </Text>
+              </View>
+
+              <View style={styles.batchActions}>
+                <TouchableOpacity
+                  style={styles.smallButton}
+                  onPress={() => void exportBatch(item)}
+                  disabled={
+                    busy || item.status !== "REGISTERED"
+                  }
+                >
+                  <Text style={styles.smallButtonText}>
+                    Export
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.outlineButton}
+                  onPress={() => void loadUnits(item.id)}
+                  disabled={busy}
+                >
+                  <Text style={styles.outlineButtonText}>
+                    Units
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+
+      {selectedBatch && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>
+            Individual credentials
+          </Text>
+
+          <Text style={styles.mutedText}>
+            {selectedBatch.batch_number}
+          </Text>
+
+          {unitsLoading ? (
+            <ActivityIndicator color={colors.gold} />
+          ) : units.length === 0 ? (
+            <Text style={styles.mutedText}>
+              No units are available in this batch.
+            </Text>
+          ) : (
+            units.map((unit) => (
+              <View
+                key={unit.serial_number}
+                style={styles.unitRow}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.serial}>
+                    {unit.serial_number}
+                  </Text>
+
+                  <Text style={styles.mutedText}>
+                    {unit.status}
+                  </Text>
+                </View>
+
+                {unit.status === "ACTIVE" ? (
+                  <TouchableOpacity
+                    style={styles.revokeSelect}
+                    onPress={() =>
+                      setSerialToRevoke(unit.serial_number)
+                    }
+                  >
+                    <Text style={styles.revokeSelectText}>
+                      {serialToRevoke === unit.serial_number
+                        ? "SELECTED"
+                        : "Revoke"}
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.revokedText}>
+                    REVOKED
+                  </Text>
+                )}
+              </View>
+            ))
+          )}
+
+          {serialToRevoke !== "" && (
+            <View style={styles.revokePanel}>
+              <Text style={styles.label}>
+                Selected serial
+              </Text>
+
+              <Text style={styles.serial}>
+                {serialToRevoke}
+              </Text>
+
+              <Text style={styles.label}>
+                Reason for revocation
+              </Text>
+
+              <TextInput
+                value={revocationReason}
+                onChangeText={setRevocationReason}
+                placeholder="Describe why this credential must be revoked"
+                placeholderTextColor={colors.muted}
+                style={[
+                  styles.input,
+                  styles.reasonInput,
+                ]}
+                multiline
+                maxLength={500}
+              />
+
+              <TouchableOpacity
+                style={[
+                  styles.dangerButton,
+                  busy && styles.disabledButton,
+                ]}
+                onPress={() => void revokeCredential()}
+                disabled={busy}
+              >
+                <Text style={styles.primaryButtonText}>
+                  Confirm credential revocation
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      )}
+
+      <TouchableOpacity
+        style={styles.refreshButton}
+        onPress={() => void loadData()}
+        disabled={loading || busy}
+      >
+        <Text style={styles.outlineButtonText}>
+          Refresh production records
+        </Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
+}
+
+function createStyles(
+  colors: ReturnType<typeof useTheme>["colors"]
+) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      width: "100%",
+    },
+    content: {
+      paddingBottom: 32,
+    },
+    eyebrow: {
+      color: colors.gold,
+      fontSize: 9,
+      fontWeight: "900",
+      letterSpacing: 1.4,
+      marginTop: 12,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 22,
+      fontWeight: "900",
+      marginTop: 8,
+    },
+    description: {
+      color: colors.muted,
+      fontSize: 12,
+      lineHeight: 19,
+      marginTop: 8,
+      marginBottom: 12,
+    },
+    notice: {
+      backgroundColor: colors.card,
+      borderColor: colors.gold,
+      borderWidth: 1,
+      borderRadius: 13,
+      padding: 13,
+      marginTop: 8,
+    },
+    noticeTitle: {
+      color: colors.gold,
+      fontSize: 11,
+      fontWeight: "900",
+    },
+    noticeText: {
+      color: colors.text,
+      fontSize: 11,
+      lineHeight: 17,
+      marginTop: 5,
+    },
+    card: {
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: 15,
+      padding: 15,
+      marginTop: 13,
+    },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: "900",
+      marginBottom: 11,
+    },
+    label: {
+      color: colors.text,
+      fontSize: 11,
+      fontWeight: "800",
+      marginTop: 10,
+      marginBottom: 6,
+    },
+    input: {
+      color: colors.text,
+      backgroundColor: colors.bg,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 11,
+      fontSize: 12,
+    },
+    switchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 9,
+    },
+    primaryButton: {
+      backgroundColor: colors.gold,
+      padding: 13,
+      borderRadius: 10,
+      alignItems: "center",
+      marginTop: 14,
+    },
+    primaryButtonText: {
+      color: colors.navy,
+      fontSize: 11,
+      fontWeight: "900",
+    },
+    disabledButton: {
+      opacity: 0.5,
+    },
+    productOption: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingVertical: 11,
+      gap: 8,
+    },
+    selectedOption: {
+      borderLeftWidth: 3,
+      borderLeftColor: colors.gold,
+      paddingLeft: 9,
+    },
+    productName: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    mutedText: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 15,
+      marginTop: 4,
+    },
+    optionState: {
+      color: colors.gold,
+      fontSize: 8,
+      fontWeight: "900",
+    },
+    helper: {
+      color: colors.muted,
+      fontSize: 9,
+      marginTop: 6,
+    },
+    batchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingVertical: 11,
+      gap: 8,
+    },
+    batchActions: {
+      gap: 7,
+      alignItems: "stretch",
+    },
+    smallButton: {
+      backgroundColor: colors.gold,
+      borderRadius: 8,
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+    },
+    smallButtonText: {
+      color: colors.navy,
+      fontSize: 9,
+      fontWeight: "900",
+      textAlign: "center",
+    },
+    outlineButton: {
+      borderWidth: 1,
+      borderColor: colors.gold,
+      borderRadius: 8,
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+    },
+    outlineButtonText: {
+      color: colors.gold,
+      fontSize: 9,
+      fontWeight: "900",
+      textAlign: "center",
+    },
+    unitRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingVertical: 9,
+      gap: 8,
+    },
+    serial: {
+      color: colors.text,
+      fontSize: 10,
+      fontWeight: "800",
+    },
+    revokeSelect: {
+      borderWidth: 1,
+      borderColor: colors.gold,
+      borderRadius: 8,
+      padding: 8,
+    },
+    revokeSelectText: {
+      color: colors.gold,
+      fontSize: 8,
+      fontWeight: "900",
+    },
+    revokedText: {
+      color: colors.muted,
+      fontSize: 8,
+      fontWeight: "900",
+    },
+    revokePanel: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      marginTop: 10,
+      paddingTop: 10,
+    },
+    reasonInput: {
+      minHeight: 70,
+      textAlignVertical: "top",
+    },
+    dangerButton: {
+      backgroundColor: colors.navy,
+      borderRadius: 10,
+      padding: 13,
+      alignItems: "center",
+      marginTop: 12,
+    },
+    refreshButton: {
+      borderWidth: 1,
+      borderColor: colors.gold,
+      borderRadius: 10,
+      padding: 13,
+      marginTop: 15,
+      marginBottom: 15,
+    },
+  });
+}
