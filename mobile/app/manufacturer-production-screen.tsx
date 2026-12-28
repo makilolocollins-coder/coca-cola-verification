@@ -862,6 +862,36 @@ batches.map((item) => (
               </View>
 
               {!item.is_legacy_import &&
+        {loading ? (
+          <ActivityIndicator color={colors.gold} />
+        ) : batches.length === 0 ? (
+          <Text style={styles.mutedText}>
+            No production batches have been created yet.
+          </Text>
+        ) : (
+          batches.map((item) => (
+            <View key={item.id} style={styles.batchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.productName}>
+                  {item.batch_number}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  {products.find(
+                    (product) => product.id === item.product_id
+                  )?.product_name || "Registered product"}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  {item.unit_count} units · {item.is_legacy_import ? "LEGACY IMPORTED" : item.status}
+                </Text>
+
+                <Text style={styles.mutedText}>
+                  Exports: {item.export_count}
+                </Text>
+              </View>
+
+              {!item.is_legacy_import &&
                 item.status === "REGISTERED" && (
                   <TouchableOpacity
                     style={styles.smallButton}
@@ -942,7 +972,6 @@ batches.map((item) => (
             </View>
           ))
         )}
-
     
       {selectedBatch && (
         <View style={styles.card}>
