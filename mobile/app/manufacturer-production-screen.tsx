@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -41,7 +40,6 @@ type Batch = {
   last_exported_at: string | null;
   export_count: number;
 };
-
 
 type Unit = {
   serial_number: string;
@@ -107,7 +105,7 @@ export default function ManufacturerProductionScreen({
         supabase
           .from("manufacturer_product_batches")
           .select(
-                        "id,product_id,batch_number,unit_count,status,is_legacy_import,created_at,production_completed_at,credentials_activated_at,closed_at,production_date,expiry_date,manufacturing_location,last_exported_at,export_count"
+            "id,product_id,batch_number,unit_count,status,is_legacy_import,created_at,production_completed_at,credentials_activated_at,closed_at,production_date,expiry_date,manufacturing_location,last_exported_at,export_count"
           )
           .eq("manufacturer_id", manufacturerId)
           .order("created_at", { ascending: false })
@@ -342,6 +340,7 @@ export default function ManufacturerProductionScreen({
       setBusy(false);
     }
   };
+
   const runBatchTransition = async (
     batch: Batch,
     action:
@@ -386,8 +385,8 @@ export default function ManufacturerProductionScreen({
       setBusy(false);
     }
   };
-  
-    const exportBatch = async (batch: Batch) => {
+
+  const exportBatch = async (batch: Batch) => {
     if (busy) return;
 
     setBusy(true);
@@ -452,8 +451,7 @@ export default function ManufacturerProductionScreen({
       setBusy(false);
     }
   };
-  
-  
+
   const revokeCredential = async () => {
     if (busy || !serialToRevoke.trim()) return;
 
@@ -728,161 +726,6 @@ export default function ManufacturerProductionScreen({
                 </Text>
 
                 <Text style={styles.mutedText}>
-                                  <Text style={styles.mutedText}>
-                  {item.unit_count} units · {item.is_legacy_import ? "LEGACY IMPORTED" : item.status}
-                </Text>
-
-                <Text style={styles.mutedText}>
-                  Exports: {item.export_count}
-                </Text>
-              </View>
-
-              {!item.is_legacy_import &&
-                item.status === "REGISTERED" && (
-                  <TouchableOpacity
-                    style={styles.smallButton}
-                    onPress={() =>
-                      void runBatchTransition(
-                        item,
-                        "complete_manufacturer_batch_production"
-                      )
-                    }
-                    disabled={busy}
-                  >
-                    <Text style={styles.smallButtonText}>
-                      Production completed
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-              {!item.is_legacy_import &&
-                item.status === "PRODUCTION_COMPLETED" && (
-                  <TouchableOpacity
-                    style={styles.smallButton}
-                    onPress={() =>
-                      void runBatchTransition(
-                        item,
-                        "activate_manufacturer_batch_credentials"
-                      )
-                    }
-                    disabled={busy}
-                  >
-                    <Text style={styles.smallButtonText}>
-                      Activate credentials
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-              {!item.is_legacy_import &&
-                item.status === "CREDENTIALS_ACTIVATED" && (
-                  <TouchableOpacity
-                    style={styles.smallButton}
-                    onPress={() =>
-                      void runBatchTransition(
-                        item,
-                        "close_manufacturer_batch"
-                      )
-                    }
-                    disabled={busy}
-                  >
-                    <Text style={styles.smallButtonText}>
-                      Close batch
-                    </Text>
-
-
-  
-batches.map((item) => (
-  <View key={item.id} style={styles.batchRow}>
-    <View style={{ flex: 1 }}>
-      <Text style={styles.productName}>
-        {item.batch_number}
-      </Text>
-
-      <Text style={styles.mutedText}>
-        {products.find(
-          (product) => product.id === item.product_id
-        )?.product_name || "Registered product"}
-      </Text>
-
-      <Text style={styles.mutedText}>
-        {item.unit_count} units · {item.is_legacy_import ? "LEGACY IMPORTED" : item.status}
-      </Text>
-
-      <Text style={styles.mutedText}>
-        Exports: {item.export_count}
-      </Text>
-    </View>
-
-    {!item.is_legacy_import &&
-      item.status === "REGISTERED" && (
-        <TouchableOpacity
-          style={styles.smallButton}
-          onPress={() =>
-            void runBatchTransition(
-              item,
-              "complete_manufacturer_batch_production"
-            )
-          }
-          disabled={busy}
-        >
-          <Text style={styles.smallButtonText}>
-            Production completed
-          </Text>
-        </TouchableOpacity>
-      )}
-
-
-        {loading ? (
-          <ActivityIndicator color={colors.gold} />
-        ) : batches.length === 0 ? (
-          <Text style={styles.mutedText}>
-            No production batches have been created yet.
-          </Text>
-        ) : (
-          batches.map((item) => (
-            <View key={item.id} style={styles.batchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.productName}>
-                  {item.batch_number}
-                </Text>
-
-                <Text style={styles.mutedText}>
-                  {products.find(
-                    (product) => product.id === item.product_id
-                  )?.product_name || "Registered product"}
-                </Text>
-
-                <Text style={styles.mutedText}>
-                  {item.unit_count} units · {item.is_legacy_import ? "LEGACY IMPORTED" : item.status}
-                </Text>
-
-                <Text style={styles.mutedText}>
-                  Exports: {item.export_count}
-                </Text>
-              </View>
-
-              {!item.is_legacy_import &&
-        {loading ? (
-          <ActivityIndicator color={colors.gold} />
-        ) : batches.length === 0 ? (
-          <Text style={styles.mutedText}>
-            No production batches have been created yet.
-          </Text>
-        ) : (
-          batches.map((item) => (
-            <View key={item.id} style={styles.batchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.productName}>
-                  {item.batch_number}
-                </Text>
-
-                <Text style={styles.mutedText}>
-                  {products.find(
-                    (product) => product.id === item.product_id
-                  )?.product_name || "Registered product"}
-                </Text>
-
-                <Text style={styles.mutedText}>
                   {item.unit_count} units · {item.is_legacy_import ? "LEGACY IMPORTED" : item.status}
                 </Text>
 
@@ -972,7 +815,8 @@ batches.map((item) => (
             </View>
           ))
         )}
-    
+      </View>
+
       {selectedBatch && (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>
