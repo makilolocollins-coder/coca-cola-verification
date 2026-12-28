@@ -1855,12 +1855,7 @@ const updateConsumerReport = async (
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.signOutButton}
-          onPress={handleSignOut}
-        >
-          <Text style={styles.signOutText}>Sign out</Text>
-        </TouchableOpacity>
+        
       </ScrollView>
 
       {!loading && isManufacturer ? (
