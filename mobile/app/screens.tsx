@@ -558,6 +558,7 @@ export default function Screens({
   barcode: barcode.trim(),
   latitude: scanLocation.latitude,
   longitude: scanLocation.longitude,
+  location_label: locationLabel.trim(),
   scratch_off_pin: pin?.trim() || undefined,
 });
 
