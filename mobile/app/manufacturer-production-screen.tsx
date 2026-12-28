@@ -32,9 +32,16 @@ type Batch = {
   unit_count: number;
   status: string;
   created_at: string;
+  production_completed_at: string | null;
+  credentials_activated_at: string | null;
+  closed_at: string | null;
+  production_date: string | null;
+  expiry_date: string | null;
+  manufacturing_location: string | null;
   last_exported_at: string | null;
   export_count: number;
 };
+
 
 type Unit = {
   serial_number: string;
@@ -100,7 +107,7 @@ export default function ManufacturerProductionScreen({
         supabase
           .from("manufacturer_product_batches")
           .select(
-            "id,product_id,batch_number,unit_count,status,created_at,last_exported_at,export_count"
+            "id,product_id,batch_number,unit_count,status,created_at,production_completed_at,credentials_activated_at,closed_at,production_date,expiry_date,manufacturing_location,last_exported_at,export_count"
           )
           .eq("manufacturer_id", manufacturerId)
           .order("created_at", { ascending: false })
