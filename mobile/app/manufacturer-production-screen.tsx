@@ -728,80 +728,68 @@ export default function ManufacturerProductionScreen({
                 </Text>
 
                 <Text style={styles.mutedText}>
-                  {item.unit_count} units · {item.status}
+                  {item.unit_count} units · {item.batch_number.startsWith("LEGACY-") ? "LEGACY IMPORTED" : item.status}
                 </Text>
 
                 <Text style={styles.mutedText}>
                   Exports: {item.export_count}
                 </Text>
               </View>
+{!item.batch_number.startsWith("LEGACY-") &&
+  item.status === "REGISTERED" && (
+    <TouchableOpacity
+      style={styles.smallButton}
+      onPress={() =>
+        void runBatchTransition(
+          item,
+          "complete_manufacturer_batch_production"
+        )
+      }
+      disabled={busy}
+    >
+      <Text style={styles.smallButtonText}>
+        Production completed
+      </Text>
+    </TouchableOpacity>
+  )}
 
-                              {item.status === "REGISTERED" && (
-                  <TouchableOpacity
-                    style={styles.smallButton}
-                    onPress={() =>
-                      void runBatchTransition(
-                        item,
-                        "complete_manufacturer_batch_production"
-                      )
-                    }
-                    disabled={busy}
-                  >
-                    <Text style={styles.smallButtonText}>
-                      Production completed
-                    </Text>
-                  </TouchableOpacity>
-                )}
+{!item.batch_number.startsWith("LEGACY-") &&
+  item.status === "PRODUCTION_COMPLETED" && (
+    <TouchableOpacity
+      style={styles.smallButton}
+      onPress={() =>
+        void runBatchTransition(
+          item,
+          "activate_manufacturer_batch_credentials"
+        )
+      }
+      disabled={busy}
+    >
+      <Text style={styles.smallButtonText}>
+        Activate credentials
+      </Text>
+    </TouchableOpacity>
+  )}
 
-                {item.status === "PRODUCTION_COMPLETED" && (
-                  <TouchableOpacity
-                    style={styles.smallButton}
-                    onPress={() =>
-                      void runBatchTransition(
-                        item,
-                        "activate_manufacturer_batch_credentials"
-                      )
-                    }
-                    disabled={busy}
-                  >
-                    <Text style={styles.smallButtonText}>
-                      Activate credentials
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {item.status === "CREDENTIALS_ACTIVATED" && (
-                  <TouchableOpacity
-                    style={styles.smallButton}
-                    onPress={() =>
-                      void runBatchTransition(
-                        item,
-                        "close_manufacturer_batch"
-                      )
-                    }
-                    disabled={busy}
-                  >
-                    <Text style={styles.smallButtonText}>
-                      Close batch
-                    </Text>
-                  </TouchableOpacity>
-                )}
+{!item.batch_number.startsWith("LEGACY-") &&
+  item.status === "CREDENTIALS_ACTIVATED" && (
+    <TouchableOpacity
+      style={styles.smallButton}
+      onPress={() =>
+        void runBatchTransition(
+          item,
+          "close_manufacturer_batch"
+        )
+      }
+      disabled={busy}
+    >
+      <Text style={styles.smallButtonText}>
+        Close batch
+      </Text>
+    </TouchableOpacity>
+  )}
               
-              <View style={styles.batchActions}>
-                <TouchableOpacity
-                  style={styles.smallButton}
-                  onPress={() => void exportBatch(item)}
-                  disabled={
-  busy ||
-  !["CREDENTIALS_ACTIVATED", "CLOSED"].includes(item.status)
-}
-                  
-                >
-                  <Text style={styles.smallButtonText}>
-                    Print labels
-                  </Text>
-                </TouchableOpacity>
-
+                              
                 <TouchableOpacity
                   style={styles.outlineButton}
                   onPress={() => void loadUnits(item.id)}
