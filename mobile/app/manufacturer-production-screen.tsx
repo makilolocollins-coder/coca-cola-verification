@@ -798,7 +798,7 @@ export default function ManufacturerProductionScreen({
                   
                 >
                   <Text style={styles.smallButtonText}>
-                    Export
+                    Print labels
                   </Text>
                 </TouchableOpacity>
 
