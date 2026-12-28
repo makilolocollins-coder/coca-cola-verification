@@ -12,6 +12,7 @@ export type VerificationPayload = {
   barcode: string;
   latitude: number;
   longitude: number;
+  location_label?: string;
   scratch_off_pin?: string;
 };
 
@@ -26,6 +27,9 @@ export type VerificationResponse = {
     serial_number?: string;
   };
   previous_scans_24h?: number;
+  previous_scans_1h?: number;
+  attempt_id?: string;
+  request_id?: string;
   risk_score?: number;
   risk_level?: string;
   risk_reasons?: string[];
@@ -92,6 +96,7 @@ export async function verifyBottle(
           barcode: payload.barcode.trim(),
           latitude: payload.latitude,
           longitude: payload.longitude,
+          location_label: payload.location_label?.trim() || undefined,
           scratch_off_pin: payload.scratch_off_pin?.trim() || undefined,
         }),
       }
