@@ -1076,7 +1076,38 @@ const updateConsumerReport = async (
     />
   )}
 
+{activeManufacturerTab === "profile" && (
+  <View style={styles.dashboardSection}>
+    <Text style={styles.eyebrow}>ACCOUNT</Text>
 
+    <Text style={styles.title}>Profile</Text>
+
+    <View style={styles.listCard}>
+      <Text style={styles.vehicleName}>
+        {manufacturerName}
+      </Text>
+
+      <Text style={styles.muted}>
+        {session?.user?.email || "Email unavailable"}
+      </Text>
+
+      <Text style={styles.muted}>
+        MANUFACTURER ACCOUNT
+      </Text>
+    </View>
+
+    <TouchableOpacity
+      style={styles.signOutButton}
+      onPress={handleSignOut}
+      activeOpacity={0.8}
+    >
+      <Text style={styles.signOutText}>
+        Sign out
+      </Text>
+    </TouchableOpacity>
+  </View>
+)}
+            
 {activeManufacturerTab === "incidents" && (
   <SecurityIncidentsScreen />
 )}
