@@ -232,7 +232,8 @@ type ManufacturerTab =
   | "intelligence"
   | "reports"
   | "production"
-  | "incidents";
+  | "incidents"
+  | "profile";
 
 const MANUFACTURER_TABS: {
   key: ManufacturerTab;
