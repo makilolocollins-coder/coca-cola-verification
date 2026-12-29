@@ -1204,6 +1204,33 @@ const updateConsumerReport = async (
       <Text style={styles.muted}>
         Verify your manufacturer's legal registration with the Corporate Affairs Commission.
       </Text>
+            <View style={styles.listCard}>
+        <Text style={styles.label}>VERIFICATION STATUS</Text>
+
+        <Text style={styles.vehicleName}>
+          {(manufacturerBrand?.cac_verification_status || "not_submitted")
+            .replace(/_/g, " ")
+            .toUpperCase()}
+        </Text>
+
+        {manufacturerBrand?.cac_registered_name ? (
+          <Text style={styles.muted}>
+            Registered name: {manufacturerBrand.cac_registered_name}
+          </Text>
+        ) : null}
+
+        {manufacturerBrand?.cac_company_status ? (
+          <Text style={styles.muted}>
+            CAC company status: {manufacturerBrand.cac_company_status}
+          </Text>
+        ) : null}
+
+        {manufacturerBrand?.cac_verification_message ? (
+          <Text style={styles.muted}>
+            {manufacturerBrand.cac_verification_message}
+          </Text>
+        ) : null}
+      </View>
 
       <Text style={styles.label}>Registration type</Text>
 
