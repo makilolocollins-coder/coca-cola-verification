@@ -1006,6 +1006,55 @@ const updateConsumerReport = async (
     ]
   );
 };
+
+  const handleVerifyManufacturerCac = async () => {
+  const regNumber = cacRegNumber.trim();
+  const registeredName = cacRegisteredName.trim();
+
+  if (!regNumber || !registeredName) {
+    Alert.alert(
+      "Missing CAC details",
+      "Enter your CAC registration number and the exact registered company name."
+    );
+    return;
+  }
+
+  setCacVerificationLoading(true);
+
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      "verify-manufacturer-cac",
+      {
+        body: {
+          regNumber,
+          regType: cacRegType,
+          registeredName,
+        },
+      }
+    );
+
+    if (error) throw error;
+
+    await loadDashboard();
+
+    Alert.alert(
+      data?.status === "verified"
+        ? "CAC verification successful"
+        : "CAC verification result",
+      data?.message || "The CAC verification check has completed."
+    );
+  } catch (error: unknown) {
+    Alert.alert(
+      "CAC verification failed",
+      error instanceof Error
+        ? error.message
+        : "Unable to verify this CAC registration. Please try again."
+    );
+  } finally {
+    setCacVerificationLoading(false);
+  }
+};
+  
   const handleSignOut = () => {
     Alert.alert(
       "Sign out of VERITY?",
