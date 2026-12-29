@@ -1043,9 +1043,46 @@ const updateConsumerReport = async (
       }
     );
 
-    if (error) throw error;
+    
+    if (error) {
+      let detail = error.message || "CAC verification request failed.";
+      const context = (error as { context?: Response }).context;
+
+      if (context) {
+        try {
+          const responseBody = await context.clone().json();
+
+          detail =
+            responseBody?.error ||
+            responseBody?.message ||
+            detail;
+
+          if (responseBody?.provider_status) {
+            detail += ` (Provider HTTP ${responseBody.provider_status})`;
+          }
+        } catch {
+          try {
+            const responseText = await context.clone().text();
+            if (responseText) detail = responseText.slice(0, 500);
+          } catch {
+            // Keep the original error message.
+          }
+        }
+      }
+
+      throw new Error(detail);
+    }
+
+    if (!data || data.success !== true) {
+      throw new Error(
+        data?.error ||
+          data?.message ||
+          "CAC verification did not return a successful result."
+      );
+    }
 
     await loadDashboard();
+
 
     Alert.alert(
       data?.status === "verified"
