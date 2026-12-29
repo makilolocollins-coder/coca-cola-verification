@@ -112,6 +112,12 @@ type ManufacturerBrand = {
   id: string;
   name: string | null;
   brandName: string | null;
+  cac_reg_number: string | null;
+  cac_reg_type: string | null;
+  cac_registered_name: string | null;
+  cac_company_status: string | null;
+  cac_verification_status: string;
+  cac_verification_message: string | null;
 };
 
 
@@ -318,7 +324,17 @@ const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
         const { data: manufacturer, error: manufacturerError } =
           await supabase
             .from("manufacturers")
-            .select("id, name, brand_name")
+            .select(`
+  id,
+  name,
+  brand_name,
+  cac_reg_number,
+  cac_reg_type,
+  cac_registered_name,
+  cac_company_status,
+  cac_verification_status,
+  cac_verification_message
+`)
             .eq("auth_user_id", userId)
             .maybeSingle();
 
