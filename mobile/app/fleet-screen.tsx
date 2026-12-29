@@ -268,9 +268,14 @@ export default function FleetScreen() {
   const [activeManufacturerTab, setActiveManufacturerTab] =
     useState<ManufacturerTab>("overview");
 
-  const [manufacturerBrand, setManufacturerBrand] =
+    const [manufacturerBrand, setManufacturerBrand] =
     useState<ManufacturerBrand | null>(null);
 
+  const [cacRegNumber, setCacRegNumber] = useState("");
+  const [cacRegType, setCacRegType] = useState<"RC" | "BN" | "IT">("RC");
+  const [cacRegisteredName, setCacRegisteredName] = useState("");
+  const [cacVerificationLoading, setCacVerificationLoading] = useState(false);
+  
   const manufacturerName =
     manufacturerBrand?.brandName ||
     manufacturerBrand?.name ||
