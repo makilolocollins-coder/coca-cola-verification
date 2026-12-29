@@ -1130,13 +1130,16 @@ const updateConsumerReport = async (
   };
 
   if (!profile || (!isManufacturer && !isDriver)) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.title}>VERITY Fleet</Text>
-
-        
-        
-  }
+  return (
+    <View style={styles.center}>
+      <Text style={styles.title}>VERITY Fleet</Text>
+      <Text style={styles.muted}>
+        Your account does not have access to this dashboard.
+      </Text>
+    </View>
+  );
+}
+  
 
   if (isDriver) {
     if (loading) {
