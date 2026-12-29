@@ -1188,6 +1188,81 @@ const updateConsumerReport = async (
       </Text>
     </View>
 
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>CAC Business Verification</Text>
+
+      <Text style={styles.muted}>
+        Verify your manufacturer's legal registration with the Corporate Affairs Commission.
+      </Text>
+
+      <Text style={styles.label}>Registration type</Text>
+
+      <View>
+        {(["RC", "BN", "IT"] as const).map((type) => (
+          <TouchableOpacity
+            key={type}
+            style={[
+              styles.choice,
+              cacRegType === type && styles.choiceActive,
+            ]}
+            onPress={() => setCacRegType(type)}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.choiceText,
+                cacRegType === type && styles.choiceTextActive,
+              ]}
+            >
+              {type === "RC"
+                ? "RC - Registered Company"
+                : type === "BN"
+                ? "BN - Business Name"
+                : "IT - Incorporated Trustees"}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <Text style={styles.label}>CAC registration number</Text>
+
+      <TextInput
+        style={styles.input}
+        value={cacRegNumber}
+        onChangeText={setCacRegNumber}
+        placeholder="Enter CAC registration number"
+        placeholderTextColor={colors.muted}
+        autoCapitalize="characters"
+      />
+
+      <Text style={styles.label}>Registered legal company name</Text>
+
+      <TextInput
+        style={styles.input}
+        value={cacRegisteredName}
+        onChangeText={setCacRegisteredName}
+        placeholder="Enter exact CAC registered name"
+        placeholderTextColor={colors.muted}
+        autoCapitalize="words"
+      />
+
+      <TouchableOpacity
+        style={[
+          styles.button,
+          cacVerificationLoading && styles.buttonDisabled,
+        ]}
+        onPress={handleVerifyManufacturerCac}
+        disabled={cacVerificationLoading}
+        activeOpacity={0.8}
+      >
+        {cacVerificationLoading ? (
+          <ActivityIndicator color={colors.white} />
+        ) : (
+          <Text style={styles.buttonText}>Verify CAC Registration</Text>
+        )}
+      </TouchableOpacity>
+    </View>
+    
     <TouchableOpacity
       style={styles.signOutButton}
       onPress={handleSignOut}
