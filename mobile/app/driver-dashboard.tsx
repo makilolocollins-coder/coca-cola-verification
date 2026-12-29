@@ -887,14 +887,7 @@ export default function DriverDashboard({
         </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.profileActionButton}
-        onPress={onRefresh}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="refresh-outline" size={18} color={colors.gold} />
-        <Text style={styles.profileActionText}>Refresh account data</Text>
-      </TouchableOpacity>
+      
 
       <TouchableOpacity
         style={styles.signOutButton}
