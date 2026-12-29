@@ -459,14 +459,7 @@ export default function App() {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.errorSignOut}
-            onPress={handleSignOut}
-          >
-            <Text style={styles.errorSignOutText}>
-              Sign out
-            </Text>
-          </TouchableOpacity>
+          
         </View>
       </SafeAreaView>
     );
