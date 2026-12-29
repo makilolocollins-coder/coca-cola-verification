@@ -1136,12 +1136,13 @@ const updateConsumerReport = async (
         <Text style={styles.title}>VERITY Fleet</Text>
 
 
-        <TouchableOpacity
+                <TouchableOpacity
           style={styles.button}
           onPress={handleSignOut}
         >
           <Text style={styles.buttonText}>Sign out</Text>
         </TouchableOpacity>
+        
         
   }
 
