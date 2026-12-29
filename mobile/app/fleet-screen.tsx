@@ -362,6 +362,16 @@ const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
   cac_verification_status: manufacturer.cac_verification_status || "not_submitted",
   cac_verification_message: manufacturer.cac_verification_message || null,
 });
+                setCacRegNumber(manufacturer.cac_reg_number || "");
+        setCacRegType(
+          manufacturer.cac_reg_type === "BN" ||
+          manufacturer.cac_reg_type === "IT"
+            ? manufacturer.cac_reg_type
+            : "RC"
+        );
+        setCacRegisteredName(
+          manufacturer.cac_registered_name || ""
+        );
         
         const aliases = getBrandAliases(
           manufacturer.name,
