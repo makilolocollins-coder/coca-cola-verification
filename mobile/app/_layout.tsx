@@ -258,15 +258,15 @@ function RootLayoutContent() {
       });
 
     const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (_event, currentSession) => {
-        if (mounted) {
-          setSession(currentSession);
-          setCheckingSession(false);
-        }
-      }
-    );
+  data: { subscription },
+} = supabase.auth.onAuthStateChange(
+  (_event, currentSession) => {
+    if (mounted) {
+      setSession(currentSession);
+    }
+  }
+);
+    
 
     supabase.auth
       .getSession()
