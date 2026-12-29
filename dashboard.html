@@ -48,7 +48,6 @@
 
   <section class="panel">
     <h2>Recent Bottle Scans</h2>
-    <button id="refreshBtn">Refresh dashboard</button>
     <p id="status" class="muted"></p>
     <div class="table-wrap">
       <table>
@@ -149,7 +148,6 @@ el("loginBtn").onclick = async () => {
   }
 };
 
-el("refreshBtn").onclick = loadDashboard;
 el("logoutBtn").onclick = async () => {
   await db.auth.signOut();
   await showSession();
