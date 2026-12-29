@@ -643,9 +643,24 @@ if (brandEvidenceError) throw brandEvidenceError;
     );
 
     if (error) {
-      throw new Error(
-        error.message || "Naija Ninja verification request failed."
-      );
+      let detail = error.message || "Naija Ninja verification request failed.";
+
+      const context = (error as { context?: Response }).context;
+
+      if (context) {
+        try {
+          const providerError = await context.clone().json();
+
+          detail =
+            providerError?.error ||
+            providerError?.message ||
+            detail;
+        } catch {
+          // Keep the original error message.
+        }
+      }
+
+      throw new Error(detail);
     }
 
     if (!data || data.success !== true) {
