@@ -350,7 +350,14 @@ const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
   id: manufacturer.id,
   name: manufacturer.name || null,
   brandName: manufacturer.brand_name || null,
+  cac_reg_number: manufacturer.cac_reg_number || null,
+  cac_reg_type: manufacturer.cac_reg_type || null,
+  cac_registered_name: manufacturer.cac_registered_name || null,
+  cac_company_status: manufacturer.cac_company_status || null,
+  cac_verification_status: manufacturer.cac_verification_status || "not_submitted",
+  cac_verification_message: manufacturer.cac_verification_message || null,
 });
+        
         const aliases = getBrandAliases(
           manufacturer.name,
           manufacturer.brand_name
