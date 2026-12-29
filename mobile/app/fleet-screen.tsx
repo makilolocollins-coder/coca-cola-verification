@@ -20,7 +20,6 @@ import {
   stopTripLocationTracking,
 } from "./location-tracking";
 import ManufacturerFleetDashboard from "./manufacturer-fleet-dashboard";
-import SecurityIncidentsScreen from "./security-incidents-screen";
 import ManufacturerDeliveryAnalytics from "./manufacturer-delivery-analytics";
 import ManufacturerScanAnalytics from "./manufacturer-scan-analytics";
 import ManufacturerProductionScreen from "./manufacturer-production-screen";
@@ -252,7 +251,6 @@ const MANUFACTURER_TABS: {
   { key: "intelligence", label: "Insights", icon: "◉" },
   { key: "reports", label: "Reports", icon: "▤" },
   { key: "production", label: "Production", icon: "▦" },
-  { key: "incidents", label: "Incidents", icon: "⚑" },
   { key: "profile", label: "Profile", icon: "●" },
 ];
 
@@ -1137,9 +1135,6 @@ const updateConsumerReport = async (
       <View style={styles.center}>
         <Text style={styles.title}>VERITY Fleet</Text>
 
-        <Text style={styles.muted}>
-          This account does not have an authorised fleet role.
-        </Text>
 
         <TouchableOpacity
           style={styles.button}
@@ -1147,8 +1142,7 @@ const updateConsumerReport = async (
         >
           <Text style={styles.buttonText}>Sign out</Text>
         </TouchableOpacity>
-      </View>
-    );
+        
   }
 
   if (isDriver) {
@@ -1349,9 +1343,7 @@ const updateConsumerReport = async (
   </View>
 )}
             
-{activeManufacturerTab === "incidents" && (
-  <SecurityIncidentsScreen />
-)}
+
 
                         {activeManufacturerTab === "intelligence" && (
               <View style={styles.dashboardSection}>
@@ -2082,19 +2074,7 @@ const updateConsumerReport = async (
           </>
         )}
 
-        <TouchableOpacity
-          style={styles.refreshButton}
-          onPress={loadDashboard}
-          disabled={
-            loading ||
-            saving ||
-            updatingTripId !== null
-          }
-        >
-          <Text style={styles.refreshText}>
-            {loading ? "Refreshing..." : "Refresh dashboard"}
-          </Text>
-        </TouchableOpacity>
+      
 
         
       </ScrollView>
