@@ -327,7 +327,7 @@ export default function ManufacturerProductionScreen({
 
       Alert.alert(
         "Production batch registered",
-        `${generated.length} individual serial numbers and QR credentials have been created. Export the credentials for label production.`
+        `${generated.length} individual QR credentials${selectedProduct?.scratch_off_required ? " and matching scratch-off PINs" : ""} have been created. Export the credentials for label production.`
       );
     } catch (error) {
       Alert.alert(
