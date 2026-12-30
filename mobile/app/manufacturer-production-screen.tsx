@@ -331,12 +331,19 @@ export default function ManufacturerProductionScreen({
         `${generated.length} individual QR credentials${selectedProduct?.scratch_off_required ? " and matching scratch-off PINs" : ""} have been created. Export the credentials for label production.`
       );
     } catch (error) {
-      Alert.alert(
-        "Batch registration failed",
+      
+            const message =
         error instanceof Error
           ? error.message
-          : "Unable to register this batch."
-      );
+          : error &&
+              typeof error === "object" &&
+              "message" in error &&
+              typeof error.message === "string"
+            ? error.message
+            : JSON.stringify(error);
+
+      Alert.alert("Batch registration failed", message);
+      
     } finally {
       setBusy(false);
     }
