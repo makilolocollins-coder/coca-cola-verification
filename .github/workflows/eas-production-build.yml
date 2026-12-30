@@ -1,0 +1,39 @@
+
+name: VERITY Production Android Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Android production app
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Check Expo configuration
+        working-directory: mobile
+        run: npx expo config --json
+
+      - name: Build Android production app
+        working-directory: mobile
+        run: npx eas-cli build --platform android --profile production --non-interactive --wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: "1"
