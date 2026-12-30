@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import * as Print from "expo-print";
+import * as FileSystem from "expo-file-system/legacy";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
 
@@ -420,15 +421,52 @@ export default function ManufacturerProductionScreen({
       }
 
       
-await Print.printAsync({
+const pdf = await Print.printToFileAsync({
   html: result.html,
+  base64: true,
 });
+
+if (!pdf.base64) {
+  throw new Error("Unable to generate the PDF file.");
+}
+
+const permissions =
+  await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+
+if (!permissions.granted) {
+  Alert.alert(
+    "Save cancelled",
+    "Choose a folder to save the manufacturer labels."
+  );
+  return;
+}
+
+const baseFileName = (
+  result.filename || `VERITY_${batch.batch_number}_LABELS.pdf`
+)
+  .replace(/\.pdf$/i, "")
+  .replace(/[^A-Za-z0-9_-]/g, "_");
+
+const savedUri =
+  await FileSystem.StorageAccessFramework.createFileAsync(
+    permissions.directoryUri,
+    `${baseFileName}_${Date.now()}`,
+    "application/pdf"
+  );
+
+await FileSystem.writeAsStringAsync(
+  savedUri,
+  pdf.base64,
+  {
+    encoding: FileSystem.EncodingType.Base64,
+  }
+);
 
 await loadData();
 
 Alert.alert(
-  "Print dialog opened",
-  `${result.count} labels are ready. Choose Save as PDF to save them, or select a printer. Cover each PIN with opaque scratch-off foil before sale.`
+  "PDF saved successfully",
+  `${result.count} QR and PIN labels have been saved as a PDF. Keep this file restricted to authorised label-production staff.`
 );
 
     
