@@ -11,7 +11,6 @@ import {
   View,
 } from "react-native";
 import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
 
@@ -394,13 +393,7 @@ export default function ManufacturerProductionScreen({
   setBusy(true);
 
     try {
-      const available = await Sharing.isAvailableAsync();
-
-      if (!available) {
-        throw new Error(
-          "File sharing is not available on this device."
-        );
-      }
+      
 
       const { data, error } = await supabase.functions.invoke(
         "manufacturer-print-labels",
@@ -429,19 +422,18 @@ export default function ManufacturerProductionScreen({
       const pdf = await Print.printToFileAsync({
         html: result.html,
       });
+await Print.printAsync({
+  html: result.html,
+});
 
-      await Sharing.shareAsync(pdf.uri, {
-        mimeType: "application/pdf",
-        dialogTitle: "Print VERITY product labels",
-        UTI: "com.adobe.pdf",
-      });
+await loadData();
 
-      await loadData();
+Alert.alert(
+  "Print dialog opened",
+  `${result.count} labels are ready. Choose Save as PDF to save them, or select a printer. Cover each PIN with opaque scratch-off foil before sale.`
+);
 
-      Alert.alert(
-        "Printable labels prepared",
-        `${result.count} labels are ready. Keep the PDF restricted to authorised label-production staff. Cover each PIN with opaque scratch-off foil before sale.`
-      );
+    
     } catch (error) {
       Alert.alert(
         "Label generation failed",
