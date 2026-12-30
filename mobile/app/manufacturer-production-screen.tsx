@@ -419,9 +419,7 @@ export default function ManufacturerProductionScreen({
         );
       }
 
-      const pdf = await Print.printToFileAsync({
-        html: result.html,
-      });
+      
 await Print.printAsync({
   html: result.html,
 });
@@ -439,7 +437,7 @@ Alert.alert(
         "Label generation failed",
         error instanceof Error
           ? error.message
-          : "Unable to generate printable labels."
+          : "Unable to prepare labels",
       );
     } finally {
   sharingLabelsRef.current = false;
