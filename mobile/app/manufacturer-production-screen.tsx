@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -80,6 +80,7 @@ export default function ManufacturerProductionScreen({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [unitsLoading, setUnitsLoading] = useState(false);
+  const sharingLabelsRef = useRef(false);
 
   const selectedBatch = batches.find(
     (item) => item.id === selectedBatchId
@@ -387,9 +388,10 @@ export default function ManufacturerProductionScreen({
   };
 
   const exportBatch = async (batch: Batch) => {
-    if (busy) return;
+  if (busy || sharingLabelsRef.current) return;
 
-    setBusy(true);
+  sharingLabelsRef.current = true;
+  setBusy(true);
 
     try {
       const available = await Sharing.isAvailableAsync();
@@ -448,8 +450,10 @@ export default function ManufacturerProductionScreen({
           : "Unable to generate printable labels."
       );
     } finally {
-      setBusy(false);
-    }
+  sharingLabelsRef.current = false;
+  setBusy(false);
+}
+    
   };
 
   const revokeCredential = async () => {
