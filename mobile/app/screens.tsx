@@ -210,9 +210,7 @@ export default function Screens({
     setLocationError("");
     setLocationConfirmed(false);
     setScanLocation(null);
-    setLocationPhoto(null);
-    setLocationLabel("");
-    setPhotoEvidencePath(null);
+
 
     try {
       const location = await detectLocation();
