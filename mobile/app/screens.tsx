@@ -33,10 +33,6 @@ import {
   VerificationResponse,
 } from "../verification";
 
-import {
-  captureLocationPhoto,
-  saveScanEvidence,
-} from "../photo-evidence";
 
 import {
   saveConsumerVerificationHistory,
