@@ -245,10 +245,7 @@ export default function Screens({
       void prepareLocation();
     }
   }, [screen]);
-// STEP 2: CAPTURE SURROUNDINGS PHOTOGRAPH
-const takeLocationPhoto = async () => {
 
-  };
 
     // STEP 2: CONFIRM GPS LOCATION AND OPEN SCANNER
   const confirmLocationAndScan = () => {
