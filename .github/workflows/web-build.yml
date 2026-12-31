@@ -1,0 +1,59 @@
+name: VERITY Web PWA Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build VERITY Web App
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Synchronise package lock
+        working-directory: mobile
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Check Expo configuration
+        working-directory: mobile
+        run: npx expo config --json
+
+      - name: Build VERITY for web
+        working-directory: mobile
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Verify PWA files
+        working-directory: mobile
+        run: |
+          set -e
+
+          test -f dist/manifest.json
+          test -f dist/verity-icon.png
+          test -f dist/index.html
+
+          echo "VERITY PWA files verified."
+          find dist -maxdepth 2 -type f | head -50
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: verity-web-pwa
+          path: mobile/dist/
+          if-no-files-found: error
+          retention-days: 14
