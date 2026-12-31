@@ -288,7 +288,7 @@ export default function Screens({
     }
   };
 
-  // STEP 3: CONFIRM LOCATION AND PHOTOGRAPH
+    // STEP 2: CONFIRM GPS LOCATION AND OPEN SCANNER
   const confirmLocationAndScan = () => {
     if (!scanLocation) {
       Alert.alert(
@@ -298,40 +298,23 @@ export default function Screens({
       return;
     }
 
-    if (!locationPhoto) {
-      Alert.alert(
-        "Photograph required",
-        "Please photograph your surroundings before proceeding."
-      );
-      return;
-    }
-
-    if (!locationLabel.trim()) {
-      Alert.alert(
-        "Exact place required",
-        "Please enter the name or address of the shop, market, street, supermarket or landmark where you took the photograph."
-      );
-      return;
-    }
-
     setLocationConfirmed(true);
     setLocationError("");
     setScannerOpen(true);
   };
 
-
   const openScanner = () => {
-    if (!scanLocation || !locationConfirmed || !locationPhoto) {
+    if (!scanLocation || !locationConfirmed) {
       Alert.alert(
-        "Scan preparation incomplete",
-        "Detect your location, capture a photograph and confirm before scanning."
+        "Location required",
+        "Detect and confirm your location before scanning."
       );
       return;
     }
 
     setScannerOpen(true);
   };
-
+  
   // OPEN VERIFY SCREEN
   const openVerifyScreen = () => {
     reset();
