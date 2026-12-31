@@ -113,10 +113,6 @@ export default function Screens({
 
   const [locationConfirmed, setLocationConfirmed] = useState(false);
 
-  const [locationPhoto, setLocationPhoto] = useState<string | null>(null);
-  const [locationLabel, setLocationLabel] = useState("");
-  const [photoEvidencePath, setPhotoEvidencePath] = useState<string | null>(null);
-  const [photoLoading, setPhotoLoading] = useState(false);
 
   const [selectedHistoryRecord, setSelectedHistoryRecord] =
     useState<ConsumerHistoryRecord | null>(null);
