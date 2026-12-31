@@ -11,13 +11,13 @@
   "theme_color": "#101B2D",
   "icons": [
     {
-      "src": "/assets/verity-icon.png",
+      "src": "/verity-icon.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/verity-icon.png",
+      "src": "/verity-icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
