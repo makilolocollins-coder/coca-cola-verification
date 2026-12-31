@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import * as FileSystem from "expo-file-system/legacy";
+import { exportPinsCsv } from "./pin-export";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
 type Product = {
@@ -238,7 +238,7 @@ try {
     }
 
     try {
-      const available = await Sharing.isAvailableAsync();
+      
 
       const escapeCsv = (value: string) =>
         `"${String(value).replace(/"/g, '""')}"`;
@@ -258,27 +258,11 @@ try {
 
       const safeName = pinsProductName.replace(/[^a-z0-9_-]/gi, "_");
 
-      const permissions =
-        await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-
-      if (!permissions.granted) {
-        Alert.alert(
-          "Save cancelled",
-          "Choose a folder to save the PIN export."
-        );
-        return;
-      }
-
-      const fileUri =
-        await FileSystem.StorageAccessFramework.createFileAsync(
-          permissions.directoryUri,
-          `VERITY_${safeName}_PINs_${Date.now()}`,
-          "text/csv"
-        );
-
-      await FileSystem.writeAsStringAsync(fileUri, csv, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
+            await exportPinsCsv(
+        csv,
+        `VERITY_${safeName}_PINs_${Date.now()}`
+      );
+      
             if (activeBatchId) {
         const exportedAt = new Date().toISOString();
 
