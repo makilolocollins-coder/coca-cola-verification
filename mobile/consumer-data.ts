@@ -295,10 +295,14 @@ export function calculateConsumerActivity(
   records: ConsumerHistoryRecord[],
   reportsSubmitted = 0
 ): ConsumerActivityStats {
-  const verifiedScans = records.filter(
-    (record) =>
-      String(record.verification_status).toUpperCase() === "VERIFIED"
-  ).length;
+
+   const verifiedScans = records.filter((record) => {
+    const status = String(
+      record.verification_status || ""
+    ).trim().toUpperCase();
+
+    return status === "VERIFIED" || status === "REGISTERED";
+  }).length; 
 
   const suspiciousScans = records.filter(
     (record) =>
