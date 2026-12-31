@@ -1156,6 +1156,20 @@ function createStyles(
       borderLeftColor: colors.gold,
       paddingLeft: 9,
     },
+        productSecurityControl: {
+      alignItems: "center",
+      justifyContent: "center",
+      minWidth: 76,
+      marginLeft: 8,
+    },
+    securitySwitchLabel: {
+      color: colors.gold,
+      fontSize: 8,
+      fontWeight: "900",
+      textAlign: "center",
+      marginBottom: 3,
+    },
+    
     productName: {
       color: colors.text,
       fontSize: 12,
