@@ -892,9 +892,7 @@ if (selectedHistoryRecord) {
           
             <Text style={styles.primaryButtonText}>
               Open camera scanner
-            </Text>
-          </TouchableOpacity>
-        </View>
+          
 
         <InfoCard
           icon="information-circle-outline"
