@@ -10,8 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import * as Print from "expo-print";
-import * as FileSystem from "expo-file-system/legacy";
+import { exportLabels } from "./label-export";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
 
@@ -471,50 +470,17 @@ const updateProductScratchOff = async (
         );
       }
 
-      stage = "Generating PDF";
+            stage = "Exporting manufacturer labels";
+
+      const baseFileName =
+        result.filename ||
+        `VERITY_${batch.batch_number}_LABELS.pdf`;
+
+      await exportLabels(
+        result.html,
+        baseFileName
+      );
       
-const pdf = await Print.printToFileAsync({
-  html: result.html,
-  base64: true,
-});
-
-if (!pdf.base64) {
-  throw new Error("Unable to generate the PDF file.");
-}
-      stage = "Opening folder picker";
-const permissions =
-  await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-
-if (!permissions.granted) {
-  Alert.alert(
-    "Save cancelled",
-    "Choose a folder to save the manufacturer labels."
-  );
-  return;
-}
-
-const baseFileName = (
-  result.filename || `VERITY_${batch.batch_number}_LABELS.pdf`
-)
-  .replace(/\.pdf$/i, "")
-  .replace(/[^A-Za-z0-9_-]/g, "_");
-
-      stage = "Creating PDF file";
-const savedUri =
-  await FileSystem.StorageAccessFramework.createFileAsync(
-    permissions.directoryUri,
-    `${baseFileName}_${Date.now()}`,
-    "application/pdf"
-  );
-      stage = "Saving PDF";
-await FileSystem.writeAsStringAsync(
-  savedUri,
-  pdf.base64,
-  {
-    encoding: FileSystem.EncodingType.Base64,
-  }
-);
-
 await loadData();
 
 Alert.alert(
