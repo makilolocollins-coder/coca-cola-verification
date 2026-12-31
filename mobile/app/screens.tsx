@@ -612,26 +612,14 @@ export default function Screens({
           {scanLocation?.locationText || "No location details available"}
         </Text>
 
-        {locationLabel.trim() ? (
-          <Text style={styles.locationDetails}>
-            Entered place: {locationLabel.trim()}
-          </Text>
-        ) : null}
-
-        {locationPhotoPreview()}
-
-        {scanLocation ? (
+                {scanLocation ? (
           <Text style={styles.accuracyText}>
             GPS accuracy: approximately{" "}
             {Math.round(scanLocation.accuracy)} metres
           </Text>
         ) : null}
 
-        {photoEvidencePath ? (
-          <Text style={styles.photoSuccess}>
-            Surroundings photograph saved to VERITY evidence storage.
-          </Text>
-        ) : null}
+        
       </View>
     </View>
   );
