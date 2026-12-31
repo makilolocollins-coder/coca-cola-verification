@@ -48,6 +48,7 @@ export default function AuthScreen() {
   const [email, setEmail] = useState("");
   const [brandName, setBrandName] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
 
@@ -337,18 +338,30 @@ export default function AuthScreen() {
             />
           )}
 
-          <TextInput
-            style={styles.input}
-            placeholder="Password"
-            placeholderTextColor={colors.placeholder}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!loading}
-          />
+          <View style={styles.passwordContainer}>
+  <TextInput
+    style={styles.passwordInput}
+    placeholder="Password"
+    placeholderTextColor={colors.placeholder}
+    value={password}
+    onChangeText={setPassword}
+    secureTextEntry={!showPassword}
+    autoCapitalize="none"
+    autoCorrect={false}
+    editable={!loading}
+  />
 
+  <TouchableOpacity
+    style={styles.passwordToggle}
+    onPress={() => setShowPassword(!showPassword)}
+    disabled={loading}
+  >
+    <Text style={styles.passwordToggleText}>
+      {showPassword ? "HIDE" : "SHOW"}
+    </Text>
+  </TouchableOpacity>
+</View>
+          
           <TouchableOpacity
             style={[
               styles.button,
@@ -522,6 +535,36 @@ const createStyles = (
     marginBottom: 13,
     backgroundColor: colors.input,
   },
+  passwordContainer: {
+  height: 53,
+  flexDirection: "row",
+  alignItems: "center",
+  borderWidth: 1,
+  borderColor: colors.border,
+  borderRadius: 11,
+  marginBottom: 13,
+  backgroundColor: colors.input,
+  paddingRight: 14,
+},
+
+passwordInput: {
+  flex: 1,
+  height: 51,
+  paddingHorizontal: 14,
+  color: colors.text,
+  fontSize: 13,
+},
+
+passwordToggle: {
+  padding: 8,
+},
+
+passwordToggleText: {
+  color: colors.goldText,
+  fontSize: 10,
+  fontWeight: "800",
+  letterSpacing: 0.8,
+},
 
   button: {
     height: 53,
