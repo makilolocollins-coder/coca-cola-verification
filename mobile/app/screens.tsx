@@ -918,106 +918,17 @@ if (selectedHistoryRecord) {
             </Text>
           </TouchableOpacity>
 
-          {scanLocation ? (
-            <View style={styles.photoSection}>
-              <Text style={styles.cardTitle}>
-                Step 2. Photograph your surroundings
-              </Text>
-
-              <Text style={styles.formDescription}>
-                Take a photograph showing the actual surroundings
-                where this product identification is taking place.
-              </Text>
-
-              {locationPhoto ? (
-                <Image
-                  source={{ uri: locationPhoto }}
-                  style={styles.locationPhoto}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={styles.photoPlaceholder}>
-                  <Ionicons
-                    name="camera-outline"
-                    size={38}
-                    color={colors.gold}
-                  />
-                  <Text style={styles.photoPlaceholderText}>
-                    No surroundings photograph captured yet.
-                  </Text>
-                </View>
-              )}
-
-              <TouchableOpacity
-                style={styles.primaryButton}
-                onPress={takeLocationPhoto}
-                disabled={photoLoading}
-              >
-                {photoLoading ? (
-                  <ActivityIndicator color={colors.white} />
-                ) : (
-                  <Text style={styles.primaryButtonText}>
-                    {locationPhoto
-                      ? "Retake surroundings photo"
-                      : "Take surroundings photo"}
-                  </Text>
-                )}
-              </TouchableOpacity>
-
-              {locationPhoto ? (
-                <>
-                  <Text style={styles.photoSuccess}>
-                    Photograph captured.
-                  </Text>
-
-                  <Text style={styles.formTitle}>
-                    Identify the exact place
-                  </Text>
-
-                  <Text style={styles.formDescription}>
-                    Enter the shop, market, street, supermarket or
-                    landmark where you took this photograph. This
-                    description will be saved with the location evidence.
-                  </Text>
-
-                  <TextInput
-                    value={locationLabel}
-                    onChangeText={(value) => {
-                      setLocationLabel(value);
-                      setPhotoEvidencePath(null);
-                    }}
-                    placeholder="e.g. Shop 12, Eku Market, Delta State"
-                    placeholderTextColor={colors.muted}
-                    style={styles.locationInput}
-                    maxLength={200}
-                    autoCapitalize="words"
-                    returnKeyType="done"
-                  />
-                </>
-              ) : null}
-            </View>
-          ) : null}
-
-          {scanLocation ? (
+                    {scanLocation ? (
             <TouchableOpacity
-                    style={[
-                styles.primaryButton,
-                (!locationPhoto || !locationLabel.trim()) && {
-                  opacity: 0.45,
-                },
-              ]}
+              style={styles.primaryButton}
               onPress={confirmLocationAndScan}
-              disabled={
-                !locationPhoto ||
-                !locationLabel.trim() ||
-                photoLoading
-              }
             >
               <Text style={styles.primaryButtonText}>
-                Confirm location & continue
+                Confirm location & start scanning
               </Text>
             </TouchableOpacity>
           ) : null}
+          
         </View>
 
         <View style={styles.card}>
