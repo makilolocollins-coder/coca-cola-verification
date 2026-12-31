@@ -936,16 +936,19 @@ if (selectedHistoryRecord) {
             registered serial number.
           </Text>
 
-          <TouchableOpacity
+                    <TouchableOpacity
             style={[
               styles.primaryButton,
-              (!locationConfirmed || !locationPhoto) && {
-                opacity: 0.45,
-              },
+              !locationConfirmed && { opacity: 0.45 },
             ]}
             onPress={openScanner}
-            disabled={!locationConfirmed || !locationPhoto}
+            disabled={!locationConfirmed}
           >
+            <Text style={styles.primaryButtonText}>
+              Open camera scanner
+            </Text>
+          </TouchableOpacity>
+          
             <Text style={styles.primaryButtonText}>
               Open camera scanner
             </Text>
