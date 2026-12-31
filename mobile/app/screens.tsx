@@ -768,9 +768,9 @@ if (selectedHistoryRecord) {
         keyboardShouldPersistTaps="handled"
       >
 
-        <Text style={styles.description}>
-          Detect your location and photograph the surroundings before
-          scanning. You can also enter the exact shop, market, street
+                <Text style={styles.description}>
+          Detect and confirm your GPS location before scanning.
+          You can also enter the exact shop, market, street
           or landmark to improve VERITY's location data.
         </Text>
 
