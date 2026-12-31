@@ -184,7 +184,49 @@ export default function ManufacturerProductionScreen({
       setUnitsLoading(false);
     }
   };
+const updateProductScratchOff = async (
+  product: Product,
+  required: boolean
+) => {
+  if (busy) return;
 
+  setBusy(true);
+  try {
+    const { error } = await supabase.rpc(
+      "set_product_scratch_off_required",
+      {
+        p_product_id: product.id,
+        p_required: required,
+      }
+    );
+
+    if (error) throw error;
+
+    setProducts((current) =>
+      current.map((item) =>
+        item.id === product.id
+          ? { ...item, scratch_off_required: required }
+          : item
+      )
+    );
+
+    Alert.alert(
+      "Product security updated",
+      required
+        ? "New batches will require scratch-off PINs. Existing batches keep their original setting."
+        : "New batches will not require scratch-off PINs. Existing batches keep their original setting."
+    );
+  } catch (error) {
+    Alert.alert(
+      "Security setting not changed",
+      error instanceof Error
+        ? error.message
+        : "Unable to update this product's PIN requirement."
+    );
+  } finally {
+    setBusy(false);
+  }
+};
   const registerProduct = async () => {
     if (busy) return;
 
