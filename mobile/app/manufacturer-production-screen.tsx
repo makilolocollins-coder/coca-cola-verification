@@ -484,8 +484,8 @@ const updateProductScratchOff = async (
 await loadData();
 
 Alert.alert(
-  "PDF saved successfully",
-  `${result.count} QR and PIN labels have been saved as a PDF. Keep this file restricted to authorised label-production staff.`
+  "Label export completed",
+  `${result.count} QR and PIN labels have been exported. Keep this file restricted to authorised label-production staff.`
 );
 
        } catch (error) {
