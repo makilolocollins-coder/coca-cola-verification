@@ -890,13 +890,11 @@ if (selectedHistoryRecord) {
             </Text>
           </TouchableOpacity>
       
-          
-          </TouchableOpacity>
-
+        
         </View>
 
         <InfoCard
-        <InfoCard
+          
           icon="information-circle-outline"
           title="Identify product"
           text="Scan the barcode to retrieve available product information, then scan the individual QR credential to obtain the VERITY registry response."
