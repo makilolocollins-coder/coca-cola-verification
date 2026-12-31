@@ -31,6 +31,7 @@ type Batch = {
   unit_count: number;
   status: string;
   is_legacy_import: boolean;
+  scratch_off_required: boolean;
   production_completed_at: string | null;
   credentials_activated_at: string | null;
   closed_at: string | null;
@@ -106,7 +107,7 @@ export default function ManufacturerProductionScreen({
         supabase
           .from("manufacturer_product_batches")
           .select(
-            "id,product_id,batch_number,unit_count,status,is_legacy_import,created_at,production_completed_at,credentials_activated_at,closed_at,production_date,expiry_date,manufacturing_location,last_exported_at,export_count"
+            "id,product_id,batch_number,unit_count,status,is_legacy_import,scratch_off_required,created_at,production_completed_at,credentials_activated_at,closed_at,production_date,expiry_date,manufacturing_location,last_exported_at,export_count"
           )
           .eq("manufacturer_id", manufacturerId)
           .order("created_at", { ascending: false })
@@ -773,6 +774,10 @@ Alert.alert(
                   {item.unit_count} units · {item.is_legacy_import ? "LEGACY IMPORTED" : item.status}
                 </Text>
 
+                <Text style={styles.mutedText}>
+  Scratch-off PIN: {item.scratch_off_required ? "REQUIRED" : "NOT REQUIRED"}
+</Text>
+                
                 <Text style={styles.mutedText}>
                   Exports: {item.export_count}
                 </Text>
