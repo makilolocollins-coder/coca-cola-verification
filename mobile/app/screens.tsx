@@ -891,7 +891,11 @@ if (selectedHistoryRecord) {
           </TouchableOpacity>
       
           
+          </TouchableOpacity>
 
+        </View>
+
+        <InfoCard
         <InfoCard
           icon="information-circle-outline"
           title="Identify product"
