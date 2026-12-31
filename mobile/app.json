@@ -7,6 +7,17 @@
     "newArchEnabled": true,
     "scheme": "verity",
     "orientation": "portrait",
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "name": "VERITY",
+      "shortName": "VERITY",
+      "themeColor": "#101B2D",
+      "backgroundColor": "#F5F1E8",
+      "display": "standalone",
+      "orientation": "portrait",
+      "favicon": "./assets/verity-icon.png"
+    },
     "userInterfaceStyle": "light",
     "runtimeVersion": {
       "policy": "appVersion"
