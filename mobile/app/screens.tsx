@@ -1403,13 +1403,6 @@ const createStyles = (colors: ReturnType<typeof useTheme>["colors"]) => StyleShe
     marginTop: 7,
   },
 
-  locationMapImage: {
-    width: "100%",
-    height: 180,
-    borderRadius: 13,
-    marginTop: 12,
-    backgroundColor: colors.background,
-  },
 
   locationPreview: {
     padding: 14,
@@ -1418,44 +1411,6 @@ const createStyles = (colors: ReturnType<typeof useTheme>["colors"]) => StyleShe
     marginTop: 12,
   },
 
-  photoSection: {
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: colors.background,
-    marginTop: 14,
-  },
-
-  locationPhoto: {
-    width: "100%",
-    height: 200,
-    borderRadius: 14,
-    marginTop: 12,
-  },
-
-  photoPlaceholder: {
-    minHeight: 130,
-    borderRadius: 14,
-    backgroundColor: colors.card,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 18,
-    marginTop: 12,
-  },
-
-  photoPlaceholderText: {
-    fontSize: 12,
-    color: colors.muted,
-    textAlign: "center",
-    marginTop: 10,
-  },
-
-  photoSuccess: {
-    fontSize: 12,
-    color: colors.gold,
-    fontWeight: "700",
-    marginTop: 10,
-    lineHeight: 18,
-  },
 
   errorText: {
     color: "#D18A7E",
