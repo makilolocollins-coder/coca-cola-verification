@@ -59,6 +59,11 @@ export default function Root({
           href="/manifest.json"
         />
 
+        <link
+          rel="apple-touch-icon"
+          href="/verity-icon.png"
+        />
+
         <ScrollViewStyleReset />
 
         {headNodes}
