@@ -78,13 +78,17 @@ const screenTitles: Partial<Record<ScreenName, string>> = {
 function mapHistoryRecord(
   record: ConsumerHistoryRecord
 ): ScanRecord {
-  const status = String(
+
+    const status = String(
     record.verification_status || ""
-  ).toUpperCase();
+  ).trim().toUpperCase();
 
   let mappedStatus: ScanRecord["status"] = "UNVERIFIED";
 
-  if (status === "VERIFIED") {
+  if (
+    status === "VERIFIED" ||
+    status === "REGISTERED"
+  ) {
     mappedStatus = "VERIFIED";
   } else if (status === "SUSPICIOUS") {
     mappedStatus = "SUSPICIOUS";
