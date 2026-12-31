@@ -1,21 +1,12 @@
-import {
-  ScrollViewStyleReset,
-  useServerDocumentContext,
-} from "expo-router/html";
+
+import { ScrollViewStyleReset } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 
 export default function Root({
   children,
 }: PropsWithChildren) {
-  const {
-    headNodes,
-    bodyNodes,
-    htmlAttributes,
-    bodyAttributes,
-  } = useServerDocumentContext();
-
   return (
-    <html lang="en" {...htmlAttributes}>
+    <html lang="en">
       <head>
         <meta charSet="utf-8" />
 
@@ -65,13 +56,10 @@ export default function Root({
         />
 
         <ScrollViewStyleReset />
-
-        {headNodes}
       </head>
 
-      <body {...bodyAttributes}>
+      <body>
         {children}
-        {bodyNodes}
       </body>
     </html>
   );
