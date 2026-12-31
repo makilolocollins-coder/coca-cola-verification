@@ -699,17 +699,20 @@ Alert.alert(
             No products have been registered to this manufacturer.
           </Text>
         ) : (
-          products.map((item) => (
-            <TouchableOpacity
+                    products.map((item) => (
+            <View
               key={item.id}
               style={[
                 styles.productOption,
                 selectedProductId === item.id &&
                   styles.selectedOption,
               ]}
-              onPress={() => setSelectedProductId(item.id)}
             >
-              <View style={{ flex: 1 }}>
+              <TouchableOpacity
+                style={{ flex: 1 }}
+                onPress={() => setSelectedProductId(item.id)}
+                disabled={busy}
+              >
                 <Text style={styles.productName}>
                   {item.product_name}
                 </Text>
@@ -721,14 +724,33 @@ Alert.alert(
                 <Text style={styles.mutedText}>
                   Barcode {item.barcode}
                 </Text>
-              </View>
 
-              <Text style={styles.optionState}>
-                {selectedProductId === item.id
-                  ? "SELECTED"
-                  : "SELECT"}
-              </Text>
-            </TouchableOpacity>
+                <Text style={styles.optionState}>
+                  {selectedProductId === item.id
+                    ? "SELECTED FOR BATCH"
+                    : "TAP TO SELECT FOR BATCH"}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.productSecurityControl}>
+                <Text style={styles.securitySwitchLabel}>
+                  {item.scratch_off_required
+                    ? "PIN REQUIRED"
+                    : "PIN OFF"}
+                </Text>
+                <Switch
+                  value={item.scratch_off_required}
+                  onValueChange={(value) =>
+                    void updateProductScratchOff(item, value)
+                  }
+                  disabled={busy}
+                  trackColor={{
+                    false: colors.border,
+                    true: colors.gold,
+                  }}
+                />
+              </View>
+            </View>
           ))
         )}
       </View>
