@@ -399,6 +399,7 @@ export default function ManufacturerProductionScreen({
 
   sharingLabelsRef.current = true;
   setBusy(true);
+        let stage = "Requesting label data";
 
     try {
       
@@ -427,6 +428,7 @@ export default function ManufacturerProductionScreen({
         );
       }
 
+      stage = "Generating PDF";
       
 const pdf = await Print.printToFileAsync({
   html: result.html,
@@ -436,7 +438,7 @@ const pdf = await Print.printToFileAsync({
 if (!pdf.base64) {
   throw new Error("Unable to generate the PDF file.");
 }
-
+      stage = "Opening folder picker";
 const permissions =
   await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
 
@@ -454,13 +456,14 @@ const baseFileName = (
   .replace(/\.pdf$/i, "")
   .replace(/[^A-Za-z0-9_-]/g, "_");
 
+      stage = "Creating PDF file";
 const savedUri =
   await FileSystem.StorageAccessFramework.createFileAsync(
     permissions.directoryUri,
     `${baseFileName}_${Date.now()}`,
     "application/pdf"
   );
-
+      stage = "Saving PDF";
 await FileSystem.writeAsStringAsync(
   savedUri,
   pdf.base64,
@@ -476,14 +479,16 @@ Alert.alert(
   `${result.count} QR and PIN labels have been saved as a PDF. Keep this file restricted to authorised label-production staff.`
 );
 
-    
-    } catch (error) {
+       } catch (error) {
       Alert.alert(
         "Label generation failed",
-        error instanceof Error
-          ? error.message
-          : "Unable to prepare labels",
+        `Failed during: ${stage}\n\n${
+          error instanceof Error
+            ? error.message
+            : "Unable to prepare labels"
+        }`,
       );
+      
     } finally {
   sharingLabelsRef.current = false;
   setBusy(false);
