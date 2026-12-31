@@ -150,10 +150,6 @@ export default function Screens({
     setScanLocation(null);
     setLocationConfirmed(false);
 
-    setLocationPhoto(null);
-    setLocationLabel("");
-    setPhotoEvidencePath(null);
-    setPhotoLoading(false);
 
     locationAttemptedForVerify.current = false;
   };
