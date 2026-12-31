@@ -298,17 +298,17 @@ const takeLocationPhoto = async () => {
   };
 
   const locationPhotoPreview = () => {
-    if (!locationPhoto) return null;
+  if (!locationPhoto) return null;
 
-    return (
-      <Image
-        source={{ uri: locationPhoto }}
-        style={styles.locationMapImage}
-        resizeMode="cover"
-      />
-    );
-  };
-
+  return (
+    <Image
+      source={{ uri: locationPhoto }}
+      style={styles.locationMapImage}
+      resizeMode="cover"
+    />
+  );
+};
+  
   // STEP 4: HANDLE BARCODE AND QR SCANS SEPARATELY
   const handleScan = (code: string) => {
     const scannedValue = code.trim();
