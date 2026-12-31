@@ -889,9 +889,7 @@ if (selectedHistoryRecord) {
               Open camera scanner
             </Text>
           </TouchableOpacity>
-          
-            <Text style={styles.primaryButtonText}>
-              Open camera scanner
+      
           
 
         <InfoCard
