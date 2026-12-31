@@ -484,11 +484,11 @@ export default function Screens({
     }
   };
 
-  // STEP 6: SAVE PHOTOGRAPH EVIDENCE AND VERIFY PRODUCT
+    // STEP 6: VERIFY PRODUCT USING GPS LOCATION
   const submitVerification = async (
-  token: string,
-  pin?: string
-) => {
+    token: string,
+    pin?: string
+  ) => {
     if (!token.trim() || !barcode.trim()) {
       setVerificationMessage(
         "A product barcode and QR credential are required."
@@ -496,23 +496,9 @@ export default function Screens({
       return;
     }
 
-        if (!locationPhoto) {
+    if (!scanLocation) {
       setVerificationMessage(
-        "A photograph of the surroundings is required before verification."
-      );
-      return;
-    }
-
-    if (!locationLabel.trim()) {
-      setVerificationMessage(
-        "Please enter the exact place where you took the surroundings photograph."
-      );
-      return;
-    }
-
-    if (!locationPhoto) {
-      setVerificationMessage(
-        "A photograph of the surroundings is required before verification."
+        "GPS location is required. Please detect your location again."
       );
       return;
     }
@@ -524,44 +510,39 @@ export default function Screens({
     setVerificationResult(null);
 
     try {
-            let evidencePath = photoEvidencePath;
-
-      if (!evidencePath) {
-        evidencePath = await saveScanEvidence(
-          locationPhoto,
-          barcode.trim(),
-          scanLocation,
-          locationLabel.trim()
-        );
-
-        setPhotoEvidencePath(evidencePath);
-      }
       const result = await verifyBottle({
-  qr_token: token.trim(),
-  barcode: barcode.trim(),
-  latitude: scanLocation.latitude,
-  longitude: scanLocation.longitude,
-  location_label: locationLabel.trim(),
-  scratch_off_pin: pin?.trim() || undefined,
-});
+        qr_token: token.trim(),
+        barcode: barcode.trim(),
+        latitude: scanLocation.latitude,
+        longitude: scanLocation.longitude,
+        location_label:
+          scanLocation.locationText ||
+          scanLocation.placeName ||
+          "GPS location",
+        scratch_off_pin: pin?.trim() || undefined,
+      });
 
       setVerificationResult(result);
-if (
-  result.verification === "PIN_REQUIRED" ||
-  result.verification === "PIN_INVALID" ||
-  result.verification === "PIN_ALREADY_REDEEMED" ||
-  result.verification === "PIN_NOT_ISSUED" ||
-  result.verification === "PIN_REJECTED"
-) {
-  setVerificationMessage(
-    result.note || result.error || "Scratch-off verification is required."
-  );
-  return;
-}
+
+      if (
+        result.verification === "PIN_REQUIRED" ||
+        result.verification === "PIN_INVALID" ||
+        result.verification === "PIN_ALREADY_REDEEMED" ||
+        result.verification === "PIN_NOT_ISSUED" ||
+        result.verification === "PIN_REJECTED"
+      ) {
+        setVerificationMessage(
+          result.note ||
+            result.error ||
+            "Scratch-off verification is required."
+        );
+        return;
+      }
+
       const historySaved = await saveConsumerVerificationHistory({
         barcode: barcode.trim(),
         category: product?.categories ?? null,
-        evidencePhotoPath: evidencePath,
+        evidencePhotoPath: null,
         result,
       });
 
@@ -586,7 +567,7 @@ if (
       setVerifying(false);
     }
   };
-
+  
   // HANDLE CONTINUE VERIFICATION
   const handleVerify = () => {
     if (!barcode) {
