@@ -253,39 +253,9 @@ export default function Screens({
       void prepareLocation();
     }
   }, [screen]);
+// STEP 2: CAPTURE SURROUNDINGS PHOTOGRAPH
+const takeLocationPhoto = async () => {
 
-  // STEP 2: CAPTURE SURROUNDINGS PHOTOGRAPH
-  const takeLocationPhoto = async () => {
-    if (!scanLocation) {
-      Alert.alert(
-        "Location required",
-        "Detect your location before taking the photograph."
-      );
-      return;
-    }
-
-    if (photoLoading) return;
-
-    setPhotoLoading(true);
-
-    try {
-      const photoUri = await captureLocationPhoto();
-
-      setLocationPhoto(photoUri);
-      setPhotoEvidencePath(null);
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "";
-
-      if (errorMessage !== "Photo capture was cancelled.") {
-        Alert.alert(
-          "Photo capture failed",
-          errorMessage || "Please try taking the photograph again."
-        );
-      }
-    } finally {
-      setPhotoLoading(false);
-    }
   };
 
     // STEP 2: CONFIRM GPS LOCATION AND OPEN SCANNER
