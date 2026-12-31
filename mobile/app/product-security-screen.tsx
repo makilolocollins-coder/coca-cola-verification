@@ -10,7 +10,6 @@ import {
   View,
 } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
 type Product = {
@@ -241,10 +240,6 @@ try {
     try {
       const available = await Sharing.isAvailableAsync();
 
-      if (!available) {
-        throw new Error("Sharing is not available on this device.");
-      }
-
       const escapeCsv = (value: string) =>
         `"${String(value).replace(/"/g, '""')}"`;
 
@@ -263,17 +258,26 @@ try {
 
       const safeName = pinsProductName.replace(/[^a-z0-9_-]/gi, "_");
 
+      const permissions =
+        await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+
+      if (!permissions.granted) {
+        Alert.alert(
+          "Save cancelled",
+          "Choose a folder to save the PIN export."
+        );
+        return;
+      }
+
       const fileUri =
-        `${FileSystem.cacheDirectory}VERITY_${safeName}_PINs_${Date.now()}.csv`;
+        await FileSystem.StorageAccessFramework.createFileAsync(
+          permissions.directoryUri,
+          `VERITY_${safeName}_PINs_${Date.now()}`,
+          "text/csv"
+        );
 
       await FileSystem.writeAsStringAsync(fileUri, csv, {
         encoding: FileSystem.EncodingType.UTF8,
-      });
-
-      await Sharing.shareAsync(fileUri, {
-        mimeType: "text/csv",
-        dialogTitle: "Save VERITY scratch-off PINs",
-        UTI: "public.comma-separated-values-text",
       });
             if (activeBatchId) {
         const exportedAt = new Date().toISOString();
@@ -285,8 +289,8 @@ try {
 
         if (exportError) {
           Alert.alert(
-            "Export shared",
-            "The CSV share action completed, but the export status could not be updated."
+            "Export saved",
+"The PIN file was saved, but the export status could not be updated."
           );
         } else {
           setBatchHistory((current) =>
