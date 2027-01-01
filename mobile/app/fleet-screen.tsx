@@ -23,6 +23,7 @@ import ManufacturerFleetDashboard from "./manufacturer-fleet-dashboard";
 import ManufacturerDeliveryAnalytics from "./manufacturer-delivery-analytics";
 import ManufacturerScanAnalytics from "./manufacturer-scan-analytics";
 import ManufacturerProductionScreen from "./manufacturer-production-screen";
+import ManufacturerDistributorsScreen from "./manufacturer-distributors-screen";
 type Vehicle = {
   id: string;
   registration_number: string;
@@ -229,7 +230,6 @@ function StatCard({
     </View>
   );
 }
-
 type ManufacturerTab =
   | "overview"
   | "fleet"
@@ -237,6 +237,7 @@ type ManufacturerTab =
   | "intelligence"
   | "reports"
   | "production"
+  | "distributors"
   | "profile";
 
 const MANUFACTURER_TABS: {
@@ -244,12 +245,13 @@ const MANUFACTURER_TABS: {
   label: string;
   icon: string;
 }[] = [
-  { key: "overview", label: "Overview", icon: "⌂" },
+    { key: "overview", label: "Overview", icon: "⌂" },
   { key: "fleet", label: "Fleet", icon: "▣" },
   { key: "deliveries", label: "Deliveries", icon: "⇄" },
   { key: "intelligence", label: "Insights", icon: "◉" },
   { key: "reports", label: "Reports", icon: "▤" },
   { key: "production", label: "Production", icon: "▦" },
+  { key: "distributors", label: "Distributors", icon: "⇢" },
   { key: "profile", label: "Profile", icon: "●" },
 ];
 
@@ -1204,7 +1206,14 @@ const updateConsumerReport = async (
       brandName={manufacturerBrand.brandName}
     />
   )}
-
+            
+{activeManufacturerTab === "distributors" &&
+  manufacturerBrand?.id && (
+    <ManufacturerDistributorsScreen
+      manufacturerId={manufacturerBrand.id}
+    />
+  )}
+            
 {activeManufacturerTab === "profile" && (
   <View style={styles.dashboardSection}>
     <Text style={styles.eyebrow}>ACCOUNT</Text>
