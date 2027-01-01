@@ -103,6 +103,73 @@ export default function ManufacturerProductionScreen({
     (item) => item.id === selectedProductId
   );
 
+  const lookupProductBarcode = async (scannedCode: string) => {
+    const scannedBarcode = scannedCode.trim();
+
+    if (!/^[0-9]{8,14}$/.test(scannedBarcode)) {
+      Alert.alert("Invalid barcode", "The scanned code is not a supported 8 to 14 digit product barcode.");
+      return;
+    }
+
+    setBarcode(scannedBarcode);
+    setScanningProductBarcode(false);
+    setProductLookupStatus("Checking product database...");
+    setApiBrand("");
+
+    try {
+      const fields = [
+        "code",
+        "product_name",
+        "brands",
+        "quantity",
+        "categories",
+        "ingredients_text",
+        "image_front_url",
+      ].join(",");
+
+      const response = await fetch(
+        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(scannedBarcode)}.json?fields=${fields}`,
+        { headers: { Accept: "application/json" } }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Product lookup returned HTTP ${response.status}`);
+      }
+
+      const result = await response.json();
+
+      if (result.status !== 1 || !result.product) {
+        setProductLookupStatus(
+          "No API match. Enter the product details manually, then save to VERITY."
+        );
+        return;
+      }
+
+      const product = result.product;
+
+      setProductName(product.product_name || "");
+      setPackaging(product.quantity || "");
+      setProductCategory(product.categories || "");
+      setIngredientsText(product.ingredients_text || "");
+      setProductImageUrl(
+        typeof product.image_front_url === "string" &&
+        product.image_front_url.startsWith("https://")
+          ? product.image_front_url
+          : ""
+      );
+      setApiBrand(product.brands || "");
+
+      setProductLookupStatus(
+        "Product found. Review the imported details and correct anything that is inaccurate before saving."
+      );
+    } catch (error) {
+      console.error("VERITY manufacturer barcode lookup failed:", error);
+      setProductLookupStatus(
+        "API lookup unavailable. You can still enter the product details manually."
+      );
+    }
+  };
+  
   const loadData = useCallback(async () => {
     setLoading(true);
 
@@ -264,13 +331,17 @@ const updateProductScratchOff = async (
     setBusy(true);
 
     try {
-      const { data, error } = await supabase.rpc(
-        "register_manufacturer_product",
+
+            const { data, error } = await supabase.rpc(
+        "register_manufacturer_product_with_details",
         {
           p_product_name: productName.trim(),
           p_packaging: packaging.trim(),
           p_barcode: barcode.trim(),
           p_scratch_off_required: scratchOffRequired,
+          p_category: productCategory.trim() || null,
+          p_ingredients_text: ingredientsText.trim() || null,
+          p_product_image_url: productImageUrl.trim() || null,
         }
       );
 
@@ -287,6 +358,11 @@ const updateProductScratchOff = async (
       setProductName("");
       setPackaging("");
       setBarcode("");
+      setProductCategory("");
+      setIngredientsText("");
+      setProductImageUrl("");
+      setApiBrand("");
+      setProductLookupStatus("");
       setScratchOffRequired(false);
 
       await loadData();
