@@ -590,7 +590,8 @@ if (brandEvidenceError) throw brandEvidenceError;
               investigationsByReport.get(report.id) || [],
           })
         );
-let correctiveActionRecords: ReportCorrectiveAction[] = [];
+const correctiveActionRecords =
+  await fetchReportCorrectiveActions(reportIds);
         
 
         const actionsByReport = new Map<
@@ -1049,14 +1050,11 @@ const updateConsumerReport = async (
           setUpdatingReportId(report.id);
 
           try {
-            const { error } = await supabase.rpc(
-              "manufacturer_update_consumer_report",
-              {
-                p_report_id: report.id,
-                p_status: nextStatus,
-                p_note: note || null,
-              }
-            );
+            await updateManufacturerReportStatus({
+  reportId: report.id,
+  status: nextStatus,
+  note: note || null,
+});
 
             if (error) throw error;
 
