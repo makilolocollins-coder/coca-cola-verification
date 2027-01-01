@@ -2525,66 +2525,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       fontSize: 11,
       marginTop: 12,
     },
-    reportCard: {
-      backgroundColor: colors.card,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 16,
-      marginTop: 12,
-    },
-    reportHistorySection: {
-  marginTop: 14,
-  padding: 12,
-  borderRadius: 12,
-  backgroundColor: colors.surface,
-  borderWidth: 1,
-  borderColor: colors.border,
-},
-
-investigationRecord: {
-  marginTop: 10,
-  paddingTop: 10,
-  borderTopWidth: 1,
-  borderTopColor: colors.border,
-},
-    correctiveActionHistory: {
-  marginTop: 14,
-  padding: 12,
-  borderRadius: 12,
-  backgroundColor: colors.surface,
-  borderWidth: 1,
-  borderColor: colors.border,
-},
-
-correctiveActionRecord: {
-  marginTop: 10,
-  paddingTop: 10,
-  borderTopWidth: 1,
-  borderTopColor: colors.border,
-},
     
-    reportActions: {
-  marginTop: 12,
-  gap: 9,
-},
-
-reportActionButton: {
-  minHeight: 42,
-  borderWidth: 1,
-  borderColor: colors.gold,
-  borderRadius: 10,
-  alignItems: "center",
-  justifyContent: "center",
-  paddingHorizontal: 12,
-  paddingVertical: 9,
-},
-
-reportActionText: {
-  color: colors.text,
-  fontSize: 11,
-  fontWeight: "800",
-},
     reportStatus: {
       color: colors.gold,
       fontSize: 11,
