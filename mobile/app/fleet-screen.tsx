@@ -563,7 +563,6 @@ if (brandEvidenceError) throw brandEvidenceError;
 
         const reportIds = reportsWithPhotos.map((report) => report.id);
 
-        let investigationRecords: ReportInvestigation[] = [];
 
         const investigationRecords =
   await fetchReportInvestigations(reportIds);
@@ -1056,8 +1055,7 @@ const updateConsumerReport = async (
   note: note || null,
 });
 
-            if (error) throw error;
-
+            
             setReportNotes((previous) => ({
               ...previous,
               [report.id]: "",
