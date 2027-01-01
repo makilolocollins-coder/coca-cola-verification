@@ -1718,7 +1718,7 @@ const updateConsumerReport = async (
     </TouchableOpacity>
   )}
 
-  {["investigating", "action_required"].includes(report.status) && (
+  {report.status === "investigating" && (
     <>
       <TouchableOpacity
         style={styles.reportActionButton}
