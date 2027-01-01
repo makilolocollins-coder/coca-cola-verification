@@ -21,10 +21,7 @@ type ReportStatus =
 
 type ReportCardProps = {
   report: ConsumerReport;
-  styles: any;
-  colors: {
-    muted: string;
-  };
+  colors: any;
   displayValue: (value: string | null | undefined) => string;
   getOutcomeLabel: (value: string) => string;
   formatDate: (value: string) => string;
@@ -46,7 +43,6 @@ type ReportCardProps = {
 
 export default function ReportCard({
   report,
-  styles,
   colors,
   displayValue,
   getOutcomeLabel,
