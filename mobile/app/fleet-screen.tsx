@@ -1098,17 +1098,14 @@ const updateConsumerReport = async (
 
   setSavingInvestigationId(report.id);
 
-  try {
-    const { error } = await supabase
-      .from("report_investigations")
-      .insert({
-        report_id: report.id,
-        manufacturer_id: manufacturerBrand.id,
-        investigator_id: userId,
-        findings,
-        outcome,
-      });
-
+      await createReportInvestigation({
+      reportId: report.id,
+      manufacturerId: manufacturerBrand.id,
+      investigatorId: userId,
+      findings,
+      outcome,
+    });
+    
     if (error) throw error;
 
     setInvestigationFindings((previous) => ({
