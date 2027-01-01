@@ -355,6 +355,17 @@ const [investigationOutcomes, setInvestigationOutcomes] =
   useState<Record<string, string>>({});
 const [savingInvestigationId, setSavingInvestigationId] =
   useState<string | null>(null);
+ const [correctiveActionTitles, setCorrectiveActionTitles] =
+  useState<Record<string, string>>({});
+const [correctiveActionDescriptions, setCorrectiveActionDescriptions] =
+  useState<Record<string, string>>({});
+const [correctiveActionDueDates, setCorrectiveActionDueDates] =
+  useState<Record<string, string>>({});
+const [correctiveActionConsumerVisible, setCorrectiveActionConsumerVisible] =
+  useState<Record<string, boolean>>({});
+const [savingCorrectiveActionId, setSavingCorrectiveActionId] =
+  useState<string | null>(null);
+  
   const loadDashboard = useCallback(async () => {
     if (!userId || !profile) {
       setLoading(false);
