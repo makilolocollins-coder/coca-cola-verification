@@ -928,7 +928,7 @@ Alert.alert(
                   </Text>
                 </View>
 
-                {unit.status === "ACTIVE" ? (
+                                {unit.status === "ACTIVE" ? (
                   <TouchableOpacity
                     style={styles.revokeSelect}
                     onPress={() =>
@@ -941,11 +941,12 @@ Alert.alert(
                         : "Revoke"}
                     </Text>
                   </TouchableOpacity>
-                ) : (
+                ) : unit.status === "REVOKED" ? (
                   <Text style={styles.revokedText}>
                     REVOKED
                   </Text>
-                )}
+                ) : null}
+                
               </View>
             ))
           )}
