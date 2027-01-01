@@ -1855,11 +1855,6 @@ try {
           </Text>
         ) : null}
       </View>
-    ))
-  )}
-</View> 
-
-
                       <ReportCard
                         key={report.id}
                         report={report}
@@ -1904,8 +1899,6 @@ try {
                           updateConsumerReport(report, status)
                         }
                       />
-
-                        
                         ))
                   )}
                 </View>
