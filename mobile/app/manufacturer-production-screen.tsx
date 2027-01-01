@@ -75,6 +75,9 @@ export default function ManufacturerProductionScreen({
   const [scratchOffRequired, setScratchOffRequired] = useState(false);
   const [batchNumber, setBatchNumber] = useState("");
   const [unitCount, setUnitCount] = useState("100");
+  const [productionDate, setProductionDate] = useState("");
+  const [expiryDate, setExpiryDate] = useState("");
+  const [manufacturingLocation, setManufacturingLocation] = useState("");
   const [serialToRevoke, setSerialToRevoke] = useState("");
   const [revocationReason, setRevocationReason] = useState("");
   const [loading, setLoading] = useState(true);
@@ -296,6 +299,50 @@ const updateProductScratchOff = async (
   };
 
   const registerBatch = async () => {
+    const isValidDate = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+};
+
+if (!isValidDate(productionDate.trim())) {
+  Alert.alert(
+    "Invalid manufacturing date",
+    "Enter the manufacturing date in YYYY-MM-DD format."
+  );
+  return;
+}
+
+if (!isValidDate(expiryDate.trim())) {
+  Alert.alert(
+    "Invalid expiry date",
+    "Enter the expiry date in YYYY-MM-DD format."
+  );
+  return;
+}
+
+if (expiryDate.trim() < productionDate.trim()) {
+  Alert.alert(
+    "Invalid expiry date",
+    "The expiry date cannot be earlier than the manufacturing date."
+  );
+  return;
+}
+
+if (manufacturingLocation.trim().length < 3) {
+  Alert.alert(
+    "Manufacturing location required",
+    "Enter the manufacturing plant name or location."
+  );
+  return;
+}
     if (busy) return;
 
     const quantity = Number(unitCount.trim());
@@ -336,13 +383,16 @@ const updateProductScratchOff = async (
 
     try {
       const { data, error } = await supabase.rpc(
-        "register_manufacturer_batch",
-        {
-          p_product_id: selectedProductId,
-          p_batch_number: batchNumber.trim().toUpperCase(),
-          p_unit_count: quantity,
-        }
-      );
+  "register_manufacturer_batch_with_traceability",
+  {
+    p_product_id: selectedProductId,
+    p_batch_number: batchNumber.trim().toUpperCase(),
+    p_unit_count: quantity,
+    p_production_date: productionDate.trim(),
+    p_expiry_date: expiryDate.trim(),
+    p_manufacturing_location: manufacturingLocation.trim(),
+  }
+);
 
       if (error) throw error;
 
@@ -364,7 +414,10 @@ const updateProductScratchOff = async (
       const createdBatchId = generated[0].batch_id;
 
       setBatchNumber("");
-
+      setProductionDate("");
+      setExpiryDate("");
+      setManufacturingLocation("");
+      
       await loadData();
       await loadUnits(createdBatchId);
 
@@ -743,6 +796,47 @@ Alert.alert(
           maxLength={50}
         />
 
+        <Text style={styles.label}>
+  Manufacturing date
+</Text>
+
+<TextInput
+  value={productionDate}
+  onChangeText={setProductionDate}
+  placeholder="YYYY-MM-DD"
+  placeholderTextColor={colors.muted}
+  style={styles.input}
+  keyboardType="numbers-and-punctuation"
+  maxLength={10}
+/>
+
+<Text style={styles.label}>
+  Expiry date
+</Text>
+
+<TextInput
+  value={expiryDate}
+  onChangeText={setExpiryDate}
+  placeholder="YYYY-MM-DD"
+  placeholderTextColor={colors.muted}
+  style={styles.input}
+  keyboardType="numbers-and-punctuation"
+  maxLength={10}
+/>
+
+<Text style={styles.label}>
+  Manufacturing plant / location
+</Text>
+
+<TextInput
+  value={manufacturingLocation}
+  onChangeText={setManufacturingLocation}
+  placeholder="Example: Plant 1, Ibadan, Oyo State"
+  placeholderTextColor={colors.muted}
+  style={styles.input}
+  autoCapitalize="words"
+  maxLength={150}
+/>
         <Text style={styles.label}>
           Number of individual units
         </Text>
