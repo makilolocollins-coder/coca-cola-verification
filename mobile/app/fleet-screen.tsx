@@ -1712,7 +1712,6 @@ try {
                       <ReportCard
                         key={report.id}
                         report={report}
-                        styles={styles}
                         colors={colors}
                         displayValue={displayValue}
                         getOutcomeLabel={getOutcomeLabel}
