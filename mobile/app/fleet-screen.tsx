@@ -1749,7 +1749,64 @@ const updateConsumerReport = async (
   maxLength={2000}
   editable={updatingReportId !== report.id}
 />
+{["acknowledged", "investigating", "action_required"].includes(
+  report.status
+) && (
+  <>
+    <Text style={styles.detailLabel}>
+      Investigation findings
+    </Text>
 
+    <TextInput
+      style={styles.input}
+      value={investigationFindings[report.id] || ""}
+      onChangeText={(value) =>
+        setInvestigationFindings((previous) => ({
+          ...previous,
+          [report.id]: value,
+        }))
+      }
+      placeholder="Describe checks performed, evidence examined and findings..."
+      placeholderTextColor={colors.muted}
+      multiline
+      maxLength={4000}
+      editable={savingInvestigationId !== report.id}
+    />
+
+    <Text style={styles.detailLabel}>
+      Investigation outcome
+    </Text>
+
+    <TextInput
+      style={styles.input}
+      value={investigationOutcomes[report.id] || ""}
+      onChangeText={(value) =>
+        setInvestigationOutcomes((previous) => ({
+          ...previous,
+          [report.id]: value,
+        }))
+      }
+      placeholder="State what the investigation established..."
+      placeholderTextColor={colors.muted}
+      multiline
+      maxLength={2000}
+      editable={savingInvestigationId !== report.id}
+    />
+
+    <TouchableOpacity
+      style={styles.reportActionButton}
+      onPress={() => saveReportInvestigation(report)}
+      disabled={savingInvestigationId !== null}
+    >
+      <Text style={styles.reportActionText}>
+        {savingInvestigationId === report.id
+          ? "Saving investigation..."
+          : "Save investigation record"}
+      </Text>
+    </TouchableOpacity>
+  </>
+)}
+                        
 <View style={styles.reportActions}>
   {(report.status === "submitted" ||
     report.status === "routed") && (
