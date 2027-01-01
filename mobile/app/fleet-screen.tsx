@@ -33,6 +33,7 @@ import {
   fetchReportInvestigations,
   fetchReportCorrectiveActions,
   createReportInvestigation,
+  createReportCorrectiveAction,
   updateManufacturerReportStatus,
 } from "../services/manufacturer-reports";
 import ReportCard from "../components/manufacturer-reports/ReportCard";
@@ -1134,7 +1135,72 @@ try {
     setSavingInvestigationId(null);
   }
 };
-  
+
+    const saveReportCorrectiveAction = async (report: ConsumerReport) => {
+    if (!userId || !manufacturerBrand?.id || savingCorrectiveActionId) return;
+
+    const title = (correctiveActionTitles[report.id] || "").trim();
+    const description = (correctiveActionDescriptions[report.id] || "").trim();
+    const dueDate = (correctiveActionDueDates[report.id] || "").trim();
+    const consumerVisible = correctiveActionConsumerVisible[report.id] ?? false;
+
+    if (title.length < 5 || description.length < 10) {
+      Alert.alert(
+        "Corrective action required",
+        "Enter a title of at least 5 characters and a description of at least 10 characters."
+      );
+      return;
+    }
+
+    if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+      Alert.alert("Invalid due date", "Use YYYY-MM-DD format.");
+      return;
+    }
+
+    setSavingCorrectiveActionId(report.id);
+
+    try {
+      await createReportCorrectiveAction({
+        reportId: report.id,
+        manufacturerId: manufacturerBrand.id,
+        title,
+        description,
+        dueAt: dueDate ? `${dueDate}T23:59:59.000Z` : null,
+        isConsumerVisible: consumerVisible,
+      });
+
+      setCorrectiveActionTitles((previous) => ({
+        ...previous,
+        [report.id]: "",
+      }));
+
+      setCorrectiveActionDescriptions((previous) => ({
+        ...previous,
+        [report.id]: "",
+      }));
+
+      setCorrectiveActionDueDates((previous) => ({
+        ...previous,
+        [report.id]: "",
+      }));
+
+      await loadDashboard();
+
+      Alert.alert(
+        "Corrective action saved",
+        "The corrective action has been recorded."
+      );
+    } catch (error: unknown) {
+      Alert.alert(
+        "Save failed",
+        error instanceof Error
+          ? error.message
+          : "Unable to save this corrective action."
+      );
+    } finally {
+      setSavingCorrectiveActionId(null);
+    }
+  };
 
   const handleVerifyManufacturerCac = async () => {
   const regNumber = cacRegNumber.trim();
