@@ -35,6 +35,7 @@ import {
   createReportInvestigation,
   updateManufacturerReportStatus,
 } from "../services/manufacturer-reports";
+import ReportCard from "../components/manufacturer-reports/ReportCard";
 
 type Vehicle = {
   id: string;
@@ -1097,7 +1098,7 @@ const updateConsumerReport = async (
   }
 
   setSavingInvestigationId(report.id);
-
+try {
       await createReportInvestigation({
       reportId: report.id,
       manufacturerId: manufacturerBrand.id,
@@ -1870,135 +1871,42 @@ const updateConsumerReport = async (
       ...previous,
       [report.id]: value,
     }))
+<ReportCard
+  key={report.id}
+  report={report}
+  styles={styles}
+  colors={colors}
+  displayValue={displayValue}
+  getOutcomeLabel={getOutcomeLabel}
+  formatDate={formatDate}
+  reportNote={reportNotes[report.id] || ""}
+  investigationFindings={investigationFindings[report.id] || ""}
+  investigationOutcome={investigationOutcomes[report.id] || ""}
+  updating={updatingReportId !== null}
+  savingInvestigation={savingInvestigationId === report.id}
+  onChangeReportNote={(value) =>
+    setReportNotes((previous) => ({
+      ...previous,
+      [report.id]: value,
+    }))
   }
-  placeholder="Explain your findings or action taken..."
-  placeholderTextColor={colors.muted}
-  multiline
-  maxLength={2000}
-  editable={updatingReportId !== report.id}
+  onChangeInvestigationFindings={(value) =>
+    setInvestigationFindings((previous) => ({
+      ...previous,
+      [report.id]: value,
+    }))
+  }
+  onChangeInvestigationOutcome={(value) =>
+    setInvestigationOutcomes((previous) => ({
+      ...previous,
+      [report.id]: value,
+    }))
+  }
+  onSaveInvestigation={() => saveReportInvestigation(report)}
+  onUpdateStatus={(status) =>
+    updateConsumerReport(report, status)
+  }
 />
-{["acknowledged", "investigating", "action_required"].includes(
-  report.status
-) && (
-  <>
-    <Text style={styles.detailLabel}>
-      Investigation findings
-    </Text>
-
-    <TextInput
-      style={styles.input}
-      value={investigationFindings[report.id] || ""}
-      onChangeText={(value) =>
-        setInvestigationFindings((previous) => ({
-          ...previous,
-          [report.id]: value,
-        }))
-      }
-      placeholder="Describe checks performed, evidence examined and findings..."
-      placeholderTextColor={colors.muted}
-      multiline
-      maxLength={4000}
-      editable={savingInvestigationId !== report.id}
-    />
-
-    <Text style={styles.detailLabel}>
-      Investigation outcome
-    </Text>
-
-    <TextInput
-      style={styles.input}
-      value={investigationOutcomes[report.id] || ""}
-      onChangeText={(value) =>
-        setInvestigationOutcomes((previous) => ({
-          ...previous,
-          [report.id]: value,
-        }))
-      }
-      placeholder="State what the investigation established..."
-      placeholderTextColor={colors.muted}
-      multiline
-      maxLength={2000}
-      editable={savingInvestigationId !== report.id}
-    />
-
-    <TouchableOpacity
-      style={styles.reportActionButton}
-      onPress={() => saveReportInvestigation(report)}
-      disabled={savingInvestigationId !== null}
-    >
-      <Text style={styles.reportActionText}>
-        {savingInvestigationId === report.id
-          ? "Saving investigation..."
-          : "Save investigation record"}
-      </Text>
-    </TouchableOpacity>
-  </>
-)}
-                        
-<View style={styles.reportActions}>
-  {(report.status === "submitted" ||
-    report.status === "routed") && (
-    <TouchableOpacity
-      style={styles.reportActionButton}
-      onPress={() => updateConsumerReport(report, "acknowledged")}
-      disabled={updatingReportId !== null}
-    >
-      <Text style={styles.reportActionText}>
-        Acknowledge report
-      </Text>
-    </TouchableOpacity>
-  )}
-
-  {["acknowledged", "investigating", "action_required"].includes(
-    report.status
-  ) && (
-    <TouchableOpacity
-      style={styles.reportActionButton}
-      onPress={() => updateConsumerReport(report, "investigating")}
-      disabled={updatingReportId !== null}
-    >
-      <Text style={styles.reportActionText}>
-        Start / continue investigation
-      </Text>
-    </TouchableOpacity>
-  )}
-
-  {report.status === "investigating" && (
-    <>
-      <TouchableOpacity
-        style={styles.reportActionButton}
-        onPress={() => updateConsumerReport(report, "action_required")}
-        disabled={updatingReportId !== null}
-      >
-        <Text style={styles.reportActionText}>
-          Action required
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.reportActionButton}
-        onPress={() => updateConsumerReport(report, "resolved")}
-        disabled={updatingReportId !== null}
-      >
-        <Text style={styles.reportActionText}>
-          Resolve report
-        </Text>
-      </TouchableOpacity>
-    </>
-  )}
-
-  {!["resolved", "closed", "escalated"].includes(report.status) && (
-    <TouchableOpacity
-      style={styles.reportActionButton}
-      onPress={() => updateConsumerReport(report, "escalated")}
-      disabled={updatingReportId !== null}
-    >
-      <Text style={styles.reportActionText}>
-        Escalate to VERITY
-      </Text>
-    </TouchableOpacity>
-  )}
-</View>
                         
                       </View>
                     ))
