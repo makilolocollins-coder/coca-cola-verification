@@ -191,6 +191,7 @@ export default function ReportScreen({
         productName: productName.trim() || null,
         brand: brand.trim() || null,
         barcode: barcode.trim() || null,
+        qrToken: initialQrToken || null,
         reportType,
         reportSubtype: selectedReportCategory,
         description: description.trim(),
