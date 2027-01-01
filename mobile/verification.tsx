@@ -25,6 +25,9 @@ export type VerificationResponse = {
     packaging?: string;
     batch_number?: string;
     serial_number?: string;
+    production_date?: string | null;
+    expiry_date?: string | null;
+    manufacturing_location?: string | null;
   };
   previous_scans_24h?: number;
   previous_scans_1h?: number;
