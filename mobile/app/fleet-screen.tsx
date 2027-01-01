@@ -232,8 +232,7 @@ function StatCard({
 }
 type ManufacturerTab =
   | "overview"
-  | "fleet"
-  | "deliveries"
+  | "operations"
   | "intelligence"
   | "reports"
   | "production"
@@ -245,9 +244,8 @@ const MANUFACTURER_TABS: {
   label: string;
   icon: string;
 }[] = [
-    { key: "overview", label: "Overview", icon: "⌂" },
-  { key: "fleet", label: "Fleet", icon: "▣" },
-  { key: "deliveries", label: "Deliveries", icon: "⇄" },
+  { key: "overview", label: "Overview", icon: "⌂" },
+  { key: "operations", label: "Operations", icon: "⇄" },
   { key: "intelligence", label: "Insights", icon: "◉" },
   { key: "reports", label: "Reports", icon: "▤" },
   { key: "production", label: "Production", icon: "▦" },
@@ -266,7 +264,9 @@ export default function FleetScreen() {
 
   const [activeManufacturerTab, setActiveManufacturerTab] =
     useState<ManufacturerTab>("overview");
-
+  const [activeOperationsTab, setActiveOperationsTab] =
+  useState<"fleet" | "deliveries">("fleet");
+  
     const [manufacturerBrand, setManufacturerBrand] =
     useState<ManufacturerBrand | null>(null);
 
@@ -1843,7 +1843,56 @@ const updateConsumerReport = async (
               </>
             )}
 
-                        {activeManufacturerTab === "fleet" && (
+          {activeManufacturerTab === "operations" && (
+  <View style={{ marginBottom: 18 }}>
+    <Text style={styles.eyebrow}>OPERATIONS</Text>
+    <Text style={styles.title}>Fleet & Deliveries</Text>
+    <Text style={styles.muted}>
+      Manage your vehicles and monitor delivery operations.
+    </Text>
+
+    <View style={{
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 18,
+    }}>
+      <TouchableOpacity
+        onPress={() => setActiveOperationsTab("fleet")}
+        style={[
+          styles.choice,
+          { flex: 1 },
+          activeOperationsTab === "fleet" && styles.choiceActive,
+        ]}
+      >
+        <Text style={[
+          styles.choiceText,
+          activeOperationsTab === "fleet" && styles.choiceTextActive,
+        ]}>
+          Fleet
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => setActiveOperationsTab("deliveries")}
+        style={[
+          styles.choice,
+          { flex: 1 },
+          activeOperationsTab === "deliveries" && styles.choiceActive,
+        ]}
+      >
+        <Text style={[
+          styles.choiceText,
+          activeOperationsTab === "deliveries" && styles.choiceTextActive,
+        ]}>
+          Deliveries
+        </Text>
+      </TouchableOpacity>
+    </View>
+  </View>
+)}
+            
+                        {activeManufacturerTab === "operations" &&
+  activeOperationsTab === "fleet" && (
               <>
                 <View style={styles.card}>
                   <Text style={styles.cardTitle}>Register a vehicle</Text>
@@ -1973,7 +2022,8 @@ const updateConsumerReport = async (
               </>
             )}
 
-            {activeManufacturerTab === "deliveries" && (
+            {activeManufacturerTab === "operations" &&
+  activeOperationsTab === "deliveries" && (
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>
                   Create delivery trip
