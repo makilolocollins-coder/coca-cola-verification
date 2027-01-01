@@ -59,9 +59,23 @@ const REPORT_TYPES = [
 
 type ReportScreenProps = {
   onSubmitted: () => void;
+  initialBarcode?: string;
+  initialQrToken?: string;
+  initialProductName?: string;
+  initialBrand?: string;
 };
 
-export default function ReportScreen({ onSubmitted }: ReportScreenProps) {
+export default function ReportScreen({
+  onSubmitted,
+  initialBarcode = "",
+  initialQrToken = "",
+  initialProductName = "",
+  initialBrand = "",
+}: ReportScreenProps) {
+  const [productName, setProductName] = useState(initialProductName);
+  const [brand, setBrand] = useState(initialBrand);
+  const [barcode, setBarcode] = useState(initialBarcode);
+  
   const [productName, setProductName] = useState("");
   const [brand, setBrand] = useState("");
   const [barcode, setBarcode] = useState("");
