@@ -29,6 +29,13 @@ import type {
   ReportCorrectiveAction,
   ReportInvestigation,
 } from "../types/manufacturer-reports";
+import {
+  fetchReportInvestigations,
+  fetchReportCorrectiveActions,
+  createReportInvestigation,
+  updateManufacturerReportStatus,
+} from "../services/manufacturer-reports";
+
 type Vehicle = {
   id: string;
   registration_number: string;
@@ -558,19 +565,8 @@ if (brandEvidenceError) throw brandEvidenceError;
 
         let investigationRecords: ReportInvestigation[] = [];
 
-        if (reportIds.length > 0) {
-          const { data, error } = await supabase
-            .from("report_investigations")
-            .select(
-              "id, report_id, investigator_id, findings, outcome, created_at, updated_at"
-            )
-            .in("report_id", reportIds)
-            .order("created_at", { ascending: false });
-
-          if (error) throw error;
-
-          investigationRecords = (data || []) as ReportInvestigation[];
-        }
+        const investigationRecords =
+  await fetchReportInvestigations(reportIds);
 
         const investigationsByReport = new Map<
           string,
