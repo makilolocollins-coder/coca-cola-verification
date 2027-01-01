@@ -267,6 +267,29 @@ export default function ResultsScreen({
               }
             />
 
+          <DetailRow
+  label="MANUFACTURING DATE"
+  value={
+    result.product?.production_date ||
+    "Not provided"
+  }
+/>
+
+<DetailRow
+  label="EXPIRY DATE"
+  value={
+    result.product?.expiry_date ||
+    "Not provided"
+  }
+/>
+
+<DetailRow
+  label="MANUFACTURING PLANT / LOCATION"
+  value={
+    result.product?.manufacturing_location ||
+    "Not provided"
+  }
+/>  
             <View style={styles.riskPanel}>
               <Text style={styles.sectionEyebrow}>
                 RISK ASSESSMENT
