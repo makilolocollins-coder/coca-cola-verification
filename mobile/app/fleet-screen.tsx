@@ -72,6 +72,15 @@ type ScanEvidence = {
   photo_url: string | null;
 };
 
+type ReportInvestigation = {
+  id: string;
+  report_id: string;
+  investigator_id: string | null;
+  findings: string | null;
+  outcome: string | null;
+  created_at: string;
+  updated_at: string;
+};
 type ConsumerReport = {
   id: string;
   report_reference: string;
@@ -93,6 +102,7 @@ type ConsumerReport = {
   reviewed_at: string | null;
   resolution_note: string | null;
   photo_url: string | null;
+  investigation_history: ReportInvestigation[];
 };
 
 type ProductAlert = {
@@ -560,7 +570,50 @@ if (brandEvidenceError) throw brandEvidenceError;
           })
         );
 
-        setConsumerReports(reportsWithPhotos);
+        const reportIds = reportsWithPhotos.map((report) => report.id);
+
+        let investigationRecords: ReportInvestigation[] = [];
+
+        if (reportIds.length > 0) {
+          const { data, error } = await supabase
+            .from("report_investigations")
+            .select(
+              "id, report_id, investigator_id, findings, outcome, created_at, updated_at"
+            )
+            .in("report_id", reportIds)
+            .order("created_at", { ascending: false });
+
+          if (error) throw error;
+
+          investigationRecords = (data || []) as ReportInvestigation[];
+        }
+
+        const investigationsByReport = new Map<
+          string,
+          ReportInvestigation[]
+        >();
+
+        investigationRecords.forEach((record) => {
+          const existing =
+            investigationsByReport.get(record.report_id) || [];
+
+          investigationsByReport.set(record.report_id, [
+            ...existing,
+            record,
+          ]);
+        });
+
+        const reportsWithInvestigations = reportsWithPhotos.map(
+          (report) => ({
+            ...report,
+            investigation_history:
+              investigationsByReport.get(report.id) || [],
+          })
+        );
+
+        setConsumerReports(reportsWithInvestigations);
+        
+        
       } else if (isDriver) {
         const { data, error } = await supabase
           .from("verity_delivery_trips")
