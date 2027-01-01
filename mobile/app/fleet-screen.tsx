@@ -1121,6 +1121,7 @@ const updateConsumerReport = async (
       [report.id]: "",
     }));
 
+    await loadDashboard(); 
     Alert.alert(
       "Investigation saved",
       "Your investigation findings and outcome have been recorded."
