@@ -2526,19 +2526,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       marginTop: 12,
     },
     
-    reportStatus: {
-      color: colors.gold,
-      fontSize: 11,
-      fontWeight: "800",
-      marginBottom: 8,
-    },
-    reportImage: {
-      width: "100%",
-      height: 200,
-      borderRadius: 12,
-      marginTop: 8,
-      backgroundColor: colors.surface,
-    },
+    
     alertCard: {
       backgroundColor: colors.card,
       borderRadius: 16,
