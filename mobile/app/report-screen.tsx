@@ -76,9 +76,7 @@ export default function ReportScreen({
   const [brand, setBrand] = useState(initialBrand);
   const [barcode, setBarcode] = useState(initialBarcode);
   
-  const [productName, setProductName] = useState("");
-  const [brand, setBrand] = useState("");
-  const [barcode, setBarcode] = useState("");
+  
   const [reportType, setReportType] = useState("");
   const [selectedReportCategory, setSelectedReportCategory] = useState("");
   const [description, setDescription] = useState("");
