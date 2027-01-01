@@ -25,6 +25,9 @@ export type ConsumerHistoryRecord = {
 export type ConsumerProductReport = {
   id: string;
   user_id: string;
+  report_reference: string;
+  manufacturer_id?: string | null;
+  serial_number?: string | null;
   barcode: string | null;
   product_name: string | null;
   brand: string | null;
@@ -48,6 +51,7 @@ type SaveVerificationHistoryParams = {
 
 export type SaveProductReportParams = {
   barcode?: string | null;
+  qrToken?: string | null;
   productName?: string | null;
   brand?: string | null;
   reportType: string;
@@ -224,6 +228,7 @@ export async function submitConsumerProductReport(
     .insert({
       user_id: user.id,
       barcode: params.barcode?.trim() || null,
+      qr_token: params.qrToken?.trim() || null,
       product_name: params.productName?.trim() || null,
       brand: params.brand?.trim() || null,
       report_type: reportType,
