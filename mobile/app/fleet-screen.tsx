@@ -230,13 +230,12 @@ function StatCard({
     </View>
   );
 }
+
 type ManufacturerTab =
   | "overview"
   | "operations"
-  | "intelligence"
-  | "reports"
-  | "production"
-  | "distributors"
+  | "supply"
+  | "analytics"
   | "profile";
 
 const MANUFACTURER_TABS: {
@@ -246,10 +245,8 @@ const MANUFACTURER_TABS: {
 }[] = [
   { key: "overview", label: "Overview", icon: "⌂" },
   { key: "operations", label: "Operations", icon: "⇄" },
-  { key: "intelligence", label: "Insights", icon: "◉" },
-  { key: "reports", label: "Reports", icon: "▤" },
-  { key: "production", label: "Production", icon: "▦" },
-  { key: "distributors", label: "Distributors", icon: "⇢" },
+  { key: "supply", label: "Supply", icon: "▦" },
+  { key: "analytics", label: "Analytics", icon: "◉" },
   { key: "profile", label: "Profile", icon: "●" },
 ];
 
@@ -266,7 +263,11 @@ export default function FleetScreen() {
     useState<ManufacturerTab>("overview");
   const [activeOperationsTab, setActiveOperationsTab] =
   useState<"fleet" | "deliveries">("fleet");
-  
+  const [activeSupplyTab, setActiveSupplyTab] =
+  useState<"production" | "distributors">("production");
+
+  const [activeAnalyticsTab, setActiveAnalyticsTab] =
+    useState<"intelligence" | "reports">("intelligence");
     const [manufacturerBrand, setManufacturerBrand] =
     useState<ManufacturerBrand | null>(null);
 
@@ -1198,7 +1199,57 @@ const updateConsumerReport = async (
     otherScans={scanStats.other}
   />
 ) : null}
-            {activeManufacturerTab === "production" &&
+
+           {activeManufacturerTab === "supply" && (
+  <View style={{ marginBottom: 18 }}>
+    <Text style={styles.eyebrow}>SUPPLY CHAIN</Text>
+    <Text style={styles.title}>Supply Management</Text>
+    <Text style={styles.muted}>
+      Manage production batches and your distributor network.
+    </Text>
+
+    <View style={{
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 18,
+    }}>
+      <TouchableOpacity
+        onPress={() => setActiveSupplyTab("production")}
+        style={[
+          styles.choice,
+          { flex: 1 },
+          activeSupplyTab === "production" && styles.choiceActive,
+        ]}
+      >
+        <Text style={[
+          styles.choiceText,
+          activeSupplyTab === "production" && styles.choiceTextActive,
+        ]}>
+          Production
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => setActiveSupplyTab("distributors")}
+        style={[
+          styles.choice,
+          { flex: 1 },
+          activeSupplyTab === "distributors" && styles.choiceActive,
+        ]}
+      >
+        <Text style={[
+          styles.choiceText,
+          activeSupplyTab === "distributors" && styles.choiceTextActive,
+        ]}>
+          Distributors
+        </Text>
+      </TouchableOpacity>
+    </View>
+  </View>
+)}
+            
+            {activeManufacturerTab === "supply" &&
+  activeSupplyTab === "production" &&
   manufacturerBrand?.id &&
   manufacturerBrand?.brandName && (
     <ManufacturerProductionScreen
@@ -1207,7 +1258,8 @@ const updateConsumerReport = async (
     />
   )}
             
-{activeManufacturerTab === "distributors" &&
+{activeManufacturerTab === "supply" &&
+  activeSupplyTab === "distributors" &&
   manufacturerBrand?.id && (
     <ManufacturerDistributorsScreen
       manufacturerId={manufacturerBrand.id}
@@ -1349,8 +1401,56 @@ const updateConsumerReport = async (
 )}
             
 
+{activeManufacturerTab === "analytics" && (
+  <View style={{ marginBottom: 18 }}>
+    <Text style={styles.eyebrow}>BUSINESS INTELLIGENCE</Text>
+    <Text style={styles.title}>Analytics</Text>
+    <Text style={styles.muted}>
+      Monitor performance, verification activity and consumer reports.
+    </Text>
 
-                        {activeManufacturerTab === "intelligence" && (
+    <View style={{
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 18,
+    }}>
+      <TouchableOpacity
+        onPress={() => setActiveAnalyticsTab("intelligence")}
+        style={[
+          styles.choice,
+          { flex: 1 },
+          activeAnalyticsTab === "intelligence" && styles.choiceActive,
+        ]}
+      >
+        <Text style={[
+          styles.choiceText,
+          activeAnalyticsTab === "intelligence" && styles.choiceTextActive,
+        ]}>
+          Insights
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => setActiveAnalyticsTab("reports")}
+        style={[
+          styles.choice,
+          { flex: 1 },
+          activeAnalyticsTab === "reports" && styles.choiceActive,
+        ]}
+      >
+        <Text style={[
+          styles.choiceText,
+          activeAnalyticsTab === "reports" && styles.choiceTextActive,
+        ]}>
+          Reports
+        </Text>
+      </TouchableOpacity>
+    </View>
+  </View>
+)}
+            
+                        {activeManufacturerTab === "analytics" &&
+  activeAnalyticsTab === "intelligence" && (
               <View style={styles.dashboardSection}>
                 <Text style={styles.eyebrow}>
                   MANUFACTURER INTELLIGENCE
@@ -1445,7 +1545,8 @@ const updateConsumerReport = async (
 
                       
 
-            {activeManufacturerTab === "reports" && (
+            {activeManufacturerTab === "analytics" &&
+  activeAnalyticsTab === "reports" && (
               <>
                 <View style={styles.dashboardSection}>
                   <Text style={styles.sectionTitle}>
