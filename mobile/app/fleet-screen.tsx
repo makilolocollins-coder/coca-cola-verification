@@ -324,6 +324,12 @@ const [updatingReportId, setUpdatingReportId] =
   useState<string | null>(null);
 
 const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
+  const [investigationFindings, setInvestigationFindings] =
+  useState<Record<string, string>>({});
+const [investigationOutcomes, setInvestigationOutcomes] =
+  useState<Record<string, string>>({});
+const [savingInvestigationId, setSavingInvestigationId] =
+  useState<string | null>(null);
   const loadDashboard = useCallback(async () => {
     if (!userId || !profile) {
       setLoading(false);
@@ -1022,6 +1028,60 @@ const updateConsumerReport = async (
       },
     ]
   );
+};
+  const saveReportInvestigation = async (report: ConsumerReport) => {
+  if (!userId || !manufacturerBrand?.id || savingInvestigationId) return;
+
+  const findings = (investigationFindings[report.id] || "").trim();
+  const outcome = (investigationOutcomes[report.id] || "").trim();
+
+  if (findings.length < 10 || outcome.length < 5) {
+    Alert.alert(
+      "Investigation details required",
+      "Enter at least 10 characters for findings and 5 characters for the outcome."
+    );
+    return;
+  }
+
+  setSavingInvestigationId(report.id);
+
+  try {
+    const { error } = await supabase
+      .from("report_investigations")
+      .insert({
+        report_id: report.id,
+        manufacturer_id: manufacturerBrand.id,
+        investigator_id: userId,
+        findings,
+        outcome,
+      });
+
+    if (error) throw error;
+
+    setInvestigationFindings((previous) => ({
+      ...previous,
+      [report.id]: "",
+    }));
+
+    setInvestigationOutcomes((previous) => ({
+      ...previous,
+      [report.id]: "",
+    }));
+
+    Alert.alert(
+      "Investigation saved",
+      "Your investigation findings and outcome have been recorded."
+    );
+  } catch (error: unknown) {
+    Alert.alert(
+      "Save failed",
+      error instanceof Error
+        ? error.message
+        : "Unable to save this investigation."
+    );
+  } finally {
+    setSavingInvestigationId(null);
+  }
 };
   
 
