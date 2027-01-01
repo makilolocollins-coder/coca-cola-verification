@@ -1820,41 +1820,52 @@ try {
 
   {report.corrective_actions.length === 0 ? (
     <Text style={styles.muted}>
-      No corrective actions have been recorded.
-    </Text>
-  ) : (
-    report.corrective_actions.map((action) => (
-      <View key={action.id} style={styles.correctiveActionRecord}>
-        <Text style={styles.detailValue}>
-          {action.action_title}
-        </Text>
 
-        {action.action_description ? (
-          <Text style={styles.detailValue}>
-            {action.action_description}
-          </Text>
-        ) : null}
-
-        <Text style={styles.recordDate}>
-          {action.completed_at
-            ? `Completed: ${formatDate(action.completed_at)}`
-            : action.due_at
-              ? `Due: ${formatDate(action.due_at)}`
-              : "In progress"}
-        </Text>
-
-        {action.completion_evidence ? (
-          <Text style={styles.detailValue}>
-            Evidence: {action.completion_evidence}
-          </Text>
-        ) : null}
-
-        {action.is_consumer_visible ? (
-          <Text style={styles.recordDate}>
-            Visible to consumer
-          </Text>
-        ) : null}
-      </View>
+                            <ReportCard
+                        key={report.id}
+                        report={report}
+                        styles={styles}
+                        colors={colors}
+                        displayValue={displayValue}
+                        getOutcomeLabel={getOutcomeLabel}
+                        formatDate={formatDate}
+                        reportNote={reportNotes[report.id] || ""}
+                        investigationFindings={
+                          investigationFindings[report.id] || ""
+                        }
+                        investigationOutcome={
+                          investigationOutcomes[report.id] || ""
+                        }
+                        updating={updatingReportId !== null}
+                        savingInvestigation={
+                          savingInvestigationId === report.id
+                        }
+                        onChangeReportNote={(value) =>
+                          setReportNotes((previous) => ({
+                            ...previous,
+                            [report.id]: value,
+                          }))
+                        }
+                        onChangeInvestigationFindings={(value) =>
+                          setInvestigationFindings((previous) => ({
+                            ...previous,
+                            [report.id]: value,
+                          }))
+                        }
+                        onChangeInvestigationOutcome={(value) =>
+                          setInvestigationOutcomes((previous) => ({
+                            ...previous,
+                            [report.id]: value,
+                          }))
+                        }
+                        onSaveInvestigation={() =>
+                          saveReportInvestigation(report)
+                        }
+                        onUpdateStatus={(status) =>
+                          updateConsumerReport(report, status)
+                        }
+                      />
+      
                       <ReportCard
                         key={report.id}
                         report={report}
