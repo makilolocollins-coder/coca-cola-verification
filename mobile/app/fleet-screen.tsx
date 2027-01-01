@@ -1783,6 +1783,39 @@ const updateConsumerReport = async (
   </Text>
 ) : null}
 
+                        <View style={styles.reportHistorySection}>
+  <Text style={styles.detailLabel}>
+    INVESTIGATION HISTORY ({report.investigation_history.length})
+  </Text>
+
+  {report.investigation_history.length === 0 ? (
+    <Text style={styles.muted}>
+      No investigation records have been saved yet.
+    </Text>
+  ) : (
+    report.investigation_history.map((record, index) => (
+      <View key={record.id} style={styles.investigationRecord}>
+        <Text style={styles.recordDate}>
+          Record {report.investigation_history.length - index}
+          {" • "}
+          {formatDate(record.created_at)}
+        </Text>
+
+        <Text style={styles.detailLabel}>Findings</Text>
+        <Text style={styles.detailValue}>
+          {displayValue(record.findings)}
+        </Text>
+
+        <Text style={styles.detailLabel}>Outcome</Text>
+        <Text style={styles.detailValue}>
+          {displayValue(record.outcome)}
+        </Text>
+      </View>
+    ))
+  )}
+</View>
+                        
+
 <Text style={styles.detailLabel}>
   Manufacturer response
 </Text>
@@ -2707,6 +2740,21 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       padding: 16,
       marginTop: 12,
     },
+    reportHistorySection: {
+  marginTop: 14,
+  padding: 12,
+  borderRadius: 12,
+  backgroundColor: colors.surface,
+  borderWidth: 1,
+  borderColor: colors.border,
+},
+
+investigationRecord: {
+  marginTop: 10,
+  paddingTop: 10,
+  borderTopWidth: 1,
+  borderTopColor: colors.border,
+},
     reportActions: {
   marginTop: 12,
   gap: 9,
