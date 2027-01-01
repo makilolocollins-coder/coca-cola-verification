@@ -261,14 +261,16 @@ export default function FleetScreen() {
 
   const [activeManufacturerTab, setActiveManufacturerTab] =
     useState<ManufacturerTab>("overview");
-  const [activeOperationsTab, setActiveOperationsTab] =
-  useState<"fleet" | "deliveries">("fleet");
+    const [activeOperationsTab, setActiveOperationsTab] =
+    useState<"fleet" | "deliveries">("fleet");
+
   const [activeSupplyTab, setActiveSupplyTab] =
-  useState<"production" | "distributors">("production");
+    useState<"production" | "distributors">("production");
 
   const [activeAnalyticsTab, setActiveAnalyticsTab] =
     useState<"intelligence" | "reports">("intelligence");
-    const [manufacturerBrand, setManufacturerBrand] =
+
+  const [manufacturerBrand, setManufacturerBrand] =
     useState<ManufacturerBrand | null>(null);
 
   const [cacRegNumber, setCacRegNumber] = useState("");
