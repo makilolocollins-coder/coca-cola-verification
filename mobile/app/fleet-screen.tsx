@@ -1106,7 +1106,6 @@ const updateConsumerReport = async (
       outcome,
     });
     
-    if (error) throw error;
 
     setInvestigationFindings((previous) => ({
       ...previous,
