@@ -956,31 +956,30 @@ if (brandEvidenceError) throw brandEvidenceError;
   };
 const updateConsumerReport = async (
   report: ConsumerReport,
-  nextStatus: "under_review" | "resolved" | "dismissed"
+  nextStatus:
+    | "acknowledged"
+    | "investigating"
+    | "action_required"
+    | "resolved"
+    | "escalated"
 ) => {
   if (!userId || updatingReportId) return;
 
   const note = (reportNotes[report.id] || "").trim();
 
-  if (
-    (nextStatus === "resolved" || nextStatus === "dismissed") &&
-    note.length < 10
-  ) {
+  if (nextStatus === "resolved" && note.length < 10) {
     Alert.alert(
       "Explanation required",
-      "Please provide at least 10 characters explaining the outcome before resolving or dismissing this report."
+      "Provide at least 10 characters explaining the investigation and resolution."
     );
     return;
   }
 
   Alert.alert(
     "Update consumer report?",
-    `This will change the report status to ${nextStatus.replace(/_/g, " ")}.`,
+    `Move ${report.report_reference} to ${nextStatus.replace(/_/g, " ")}?`,
     [
-      {
-        text: "Cancel",
-        style: "cancel",
-      },
+      { text: "Cancel", style: "cancel" },
       {
         text: "Confirm",
         onPress: async () => {
@@ -988,11 +987,11 @@ const updateConsumerReport = async (
 
           try {
             const { error } = await supabase.rpc(
-              "update_consumer_product_report",
+              "manufacturer_update_consumer_report",
               {
                 p_report_id: report.id,
                 p_status: nextStatus,
-                p_resolution_note: note || null,
+                p_note: note || null,
               }
             );
 
@@ -1003,12 +1002,12 @@ const updateConsumerReport = async (
               [report.id]: "",
             }));
 
+            await loadDashboard();
+
             Alert.alert(
               "Report updated",
-              "The consumer report status and review details have been saved."
+              `Report status is now ${nextStatus.replace(/_/g, " ")}.`
             );
-
-            await loadDashboard();
           } catch (error: unknown) {
             Alert.alert(
               "Update failed",
@@ -1024,6 +1023,7 @@ const updateConsumerReport = async (
     ]
   );
 };
+  
 
   const handleVerifyManufacturerCac = async () => {
   const regNumber = cacRegNumber.trim();
@@ -1691,44 +1691,70 @@ const updateConsumerReport = async (
 />
 
 <View style={styles.reportActions}>
-  <TouchableOpacity
-    style={styles.reportActionButton}
-    onPress={() =>
-      updateConsumerReport(report, "under_review")
-    }
-    disabled={updatingReportId !== null}
-  >
-    <Text style={styles.reportActionText}>
-      {updatingReportId === report.id
-        ? "Updating..."
-        : "Under review"}
-    </Text>
-  </TouchableOpacity>
+  {(report.status === "submitted" ||
+    report.status === "routed") && (
+    <TouchableOpacity
+      style={styles.reportActionButton}
+      onPress={() => updateConsumerReport(report, "acknowledged")}
+      disabled={updatingReportId !== null}
+    >
+      <Text style={styles.reportActionText}>
+        Acknowledge report
+      </Text>
+    </TouchableOpacity>
+  )}
 
-  <TouchableOpacity
-    style={styles.reportActionButton}
-    onPress={() =>
-      updateConsumerReport(report, "resolved")
-    }
-    disabled={updatingReportId !== null}
-  >
-    <Text style={styles.reportActionText}>
-      Resolve report
-    </Text>
-  </TouchableOpacity>
+  {["acknowledged", "investigating", "action_required"].includes(
+    report.status
+  ) && (
+    <TouchableOpacity
+      style={styles.reportActionButton}
+      onPress={() => updateConsumerReport(report, "investigating")}
+      disabled={updatingReportId !== null}
+    >
+      <Text style={styles.reportActionText}>
+        Start / continue investigation
+      </Text>
+    </TouchableOpacity>
+  )}
 
-  <TouchableOpacity
-    style={styles.reportActionButton}
-    onPress={() =>
-      updateConsumerReport(report, "dismissed")
-    }
-    disabled={updatingReportId !== null}
-  >
-    <Text style={styles.reportActionText}>
-      Dismiss report
-    </Text>
-  </TouchableOpacity>
+  {["investigating", "action_required"].includes(report.status) && (
+    <>
+      <TouchableOpacity
+        style={styles.reportActionButton}
+        onPress={() => updateConsumerReport(report, "action_required")}
+        disabled={updatingReportId !== null}
+      >
+        <Text style={styles.reportActionText}>
+          Action required
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.reportActionButton}
+        onPress={() => updateConsumerReport(report, "resolved")}
+        disabled={updatingReportId !== null}
+      >
+        <Text style={styles.reportActionText}>
+          Resolve report
+        </Text>
+      </TouchableOpacity>
+    </>
+  )}
+
+  {!["resolved", "closed", "escalated"].includes(report.status) && (
+    <TouchableOpacity
+      style={styles.reportActionButton}
+      onPress={() => updateConsumerReport(report, "escalated")}
+      disabled={updatingReportId !== null}
+    >
+      <Text style={styles.reportActionText}>
+        Escalate to VERITY
+      </Text>
+    </TouchableOpacity>
+  )}
 </View>
+                        
                       </View>
                     ))
                   )}
