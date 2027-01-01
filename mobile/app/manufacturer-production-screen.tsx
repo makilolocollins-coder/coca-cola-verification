@@ -13,6 +13,7 @@ import {
 import { exportLabels } from "./label-export";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
+import ScannerScreen from "./scanner-screen";
 
 type Product = {
   id: string;
@@ -21,6 +22,9 @@ type Product = {
   barcode: string;
   scratch_off_required: boolean;
   product_slot: number;
+  category?: string | null;
+  ingredients_text?: string | null;
+  product_image_url?: string | null;
 };
 
 type Batch = {
@@ -72,6 +76,12 @@ export default function ManufacturerProductionScreen({
   const [productName, setProductName] = useState("");
   const [packaging, setPackaging] = useState("");
   const [barcode, setBarcode] = useState("");
+  const [productCategory, setProductCategory] = useState("");
+  const [ingredientsText, setIngredientsText] = useState("");
+  const [productImageUrl, setProductImageUrl] = useState("");
+  const [apiBrand, setApiBrand] = useState("");
+  const [productLookupStatus, setProductLookupStatus] = useState("");
+  const [scanningProductBarcode, setScanningProductBarcode] = useState(false);
   const [scratchOffRequired, setScratchOffRequired] = useState(false);
   const [batchNumber, setBatchNumber] = useState("");
   const [unitCount, setUnitCount] = useState("100");
