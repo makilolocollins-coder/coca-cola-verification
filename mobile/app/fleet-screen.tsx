@@ -1793,6 +1793,50 @@ try {
                         savingInvestigation={
                           savingInvestigationId === report.id
                         }
+
+                                                correctiveActionTitle={
+                          correctiveActionTitles[report.id] || ""
+                        }
+                        correctiveActionDescription={
+                          correctiveActionDescriptions[report.id] || ""
+                        }
+                        correctiveActionDueDate={
+                          correctiveActionDueDates[report.id] || ""
+                        }
+                        correctiveActionConsumerVisible={
+                          correctiveActionConsumerVisible[report.id] ?? false
+                        }
+                        savingCorrectiveAction={
+                          savingCorrectiveActionId === report.id
+                        }
+                        onChangeCorrectiveActionTitle={(value) =>
+                          setCorrectiveActionTitles((previous) => ({
+                            ...previous,
+                            [report.id]: value,
+                          }))
+                        }
+                        onChangeCorrectiveActionDescription={(value) =>
+                          setCorrectiveActionDescriptions((previous) => ({
+                            ...previous,
+                            [report.id]: value,
+                          }))
+                        }
+                        onChangeCorrectiveActionDueDate={(value) =>
+                          setCorrectiveActionDueDates((previous) => ({
+                            ...previous,
+                            [report.id]: value,
+                          }))
+                        }
+                        onToggleCorrectiveActionVisibility={() =>
+                          setCorrectiveActionConsumerVisible((previous) => ({
+                            ...previous,
+                            [report.id]: !(previous[report.id] ?? false),
+                          }))
+                        }
+                        onSaveCorrectiveAction={() =>
+                          saveReportCorrectiveAction(report)
+                        }
+                        
                         onChangeReportNote={(value) =>
                           setReportNotes((previous) => ({
                             ...previous,
