@@ -12,7 +12,7 @@ import {
 import type {
   ConsumerReport,
 } from "../../types/manufacturer-reports";
-
+import CorrectiveActionForm from "./CorrectiveActionForm";
 type ReportStatus =
   | "acknowledged"
   | "investigating"
@@ -33,7 +33,18 @@ type ReportCardProps = {
 
   updating: boolean;
   savingInvestigation: boolean;
+  correctiveActionTitle: string;
+  correctiveActionDescription: string;
+  correctiveActionDueDate: string;
+  correctiveActionConsumerVisible: boolean;
+  savingCorrectiveAction: boolean;
 
+  onChangeCorrectiveActionTitle: (value: string) => void;
+  onChangeCorrectiveActionDescription: (value: string) => void;
+  onChangeCorrectiveActionDueDate: (value: string) => void;
+  onToggleCorrectiveActionVisibility: () => void;
+  onSaveCorrectiveAction: () => void;
+  
   onChangeReportNote: (value: string) => void;
   onChangeInvestigationFindings: (value: string) => void;
   onChangeInvestigationOutcome: (value: string) => void;
@@ -53,6 +64,16 @@ export default function ReportCard({
   investigationOutcome,
   updating,
   savingInvestigation,
+    correctiveActionTitle,
+  correctiveActionDescription,
+  correctiveActionDueDate,
+  correctiveActionConsumerVisible,
+  savingCorrectiveAction,
+  onChangeCorrectiveActionTitle,
+  onChangeCorrectiveActionDescription,
+  onChangeCorrectiveActionDueDate,
+  onToggleCorrectiveActionVisibility,
+  onSaveCorrectiveAction,
   onChangeReportNote,
   onChangeInvestigationFindings,
   onChangeInvestigationOutcome,
@@ -330,7 +351,22 @@ export default function ReportCard({
           ))
         )}
       </View>
-
+      {!["resolved", "closed", "escalated"].includes(report.status) && (
+        <CorrectiveActionForm
+          colors={colors}
+          title={correctiveActionTitle}
+          description={correctiveActionDescription}
+          dueDate={correctiveActionDueDate}
+          consumerVisible={correctiveActionConsumerVisible}
+          saving={savingCorrectiveAction}
+          onChangeTitle={onChangeCorrectiveActionTitle}
+          onChangeDescription={onChangeCorrectiveActionDescription}
+          onChangeDueDate={onChangeCorrectiveActionDueDate}
+          onToggleConsumerVisible={onToggleCorrectiveActionVisibility}
+          onSave={onSaveCorrectiveAction}
+        />
+      )}
+      
       <Text style={styles.detailLabel}>
         Manufacturer response
       </Text>
