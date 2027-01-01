@@ -81,6 +81,20 @@ type ReportInvestigation = {
   created_at: string;
   updated_at: string;
 };
+
+type ReportCorrectiveAction = {
+  id: string;
+  report_id: string;
+  action_title: string;
+  action_description: string | null;
+  due_at: string | null;
+  completed_at: string | null;
+  completion_evidence: string | null;
+  is_consumer_visible: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
 type ConsumerReport = {
   id: string;
   report_reference: string;
@@ -103,6 +117,7 @@ type ConsumerReport = {
   resolution_note: string | null;
   photo_url: string | null;
   investigation_history: ReportInvestigation[];
+  corrective_actions: ReportCorrectiveAction[];
 };
 
 type ProductAlert = {
@@ -611,7 +626,46 @@ if (brandEvidenceError) throw brandEvidenceError;
           })
         );
 
-        setConsumerReports(reportsWithInvestigations);
+                let correctiveActionRecords: ReportCorrectiveAction[] = [];
+
+        if (reportIds.length > 0) {
+          const { data, error } = await supabase
+            .from("report_corrective_actions")
+            .select(
+              "id, report_id, action_title, action_description, due_at, completed_at, completion_evidence, is_consumer_visible, created_at, updated_at"
+            )
+            .in("report_id", reportIds)
+            .order("created_at", { ascending: false });
+
+          if (error) throw error;
+
+          correctiveActionRecords =
+            (data || []) as ReportCorrectiveAction[];
+        }
+
+        const actionsByReport = new Map<
+          string,
+          ReportCorrectiveAction[]
+        >();
+
+        correctiveActionRecords.forEach((action) => {
+          const existing = actionsByReport.get(action.report_id) || [];
+
+          actionsByReport.set(action.report_id, [
+            ...existing,
+            action,
+          ]);
+        });
+
+        const reportsWithActions = reportsWithInvestigations.map(
+          (report) => ({
+            ...report,
+            corrective_actions:
+              actionsByReport.get(report.id) || [],
+          })
+        );
+
+        setConsumerReports(reportsWithActions);
         
         
       } else if (isDriver) {
