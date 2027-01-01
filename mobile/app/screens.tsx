@@ -617,7 +617,17 @@ if (selectedHistoryRecord) {
 
   // PRODUCT REPORT SCREEN
   if (screen === "Report") {
-    return <ReportScreen onSubmitted={onReportSubmitted} />;
+    return (
+  <ReportScreen
+    onSubmitted={onReportSubmitted}
+    initialBarcode={barcode}
+    initialQrToken={qrToken}
+    initialProductName={
+      product?.product_name || product?.product_name_en || ""
+    }
+    initialBrand={product?.brands || ""}
+  />
+);
   }
 
   // CAMERA SCREEN
