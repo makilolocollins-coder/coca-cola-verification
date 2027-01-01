@@ -420,6 +420,12 @@ const [
             .eq("manufacturer_id", manufacturer.id)
             .order("scanned_at", { ascending: false })
             .limit(1000),
+
+            supabase
+            .from("bottle_scans")
+            .select("id", { count: "exact", head: true })
+            .eq("manufacturer_id", manufacturer.id),
+
           supabase
             .from("consumer_product_reports")
             .select(
@@ -429,15 +435,6 @@ const [
             .order("created_at", { ascending: false })
             .limit(100),
   
-          supabase
-            .from("consumer_product_reports")
-            .select(
-  "id, barcode, product_name, brand, report_type, report_subtype, description, photo_path, status, created_at, reviewed_by, reviewed_at, resolution_note"
-)
-            .in("brand", aliases)
-            .order("created_at", { ascending: false })
-            .limit(100),
-
           supabase
             .from("product_alerts")
             .select(
