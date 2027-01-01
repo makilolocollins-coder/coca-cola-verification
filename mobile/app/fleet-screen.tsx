@@ -261,7 +261,7 @@ export default function FleetScreen() {
 
   const [activeManufacturerTab, setActiveManufacturerTab] =
     useState<ManufacturerTab>("overview");
-    const [activeOperationsTab, setActiveOperationsTab] =
+  const [activeOperationsTab, setActiveOperationsTab] =
     useState<"fleet" | "deliveries">("fleet");
 
   const [activeSupplyTab, setActiveSupplyTab] =
