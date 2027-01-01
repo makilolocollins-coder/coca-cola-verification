@@ -692,7 +692,16 @@ Alert.alert(
       setBusy(false);
     }
   };
-
+  if (scanningProductBarcode) {
+    return (
+      <ScannerScreen
+        qrOnly={false}
+        onScan={(code) => void lookupProductBarcode(code)}
+        onCancel={() => setScanningProductBarcode(false)}
+      />
+    );
+  }
+  
   return (
     <ScrollView
       style={styles.container}
@@ -726,7 +735,28 @@ Alert.alert(
         <Text style={styles.sectionTitle}>
           Register a product
         </Text>
+        <TouchableOpacity
+          style={styles.primaryButton}
+          onPress={() => setScanningProductBarcode(true)}
+          disabled={busy}
+        >
+          <Text style={styles.primaryButtonText}>
+            Scan product barcode
+          </Text>
+        </TouchableOpacity>
 
+        {productLookupStatus ? (
+          <Text style={styles.helper}>
+            {productLookupStatus}
+          </Text>
+        ) : null}
+
+        {apiBrand ? (
+          <Text style={styles.helper}>
+            API brand information: {apiBrand}. Your registered manufacturer brand remains {brandName}.
+          </Text>
+        ) : null}
+        
         <Text style={styles.label}>Product name</Text>
 
         <TextInput
@@ -761,6 +791,38 @@ Alert.alert(
           style={styles.input}
           keyboardType="number-pad"
           maxLength={14}
+        />
+
+                <Text style={styles.label}>Product category</Text>
+        <TextInput
+          value={productCategory}
+          onChangeText={setProductCategory}
+          placeholder="Example: Carbonated soft drink"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          maxLength={500}
+        />
+
+        <Text style={styles.label}>Ingredients</Text>
+        <TextInput
+          value={ingredientsText}
+          onChangeText={setIngredientsText}
+          placeholder="Enter ingredients, if available"
+          placeholderTextColor={colors.muted}
+          style={[styles.input, { minHeight: 85, textAlignVertical: "top" }]}
+          multiline
+          maxLength={5000}
+        />
+
+        <Text style={styles.label}>Product image URL (optional)</Text>
+        <TextInput
+          value={productImageUrl}
+          onChangeText={setProductImageUrl}
+          placeholder="https://..."
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          autoCapitalize="none"
+          keyboardType="url"
         />
 
         <View style={styles.switchRow}>
