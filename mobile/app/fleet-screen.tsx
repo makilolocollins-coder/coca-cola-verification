@@ -590,23 +590,8 @@ if (brandEvidenceError) throw brandEvidenceError;
               investigationsByReport.get(report.id) || [],
           })
         );
-
-                let correctiveActionRecords: ReportCorrectiveAction[] = [];
-
-        if (reportIds.length > 0) {
-          const { data, error } = await supabase
-            .from("report_corrective_actions")
-            .select(
-              "id, report_id, action_title, action_description, due_at, completed_at, completion_evidence, is_consumer_visible, created_at, updated_at"
-            )
-            .in("report_id", reportIds)
-            .order("created_at", { ascending: false });
-
-          if (error) throw error;
-
-          correctiveActionRecords =
-            (data || []) as ReportCorrectiveAction[];
-        }
+let correctiveActionRecords: ReportCorrectiveAction[] = [];
+        
 
         const actionsByReport = new Map<
           string,
