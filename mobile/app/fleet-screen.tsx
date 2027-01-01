@@ -1869,7 +1869,52 @@ const updateConsumerReport = async (
     ))
   )}
 </View>
-                        
+
+                       <View style={styles.correctiveActionHistory}>
+  <Text style={styles.detailLabel}>
+    CORRECTIVE ACTIONS ({report.corrective_actions.length})
+  </Text>
+
+  {report.corrective_actions.length === 0 ? (
+    <Text style={styles.muted}>
+      No corrective actions have been recorded.
+    </Text>
+  ) : (
+    report.corrective_actions.map((action) => (
+      <View key={action.id} style={styles.correctiveActionRecord}>
+        <Text style={styles.detailValue}>
+          {action.action_title}
+        </Text>
+
+        {action.action_description ? (
+          <Text style={styles.detailValue}>
+            {action.action_description}
+          </Text>
+        ) : null}
+
+        <Text style={styles.recordDate}>
+          {action.completed_at
+            ? `Completed: ${formatDate(action.completed_at)}`
+            : action.due_at
+              ? `Due: ${formatDate(action.due_at)}`
+              : "In progress"}
+        </Text>
+
+        {action.completion_evidence ? (
+          <Text style={styles.detailValue}>
+            Evidence: {action.completion_evidence}
+          </Text>
+        ) : null}
+
+        {action.is_consumer_visible ? (
+          <Text style={styles.recordDate}>
+            Visible to consumer
+          </Text>
+        ) : null}
+      </View>
+    ))
+  )}
+</View> 
 
 <Text style={styles.detailLabel}>
   Manufacturer response
@@ -2810,6 +2855,22 @@ investigationRecord: {
   borderTopWidth: 1,
   borderTopColor: colors.border,
 },
+    correctiveActionHistory: {
+  marginTop: 14,
+  padding: 12,
+  borderRadius: 12,
+  backgroundColor: colors.surface,
+  borderWidth: 1,
+  borderColor: colors.border,
+},
+
+correctiveActionRecord: {
+  marginTop: 10,
+  paddingTop: 10,
+  borderTopWidth: 1,
+  borderTopColor: colors.border,
+},
+    
     reportActions: {
   marginTop: 12,
   gap: 9,
