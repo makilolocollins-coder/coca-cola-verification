@@ -1814,58 +1814,7 @@ try {
 </View>
 
                        <View style={styles.correctiveActionHistory}>
-  <Text style={styles.detailLabel}>
-    CORRECTIVE ACTIONS ({report.corrective_actions.length})
-  </Text>
 
-  {report.corrective_actions.length === 0 ? (
-    <Text style={styles.muted}>
-
-                            <ReportCard
-                        key={report.id}
-                        report={report}
-                        styles={styles}
-                        colors={colors}
-                        displayValue={displayValue}
-                        getOutcomeLabel={getOutcomeLabel}
-                        formatDate={formatDate}
-                        reportNote={reportNotes[report.id] || ""}
-                        investigationFindings={
-                          investigationFindings[report.id] || ""
-                        }
-                        investigationOutcome={
-                          investigationOutcomes[report.id] || ""
-                        }
-                        updating={updatingReportId !== null}
-                        savingInvestigation={
-                          savingInvestigationId === report.id
-                        }
-                        onChangeReportNote={(value) =>
-                          setReportNotes((previous) => ({
-                            ...previous,
-                            [report.id]: value,
-                          }))
-                        }
-                        onChangeInvestigationFindings={(value) =>
-                          setInvestigationFindings((previous) => ({
-                            ...previous,
-                            [report.id]: value,
-                          }))
-                        }
-                        onChangeInvestigationOutcome={(value) =>
-                          setInvestigationOutcomes((previous) => ({
-                            ...previous,
-                            [report.id]: value,
-                          }))
-                        }
-                        onSaveInvestigation={() =>
-                          saveReportInvestigation(report)
-                        }
-                        onUpdateStatus={(status) =>
-                          updateConsumerReport(report, status)
-                        }
-                      />
-      
                       <ReportCard
                         key={report.id}
                         report={report}
