@@ -24,6 +24,7 @@ import ManufacturerDeliveryAnalytics from "./manufacturer-delivery-analytics";
 import ManufacturerScanAnalytics from "./manufacturer-scan-analytics";
 import ManufacturerProductionScreen from "./manufacturer-production-screen";
 import ManufacturerDistributorsScreen from "./manufacturer-distributors-screen";
+import ManufacturerDistributionScreen from "./manufacturer-distribution-screen";
 import type {
   ConsumerReport,
   ReportCorrectiveAction,
@@ -263,7 +264,7 @@ export default function FleetScreen() {
     useState<"fleet" | "deliveries">("fleet");
 
   const [activeSupplyTab, setActiveSupplyTab] =
-    useState<"production" | "distributors">("production");
+    useState<"production" | "distributors" | "distribution">("production");
 
   const [activeAnalyticsTab, setActiveAnalyticsTab] =
     useState<"intelligence" | "reports">("intelligence");
