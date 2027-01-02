@@ -282,7 +282,19 @@ export default function ManufacturerDistributorsScreen({
               </TouchableOpacity>
             ))}
           </View>
-
+          <Text style={styles.label}>Local Government Area</Text>
+          <View style={styles.chips}>
+            {(LGAS_BY_STATE[state] || []).map(area => (
+              <TouchableOpacity
+                key={area}
+                style={[styles.chip, lga === area && styles.selected]}
+                onPress={() => setLga(area)}
+              >
+                <Text style={styles.chipText}>{area}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          
           <TouchableOpacity
             style={[styles.primary, saving && { opacity: 0.5 }]}
             onPress={registerDistributor}
