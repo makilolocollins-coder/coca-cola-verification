@@ -16,6 +16,7 @@
     "expo": "~54.0.0",
     "expo-router": "~6.0.0",
     "expo-camera": "~17.0.0",
+    "expo-clipboard": "~8.0.7",
     "expo-image-picker": "~17.0.8",
     "expo-location": "~19.0.0",
     "expo-updates": "~29.0.20",
