@@ -247,7 +247,7 @@ export default function ManufacturerDistributorsScreen({
           {field("Phone number", phone, setPhone, "+234...", "phone-pad")}
           {field("Full address", address, setAddress, "Street and building")}
           {field("City / town", city, setCity, "e.g. Warri")}
-          {field("Local Government Area", lga, setLga, "e.g. Warri South")}
+    
 
           <Text style={styles.label}>Geopolitical zone</Text>
           <View style={styles.chips}>
@@ -258,6 +258,8 @@ export default function ManufacturerDistributorsScreen({
                 onPress={() => {
                   setZone(z);
                   setState(ZONES[z][0]);
+                  setLga("");
+                  
                 }}
               >
                 <Text style={styles.chipText}>{z}</Text>
@@ -271,7 +273,10 @@ export default function ManufacturerDistributorsScreen({
               <TouchableOpacity
                 key={s}
                 style={[styles.chip, state === s && styles.selected]}
-                onPress={() => setState(s)}
+                onPress={() => {
+  setState(s);
+  setLga("");
+}}
               >
                 <Text style={styles.chipText}>{s}</Text>
               </TouchableOpacity>
