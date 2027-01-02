@@ -12,9 +12,10 @@ import {
 } from "react-native";
 import { supabase } from "../supabase";
 import { useTheme } from "../theme-context";
+import { LGAS_BY_STATE } from "./nigeria-locations";
 
 const ZONES: Record<string, string[]> = {
-  "North Central": ["Benue", "FCT", "Kogi", "Kwara", "Nasarawa", "Niger", "Plateau"],
+    "North Central": ["Benue", "Federal Capital Territory", "Kogi", "Kwara", "Nasarawa", "Niger", "Plateau"],
   "North East": ["Adamawa", "Bauchi", "Borno", "Gombe", "Taraba", "Yobe"],
   "North West": ["Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Sokoto", "Zamfara"],
   "South East": ["Abia", "Anambra", "Ebonyi", "Enugu", "Imo"],
