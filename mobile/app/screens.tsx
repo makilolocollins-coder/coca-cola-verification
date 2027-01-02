@@ -1114,7 +1114,7 @@ if (selectedHistoryRecord) {
                       {item.product_name || "Product name unavailable"}
                     </Text>
                   </View>
-                </TouchableOpacity>
+                </View>
 
                 {item.packaging ? (
                   <Text style={styles.registryMeta}>
@@ -1132,7 +1132,7 @@ if (selectedHistoryRecord) {
                   Catalogue information only. Scan the individual
                   product QR credential to request a VERITY verification.
                 </Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </>
         ) : (
