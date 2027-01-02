@@ -24,6 +24,7 @@ import ScannerScreen from "./scanner-screen";
 import ReportScreen from "./report-screen";
 import ResultsScreen, { ProductInfo } from "./results-screen";
 import HistoryDetailScreen from "./history-detail-screen";
+import RegisteredDistributors from "./registered-distributors";
 
 import { detectLocation, ScanLocation } from "./location-service";
 
@@ -70,6 +71,7 @@ type RegistryProduct = {
   product_slot: string | number | null;
   demo_batch_number: string | null;
   source_url: string | null;
+  manufacturer_id: string | null;
 };
 
 const QR_MARKER = "__VERITY_QR__:";
@@ -115,6 +117,8 @@ export default function Screens({
   const [registryProducts, setRegistryProducts] =
     useState<RegistryProduct[]>([]);
   const [registryLoading, setRegistryLoading] = useState(false);
+  const [selectedRegistryProduct, setSelectedRegistryProduct] =
+  useState<RegistryProduct | null>(null);
   const [registryError, setRegistryError] = useState("");
   const [registrySearch, setRegistrySearch] = useState("");
 
@@ -156,7 +160,7 @@ export default function Screens({
       const { data, error } = await supabase
         .from("verity_product_catalog")
         .select(
-          "id,brand,product_name,packaging,barcode,product_slot,demo_batch_number,source_url"
+          "id,brand,product_name,packaging,barcode,product_slot,demo_batch_number,source_url,manufacturer_id"
         )
         .order("brand", { ascending: true })
         .order("product_name", { ascending: true });
