@@ -1430,6 +1430,22 @@ try {
           Distributors
         </Text>
       </TouchableOpacity>
+            <TouchableOpacity
+        onPress={() => setActiveSupplyTab("distribution")}
+        style={[
+          styles.choice,
+          { flex: 1 },
+          activeSupplyTab === "distribution" && styles.choiceActive,
+        ]}
+      >
+        <Text style={[
+          styles.choiceText,
+          activeSupplyTab === "distribution" && styles.choiceTextActive,
+        ]}>
+          Batch Distribution
+        </Text>
+      </TouchableOpacity>
+      
     </View>
   </View>
 )}
@@ -1455,6 +1471,16 @@ try {
 {activeManufacturerTab === "profile" && (
   <View style={styles.dashboardSection}>
     <Text style={styles.eyebrow}>ACCOUNT</Text>
+
+    {activeManufacturerTab === "supply" &&
+  activeSupplyTab === "distribution" &&
+  manufacturerBrand?.id &&
+  userId && (
+    <ManufacturerDistributionScreen
+      manufacturerId={manufacturerBrand.id}
+      createdBy={userId}
+    />
+  )}
 
     <Text style={styles.title}>Profile</Text>
 
