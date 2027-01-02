@@ -1089,10 +1089,13 @@ if (selectedHistoryRecord) {
             </Text>
 
             {filteredRegistryProducts.map((item) => (
-              <View
-                key={item.id}
-                style={styles.registryItem}
-              >
+
+            <TouchableOpacity
+  key={item.id}
+  style={styles.registryItem}
+  activeOpacity={0.8}
+  onPress={() => setSelectedRegistryProduct(item)}
+>
                 <View style={styles.registryItemTop}>
                   <View style={styles.registryIcon}>
                     <MaterialCommunityIcons
@@ -1111,7 +1114,7 @@ if (selectedHistoryRecord) {
                       {item.product_name || "Product name unavailable"}
                     </Text>
                   </View>
-                </View>
+                </TouchableOpacity>
 
                 {item.packaging ? (
                   <Text style={styles.registryMeta}>
