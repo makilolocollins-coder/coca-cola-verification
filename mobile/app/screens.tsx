@@ -1002,6 +1002,58 @@ if (selectedHistoryRecord) {
 
   // LIVE PRODUCT REGISTRY
   if (screen === "Registry") {
+        if (selectedRegistryProduct) {
+      return (
+        <ScrollView
+          style={styles.page}
+          contentContainerStyle={styles.content}
+        >
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={() => setSelectedRegistryProduct(null)}
+          >
+            <Text style={styles.primaryButtonText}>
+              Back to Product Registry
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.card}>
+            <Text style={styles.registryBrand}>
+              {selectedRegistryProduct.brand || "Brand unavailable"}
+            </Text>
+
+            <Text style={styles.cardTitle}>
+              {selectedRegistryProduct.product_name || "Product name unavailable"}
+            </Text>
+
+            {selectedRegistryProduct.packaging ? (
+              <Text style={styles.description}>
+                Packaging: {selectedRegistryProduct.packaging}
+              </Text>
+            ) : null}
+
+            {selectedRegistryProduct.barcode ? (
+              <Text style={styles.description}>
+                Barcode: {selectedRegistryProduct.barcode}
+              </Text>
+            ) : null}
+          </View>
+
+          <Text style={styles.cardTitle}>
+            Registered distributors
+          </Text>
+
+          <Text style={styles.description}>
+            These are public distributors registered under this product's manufacturer.
+          </Text>
+
+          <RegisteredDistributors
+            manufacturerId={selectedRegistryProduct.manufacturer_id}
+            productName={selectedRegistryProduct.product_name || "Product"}
+          />
+        </ScrollView>
+      );
+        }
     return (
       <ScrollView
         style={styles.page}
